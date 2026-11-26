@@ -6,7 +6,8 @@ import { pushToast } from '../hooks/useToasts.ts'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
 import { canSeeAi, canSeeAudit, dashboardTitle, initials, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
-import { fetchSessions, refreshSession, revokeSession, type BrowserSession } from '../service/apiClient.ts'
+import { fetchSessions, isApiError, refreshSession, revokeSession, type BrowserSession } from '../service/apiClient.ts'
+import { fetchSearch, type SearchHit } from '../service/search.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
@@ -35,6 +36,9 @@ export function Topbar({
   const accountRef = useRef<HTMLButtonElement>(null)
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([])
+  const [searchStatus, setSearchStatus] = useState('')
+  const [searchBusy, setSearchBusy] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuBox, setMenuBox] = useState<{ top: number; right: number } | null>(null)
@@ -53,11 +57,55 @@ export function Topbar({
         event.preventDefault()
         searchRef.current?.focus()
         setSearchOpen(true)
+        return
+      }
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const target = event.target as HTMLElement | null
+        const tag = target?.tagName?.toLowerCase()
+        if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return
+        event.preventDefault()
+        searchRef.current?.focus()
+        setSearchOpen(true)
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    const q = search.trim()
+    if (!searchOpen) return
+    if (q.length < 2) {
+      setSearchHits([])
+      setSearchStatus(q ? 'Enter at least 2 characters.' : 'Type to search the campus directory.')
+      setSearchBusy(false)
+      return
+    }
+    let cancelled = false
+    setSearchBusy(true)
+    const timer = window.setTimeout(() => {
+      void fetchSearch(q)
+        .then((payload) => {
+          if (cancelled) return
+          setSearchHits(payload.results)
+          setSearchStatus(payload.results.length ? '' : 'No matching school records.')
+          setSearchBusy(false)
+        })
+        .catch((err) => {
+          if (cancelled) return
+          setSearchHits([])
+          setSearchStatus(isApiError(err) ? err.detail : 'Search could not run.')
+          setSearchBusy(false)
+        })
+    }, 220)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [search, searchOpen])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -136,8 +184,32 @@ export function Topbar({
           <span className="crm-subtle absolute right-2.5 hidden rounded px-1.5 py-0.5 text-[11px] text-sub sm:inline">Ctrl K</span>
         </div>
         {searchOpen ? (
-          <div className="crm-card absolute left-0 right-0 top-full z-40 mt-2 p-3">
-            <p className="text-xs text-sub">Search is not available yet.</p>
+          <div className="crm-card absolute left-0 right-0 top-full z-40 mt-2 max-h-80 overflow-y-auto p-1.5 shadow-xl">
+            {searchBusy ? <p className="p-3 text-xs text-sub">Searching…</p> : null}
+            {!searchBusy && searchStatus ? <p className="p-3 text-xs text-sub">{searchStatus}</p> : null}
+            {!searchBusy
+              ? searchHits.map((hit) => (
+                  <button
+                    key={`${hit.type}-${hit.id}`}
+                    type="button"
+                    className="crm-hover flex w-full items-center justify-between p-3 text-left text-xs"
+                    onClick={() => {
+                      setSearchOpen(false)
+                      setSearch('')
+                      navigate(hit.href)
+                    }}
+                  >
+                    <div>
+                      <span className="badge badge-neutral mr-2 py-0 text-[10px]">{hit.type}</span>
+                      <span className="font-semibold text-main">{hit.title}</span>
+                      <div className="mt-0.5 text-sub">{hit.meta}</div>
+                    </div>
+                    <span className="text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
+                      Open →
+                    </span>
+                  </button>
+                ))
+              : null}
           </div>
         ) : null}
       </div>

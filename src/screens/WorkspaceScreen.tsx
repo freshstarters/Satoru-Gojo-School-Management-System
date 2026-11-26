@@ -3,11 +3,12 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Card } from '../components/Card.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
-import { dashboardTitle, firstPane, paneById, panesForRole } from '../navigation.ts'
+import { firstPane, paneById, panesForRole } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
 import { AttendanceScreen } from './AttendanceScreen.tsx'
 import { ClassesScreen } from './ClassesScreen.tsx'
+import { DashboardScreen } from './DashboardScreen.tsx'
 import { ParentsScreen } from './ParentsScreen.tsx'
 import { SettingsScreen } from './SettingsScreen.tsx'
 import { StudentsScreen } from './StudentsScreen.tsx'
@@ -41,6 +42,7 @@ export function WorkspaceScreen() {
   }
 
   const ownsHeader =
+    pane.id === 'dashboard' ||
     pane.id === 'classes' ||
     pane.id === 'students' ||
     pane.id === 'teachers' ||
@@ -51,13 +53,11 @@ export function WorkspaceScreen() {
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
       {ownsHeader ? null : (
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-main">
-            {pane.id === 'dashboard' ? dashboardTitle(user?.role ?? '') : pane.breadcrumb}
-          </h1>
+          <h1 className="text-xl font-semibold tracking-tight text-main">{pane.breadcrumb}</h1>
           <p className="mt-0.5 text-xs text-sub">{pane.subtitle}</p>
         </div>
       )}
-      {pane.money != null ? (
+      {pane.id !== 'dashboard' && pane.money != null ? (
         <Card className="p-4">
           <p className="num-tabular text-sm font-semibold text-main">{formatLrd(pane.money)}</p>
           {preferences.showUsd && profile.lrdPerUsd != null ? (
@@ -65,7 +65,9 @@ export function WorkspaceScreen() {
           ) : null}
         </Card>
       ) : null}
-      {pane.id === 'settings' ? (
+      {pane.id === 'dashboard' ? (
+        <DashboardScreen />
+      ) : pane.id === 'settings' ? (
         <SettingsScreen />
       ) : pane.id === 'classes' ? (
         <ClassesScreen />
