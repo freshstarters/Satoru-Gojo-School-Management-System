@@ -58,6 +58,9 @@ export function NewStaffModal({
         fieldText(err, 'email') ||
           fieldText(err, 'phone') ||
           fieldText(err, 'full_name') ||
+          fieldText(err, 'division_id') ||
+          fieldText(err, 'campus_id') ||
+          fieldText(err, 'role') ||
           (isApiError(err) ? err.detail : 'Could not add staff.'),
       )
     } finally {

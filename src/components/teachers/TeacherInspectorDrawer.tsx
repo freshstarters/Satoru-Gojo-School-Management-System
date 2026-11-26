@@ -61,7 +61,7 @@ export function TeacherInspectorDrawer({
   const [fullName, setFullName] = useState(staff.full_name)
   const [role, setRole] = useState(staff.role)
   const [jobTitle, setJobTitle] = useState(staff.job_title)
-  const [divisionId, setDivisionId] = useState(staff.division ?? '')
+  const [divisionId, setDivisionId] = useState(staff.division_id ?? '')
   const [campusId, setCampusId] = useState(staff.campus_id ?? '')
   const [qualifications, setQualifications] = useState(staff.qualifications)
   const [phone, setPhone] = useState(staff.phone)
@@ -94,6 +94,10 @@ export function TeacherInspectorDrawer({
       setError(
         fieldText(err, 'email') ||
           fieldText(err, 'phone') ||
+          fieldText(err, 'full_name') ||
+          fieldText(err, 'division_id') ||
+          fieldText(err, 'campus_id') ||
+          fieldText(err, 'role') ||
           (isApiError(err) ? err.detail : 'Could not save staff.'),
       )
     } finally {

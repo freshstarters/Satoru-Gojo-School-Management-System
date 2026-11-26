@@ -34,6 +34,7 @@ export type PublicUser = {
   role: string
   display_name: string
   account: string
+  campus_id: string | null
 }
 
 export type SessionPayload = {

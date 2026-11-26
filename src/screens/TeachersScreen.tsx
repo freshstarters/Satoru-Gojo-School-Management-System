@@ -78,8 +78,11 @@ export function TeachersScreen() {
         const [campusRows, gradeRows] = await Promise.all([fetchCampuses(), fetchGradeLevels()])
         if (cancelled) return
         setCampuses(campusRows)
-        const names = [...new Set(gradeRows.map((grade) => grade.division).filter(Boolean))]
-        setDivisions(names.map((name) => ({ id: name, name })))
+        const byId = new Map<string, string>()
+        for (const grade of gradeRows) {
+          if (grade.division_id && grade.division) byId.set(grade.division_id, grade.division)
+        }
+        setDivisions([...byId.entries()].map(([id, name]) => ({ id, name })))
       } catch {
         if (!cancelled) setFailed(true)
       }

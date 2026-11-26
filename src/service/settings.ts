@@ -17,6 +17,7 @@ export type SchoolSettings = {
 export type GradeLevel = {
   id: string
   name: string
+  division_id: string
   division: string
 }
 

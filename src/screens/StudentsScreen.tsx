@@ -486,6 +486,7 @@ export function StudentsScreen() {
           open
           campuses={campuses}
           classrooms={classrooms}
+          preferredCampusId={user?.campus_id ?? null}
           onClose={() => setEnrollOpen(false)}
           onCreated={() => {
             setEnrollOpen(false)
@@ -517,21 +518,35 @@ export function StudentsScreen() {
   )
 }
 
+function defaultEnrollCampusId(
+  campuses: CampusRecord[],
+  preferredCampusId: string | null,
+) {
+  if (preferredCampusId && campuses.some((row) => row.id === preferredCampusId)) {
+    return preferredCampusId
+  }
+  return campuses[0]?.id ?? ''
+}
+
 function EnrollModal({
   open,
   campuses,
   classrooms,
+  preferredCampusId,
   onClose,
   onCreated,
 }: {
   open: boolean
   campuses: CampusRecord[]
   classrooms: ClassroomRecord[]
+  preferredCampusId: string | null
   onClose: () => void
   onCreated: () => void
 }) {
   const [fullName, setFullName] = useState('')
-  const [campusId, setCampusId] = useState(campuses[0]?.id ?? '')
+  const [campusId, setCampusId] = useState(
+    defaultEnrollCampusId(campuses, preferredCampusId),
+  )
   const [classroomId, setClassroomId] = useState('')
   const [dob, setDob] = useState('')
   const [gender, setGender] = useState('female')
