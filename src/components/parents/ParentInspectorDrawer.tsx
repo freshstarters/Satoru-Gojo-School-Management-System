@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
@@ -66,6 +67,7 @@ export function ParentInspectorDrawer({
   onClose: () => void
   onSaved: () => void
 }) {
+  const navigate = useNavigate()
   const [fullName, setFullName] = useState(guardian.full_name)
   const [phone, setPhone] = useState(guardian.phone)
   const [whatsapp, setWhatsapp] = useState(guardian.whatsapp_phone)
@@ -359,7 +361,17 @@ export function ParentInspectorDrawer({
                   <li key={row.id} className="rounded-lg border crm-border px-3 py-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-medium text-main">{row.student_name}</div>
+                        <button
+                          type="button"
+                          className="font-medium text-main hover:underline"
+                          style={{ color: 'var(--brand-text)' }}
+                          onClick={() => {
+                            onClose()
+                            navigate(`/students/${row.student_id}`)
+                          }}
+                        >
+                          {row.student_name}
+                        </button>
                         <div className="text-[11px] text-sub">
                           {row.student_code} · {dash(row.classroom_name || row.grade)} ·{' '}
                           {row.relationship_label}

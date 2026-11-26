@@ -7,6 +7,7 @@ import { Card } from '../components/Card.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
 import { Drawer } from '../components/Drawer.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
+import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
@@ -105,21 +106,32 @@ export function StudentsScreen() {
   const [rows, setRows] = useState<StudentRecord[]>([])
   const [summary, setSummary] = useState<StudentSummary | null>(null)
   const [count, setCount] = useState(0)
-  const [page, setPage] = useState(1)
-  const [q, setQ] = useState('')
-  const [campusId, setCampusId] = useState('')
-  const [divisionId, setDivisionId] = useState('')
-  const [gradeId, setGradeId] = useState('')
-  const [classroomId, setClassroomId] = useState('')
-  const [status, setStatus] = useState('')
+  const q = searchParams.get('q') || ''
+  const campusId = searchParams.get('campus') || ''
+  const divisionId = searchParams.get('division') || ''
+  const gradeId = searchParams.get('grade') || ''
+  const classroomId = searchParams.get('section') || searchParams.get('classroom') || ''
+  const status = searchParams.get('status') || ''
+  const catchment = searchParams.get('catchment') || ''
+  const page = Math.max(1, Number(searchParams.get('page') || '1') || 1)
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
   const [grades, setGrades] = useState<GradeLevel[]>([])
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([])
   const [enrollOpen, setEnrollOpen] = useState(false)
   const [active, setActive] = useState<StudentRecord | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [menu, setMenu] = useState<DirectoryRowMenuTarget | null>(null)
   const rawTab = searchParams.get('tab') || 'profile'
   const inspectorTab = INSPECTOR_TAB_IDS.has(rawTab) ? rawTab : 'profile'
+
+  function patchFilters(patch: Record<string, string | number | null | undefined>) {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value == null || value === '' || (key === 'page' && Number(value) <= 1)) next.delete(key)
+      else next.set(key, String(value))
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   function setInspectorTab(id: string) {
     const next = new URLSearchParams(searchParams)
@@ -194,6 +206,7 @@ export function StudentsScreen() {
           grade: gradeId || undefined,
           classroom: classroomId || undefined,
           status: status || undefined,
+          catchment: catchment || undefined,
           page,
           page_size: pageSize,
         })
@@ -213,7 +226,7 @@ export function StudentsScreen() {
     return () => {
       cancelled = true
     }
-  }, [q, campusId, divisionId, gradeId, classroomId, status, page, reloadKey])
+  }, [q, campusId, divisionId, gradeId, classroomId, status, catchment, page, reloadKey])
 
   useEffect(() => {
     if (!studentId) return
@@ -275,8 +288,7 @@ export function StudentsScreen() {
             value={q}
             onChange={(event) => {
               refreshList()
-              setPage(1)
-              setQ(event.target.value)
+              patchFilters({ q: event.target.value, page: 1 })
             }}
             placeholder="Search students or ID..."
             className="crm-input w-44 px-3 py-1.5 text-xs"
@@ -287,8 +299,7 @@ export function StudentsScreen() {
               ariaLabel="Campus filter"
               onChange={(value) => {
                 refreshList()
-                setPage(1)
-                setCampusId(value)
+                patchFilters({ campus: value, page: 1 })
               }}
               options={[{ value: '', label: 'All Campuses' }, ...campuses.map((row) => ({ value: row.id, label: row.name }))]}
             />
@@ -299,9 +310,7 @@ export function StudentsScreen() {
               ariaLabel="Division filter"
               onChange={(value) => {
                 refreshList()
-                setPage(1)
-                setDivisionId(value)
-                setGradeId('')
+                patchFilters({ division: value, grade: '', page: 1 })
               }}
               options={divisionOptions}
             />
@@ -312,8 +321,7 @@ export function StudentsScreen() {
               ariaLabel="Grade filter"
               onChange={(value) => {
                 refreshList()
-                setPage(1)
-                setGradeId(value)
+                patchFilters({ grade: value, page: 1 })
               }}
               options={gradeOptions}
             />
@@ -324,8 +332,7 @@ export function StudentsScreen() {
               ariaLabel="Section filter"
               onChange={(value) => {
                 refreshList()
-                setPage(1)
-                setClassroomId(value)
+                patchFilters({ section: value, classroom: null, page: 1 })
               }}
               options={classroomOptions}
             />
@@ -336,12 +343,23 @@ export function StudentsScreen() {
               ariaLabel="Status filter"
               onChange={(value) => {
                 refreshList()
-                setPage(1)
-                setStatus(value)
+                patchFilters({ status: value, page: 1 })
               }}
               options={STATUS_OPTIONS}
             />
           </div>
+          {catchment ? (
+            <Button
+              variant="secondary"
+              className="px-2.5 py-1 text-[11px]"
+              onClick={() => {
+                refreshList()
+                patchFilters({ catchment: null, page: 1 })
+              }}
+            >
+              Clear catchment: {catchment}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -403,6 +421,16 @@ export function StudentsScreen() {
                     key={row.id}
                     className="crm-hover cursor-pointer"
                     onClick={() => openStudent(row.id)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      setMenu({
+                        type: 'student',
+                        id: row.id,
+                        label: row.student_code,
+                        x: event.clientX,
+                        y: event.clientY,
+                      })
+                    }}
                   >
                     <td className="px-4 py-3">
                       <div className="font-semibold text-main">{row.full_name}</div>
@@ -460,7 +488,7 @@ export function StudentsScreen() {
               disabled={page <= 1}
               onClick={() => {
                 refreshList()
-                setPage((value) => Math.max(1, value - 1))
+                patchFilters({ page: Math.max(1, page - 1) })
               }}
             >
               Previous
@@ -471,7 +499,7 @@ export function StudentsScreen() {
               disabled={page >= pageCount}
               onClick={() => {
                 refreshList()
-                setPage((value) => Math.min(pageCount, value + 1))
+                patchFilters({ page: Math.min(pageCount, page + 1) })
               }}
             >
               Next
@@ -491,11 +519,25 @@ export function StudentsScreen() {
           onCreated={() => {
             setEnrollOpen(false)
             refreshList()
-            setPage(1)
+            patchFilters({ page: 1 })
             setReloadKey((value) => value + 1)
           }}
         />
       ) : null}
+
+      <DirectoryRowMenu
+        target={menu}
+        onClose={() => setMenu(null)}
+        onOpen={(target) => openStudent(target.id)}
+        onQuickNote={async (target, note) => {
+          await addConduct(target.id, {
+            note_type: 'homeroom_note',
+            severity: 'low',
+            description: note,
+          })
+          setReloadKey((value) => value + 1)
+        }}
+      />
 
       {active && active.id === studentId ? (
         <StudentInspectorDrawer

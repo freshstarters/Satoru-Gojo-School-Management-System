@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { NewParentModal } from '../components/parents/NewParentModal.tsx'
 import { ParentInspectorDrawer } from '../components/parents/ParentInspectorDrawer.tsx'
@@ -40,8 +41,9 @@ export function ParentsScreen() {
   const [failed, setFailed] = useState(false)
   const [rows, setRows] = useState<GuardianRecord[]>([])
   const [count, setCount] = useState(0)
-  const [page, setPage] = useState(1)
-  const [q, setQ] = useState('')
+  const q = searchParams.get('q') || ''
+  const page = Math.max(1, Number(searchParams.get('page') || '1') || 1)
+  const [menu, setMenu] = useState<DirectoryRowMenuTarget | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [active, setActive] = useState<GuardianRecord | null>(null)
   const [students, setStudents] = useState<StudentRecord[]>([])
@@ -51,6 +53,16 @@ export function ParentsScreen() {
   const inspectorTab = INSPECTOR_TABS.has(rawTab) ? rawTab : 'profile'
   const pageSize = 50
   const pageCount = Math.max(1, Math.ceil(count / pageSize))
+
+
+  function patchFilters(patch: Record<string, string | number | null | undefined>) {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value == null || value === '' || (key === 'page' && Number(value) <= 1)) next.delete(key)
+      else next.set(key, String(value))
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   function setInspectorTab(id: string) {
     const next = new URLSearchParams(searchParams)
@@ -148,8 +160,7 @@ export function ParentsScreen() {
             value={q}
             onChange={(event) => {
               refreshList()
-              setPage(1)
-              setQ(event.target.value)
+              patchFilters({ q: event.target.value, page: 1 })
             }}
             placeholder="Search guardians..."
             className="crm-input w-44 px-3 py-1.5 text-xs"
@@ -205,6 +216,10 @@ export function ParentsScreen() {
                     key={row.id}
                     className="crm-hover cursor-pointer"
                     onClick={() => navigate(`/parents/${row.id}`)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      setMenu({ type: 'guardian', id: row.id, label: row.full_name, x: event.clientX, y: event.clientY })
+                    }}
                   >
                     <td className="px-4 py-3">
                       <div className="font-semibold text-main">{row.full_name}</div>
@@ -253,7 +268,7 @@ export function ParentsScreen() {
               disabled={page <= 1}
               onClick={() => {
                 refreshList()
-                setPage((value) => Math.max(1, value - 1))
+                patchFilters({ page: Math.max(1, page - 1) })
               }}
             >
               Previous
@@ -264,7 +279,7 @@ export function ParentsScreen() {
               disabled={page >= pageCount}
               onClick={() => {
                 refreshList()
-                setPage((value) => Math.min(pageCount, value + 1))
+                patchFilters({ page: Math.min(pageCount, page + 1) })
               }}
             >
               Next
@@ -280,11 +295,17 @@ export function ParentsScreen() {
           onCreated={() => {
             setAddOpen(false)
             refreshList()
-            setPage(1)
+            patchFilters({ page: 1 })
             setReloadKey((value) => value + 1)
           }}
         />
       ) : null}
+
+      <DirectoryRowMenu
+        target={menu}
+        onClose={() => setMenu(null)}
+        onOpen={(target) => navigate(`/parents/${target.id}`)}
+      />
 
       {active && active.id === parentId ? (
         <ParentInspectorDrawer

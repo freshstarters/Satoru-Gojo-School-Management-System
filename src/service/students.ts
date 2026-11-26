@@ -56,6 +56,7 @@ export type StudentFilters = {
   classroom?: string
   grade?: string
   status?: string
+  catchment?: string
   page?: number
   page_size?: number
 }
@@ -111,6 +112,7 @@ function query(filters: StudentFilters) {
   if (filters.classroom) params.set('classroom', filters.classroom)
   if (filters.grade) params.set('grade', filters.grade)
   if (filters.status) params.set('status', filters.status)
+  if (filters.catchment) params.set('catchment', filters.catchment)
   if (filters.page) params.set('page', String(filters.page))
   if (filters.page_size) params.set('page_size', String(filters.page_size))
   const text = params.toString()
