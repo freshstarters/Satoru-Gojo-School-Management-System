@@ -6,6 +6,7 @@ import { usePreferences } from '../hooks/usePreferences.ts'
 import { dashboardTitle, firstPane, paneById, panesForRole } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
+import { AttendanceScreen } from './AttendanceScreen.tsx'
 import { ClassesScreen } from './ClassesScreen.tsx'
 import { ParentsScreen } from './ParentsScreen.tsx'
 import { SettingsScreen } from './SettingsScreen.tsx'
@@ -43,7 +44,8 @@ export function WorkspaceScreen() {
     pane.id === 'classes' ||
     pane.id === 'students' ||
     pane.id === 'teachers' ||
-    pane.id === 'parents'
+    pane.id === 'parents' ||
+    pane.id === 'attendance'
 
   return (
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
@@ -73,6 +75,8 @@ export function WorkspaceScreen() {
         <TeachersScreen />
       ) : pane.id === 'parents' ? (
         <ParentsScreen />
+      ) : pane.id === 'attendance' ? (
+        <AttendanceScreen />
       ) : (
         <p className="text-xs text-sub">This workspace is not available yet.</p>
       )}
