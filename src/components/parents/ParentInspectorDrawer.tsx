@@ -73,6 +73,7 @@ export function ParentInspectorDrawer({
   const [zone, setZone] = useState(guardian.residential_zone)
   const [occupation, setOccupation] = useState(guardian.occupation)
   const [smsConsent, setSmsConsent] = useState(guardian.sms_consent ? 'on' : 'off')
+  const [emailConsent, setEmailConsent] = useState(guardian.email_consent ? 'on' : 'off')
   const [portalStatus, setPortalStatus] = useState(guardian.portal_status)
   const [status, setStatus] = useState(guardian.status)
   const [children, setChildren] = useState(guardian.children)
@@ -110,10 +111,13 @@ export function ParentInspectorDrawer({
         residential_zone: zone.trim(),
         occupation: occupation.trim(),
         sms_consent: smsConsent === 'on',
+        email_consent: emailConsent === 'on',
       })
       setPortalStatus(row.portal_status)
       setStatus(row.status)
       setChildren(row.children)
+      setSmsConsent(row.sms_consent ? 'on' : 'off')
+      setEmailConsent(row.email_consent ? 'on' : 'off')
       pushToast('Guardian saved.', 'success')
       onSaved()
     } catch (err) {
@@ -226,8 +230,11 @@ export function ParentInspectorDrawer({
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <Badge tone={portalTone(portalStatus)}>{portalLabel(portalStatus)}</Badge>
             {status === 'inactive' ? <Badge tone="neutral">Inactive</Badge> : null}
-            <Badge tone={guardian.sms_consent ? 'success' : 'warn'}>
-              SMS {guardian.sms_consent ? 'Opted In' : 'Opted Out'}
+            <Badge tone={smsConsent === 'on' ? 'success' : 'warn'}>
+              SMS {smsConsent === 'on' ? 'Opted In' : 'Opted Out'}
+            </Badge>
+            <Badge tone={emailConsent === 'on' ? 'success' : 'warn'}>
+              Email {emailConsent === 'on' ? 'Opted In' : 'Opted Out'}
             </Badge>
           </div>
         </div>
@@ -305,6 +312,19 @@ export function ParentInspectorDrawer({
                 ariaLabel="SMS consent"
                 disabled={!canEdit}
                 onChange={setSmsConsent}
+                options={[
+                  { value: 'on', label: 'Opted In' },
+                  { value: 'off', label: 'Opted Out' },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-body">Email Alerts</label>
+              <Select
+                value={emailConsent}
+                ariaLabel="Email consent"
+                disabled={!canEdit}
+                onChange={setEmailConsent}
                 options={[
                   { value: 'on', label: 'Opted In' },
                   { value: 'off', label: 'Opted Out' },

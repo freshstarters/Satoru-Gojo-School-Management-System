@@ -26,6 +26,7 @@ export type GuardianRecord = {
   residential_zone: string
   occupation: string
   sms_consent: boolean
+  email_consent: boolean
   status: string
   status_label: string
   portal_status: string
@@ -57,6 +58,7 @@ export type GuardianInput = {
   residential_zone?: string
   occupation?: string
   sms_consent?: boolean
+  email_consent?: boolean
 }
 
 export type ChildLinkInput = {

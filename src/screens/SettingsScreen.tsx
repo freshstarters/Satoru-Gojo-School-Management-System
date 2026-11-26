@@ -156,6 +156,7 @@ function SchoolSection({
   const profile = useSchoolProfile()
   const [name, setName] = useState(settings.school_name)
   const [code, setCode] = useState(settings.moe_registration_code)
+  const [alertTrigger, setAlertTrigger] = useState(settings.absence_alert_trigger || 'auto')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<CampusRecord | null>(null)
@@ -167,9 +168,14 @@ function SchoolSection({
     setBusy(true)
     setError('')
     try {
-      const saved = await saveSettings({ school_name: name.trim(), moe_registration_code: code.trim() })
+      const saved = await saveSettings({
+        school_name: name.trim(),
+        moe_registration_code: code.trim(),
+        absence_alert_trigger: alertTrigger,
+      })
       onSettings(saved)
       profile.setSchoolName(saved.school_name)
+      setAlertTrigger(saved.absence_alert_trigger)
       pushToast('Saved the school profile.', 'success')
     } catch (caught) {
       setError(isApiError(caught) ? caught.detail : 'The school profile could not be saved.')
@@ -192,6 +198,19 @@ function SchoolSection({
         <label className="block text-xs">
           <span className="mb-1 block font-medium text-body">MoE registration code</span>
           <input className="crm-input w-full px-3 py-2" value={code} disabled={!canEdit} onChange={(event) => setCode(event.target.value)} />
+        </label>
+        <label className="block text-xs">
+          <span className="mb-1 block font-medium text-body">Absence alert trigger</span>
+          <Select
+            ariaLabel="Absence alert trigger"
+            value={alertTrigger}
+            disabled={!canEdit}
+            onChange={(value) => setAlertTrigger(value as 'auto' | 'manual')}
+            options={[
+              { value: 'auto', label: 'Auto on roll-call save' },
+              { value: 'manual', label: 'Manual from Attendance' },
+            ]}
+          />
         </label>
         {error ? <p className="text-xs text-sub">{error}</p> : null}
         {canEdit ? (

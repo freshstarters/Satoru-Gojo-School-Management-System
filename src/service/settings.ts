@@ -11,6 +11,7 @@ export type SchoolSettings = {
   semester_exam_weight: string
   academic_year_id: string | null
   active_marking_period_id: string | null
+  absence_alert_trigger: 'auto' | 'manual'
   updated_at: string
 }
 
