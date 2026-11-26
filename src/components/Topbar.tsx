@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
@@ -31,10 +32,12 @@ export function Topbar({
   const profile = useSchoolProfile()
   const navigate = useNavigate()
   const searchRef = useRef<HTMLInputElement>(null)
+  const accountRef = useRef<HTMLButtonElement>(null)
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuBox, setMenuBox] = useState<{ top: number; right: number } | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [auditOpen, setAuditOpen] = useState(false)
   const [sessions, setSessions] = useState<BrowserSession[]>([])
@@ -236,10 +239,15 @@ export function Topbar({
         ) : null}
         <div className="relative">
           <Button
+            ref={accountRef}
             variant="secondary"
             className="px-2.5 py-1.5 text-xs"
             aria-label="Account"
+            aria-expanded={menuOpen}
             onClick={() => {
+              const rect = accountRef.current?.getBoundingClientRect()
+              if (!rect) return
+              setMenuBox({ top: rect.bottom + 8, right: window.innerWidth - rect.right })
               setSessionError('')
               setSessionsReady(false)
               setMenuOpen((open) => !open)
@@ -247,34 +255,52 @@ export function Topbar({
           >
             {user ? initials(user.display_name) : 'Account'}
           </Button>
-          {menuOpen && user ? (
-            <div className="crm-card absolute right-0 z-40 mt-2 w-72 space-y-3 p-4">
-              <div>
-                <p className="text-xs font-semibold text-main">{user.display_name}</p>
-                <p className="text-[11px] text-sub">{user.email}</p>
-                <p className="text-[11px] text-sub">{roleLabel(user.role)}</p>
-              </div>
-              <div className="space-y-2">
-                <p className="text-[11px] font-medium uppercase text-sub">This browser</p>
-                {sessionError ? <ErrorState>{sessionError}</ErrorState> : null}
-                {!sessionError && sessionsReady && sessions.length === 0 ? <EmptyState>No sessions in this browser.</EmptyState> : null}
-                {sessions.map((session) => (
-                  <div key={session.session_id} className="flex items-center justify-between gap-2">
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs text-body">{session.email}</span>
-                      <span className="block text-[11px] text-sub">{formatMonroviaDateTime(session.issued_at)}</span>
-                    </span>
-                    <Button variant="secondary" className="px-2 py-1 text-[11px]" onClick={() => setPending(session)}>
-                      Revoke
-                    </Button>
+          {menuOpen && user && menuBox
+            ? createPortal(
+                <div
+                  className="crm-card fixed z-50 w-72 space-y-3 p-4"
+                  style={{ top: menuBox.top, right: menuBox.right }}
+                >
+                  <div className="space-y-1">
+                    <p className="block text-xs font-semibold leading-snug text-main">{user.display_name}</p>
+                    <p className="block truncate text-[11px] leading-snug text-sub">{user.email}</p>
+                    <p className="block text-[11px] leading-snug text-sub">{roleLabel(user.role)}</p>
                   </div>
-                ))}
-              </div>
-              <Button variant="secondary" className="w-full px-3 py-1.5 text-xs" onClick={() => void signOut()}>
-                Sign out
-              </Button>
-            </div>
-          ) : null}
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium uppercase text-sub">This browser</p>
+                    {sessionError ? <ErrorState>{sessionError}</ErrorState> : null}
+                    {!sessionError && sessionsReady && sessions.length === 0 ? (
+                      <EmptyState>No sessions in this browser.</EmptyState>
+                    ) : null}
+                    {sessions.map((session) => (
+                      <div key={session.session_id} className="flex items-center justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs leading-snug text-body">{session.email}</span>
+                          <span className="block text-[11px] leading-snug text-sub">
+                            {formatMonroviaDateTime(session.issued_at)}
+                          </span>
+                        </span>
+                        <Button
+                          variant="secondary"
+                          className="px-2 py-1 text-[11px]"
+                          onClick={() => setPending(session)}
+                        >
+                          Revoke
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="w-full px-3 py-1.5 text-xs"
+                    onClick={() => void signOut()}
+                  >
+                    Sign out
+                  </Button>
+                </div>,
+                document.body,
+              )
+            : null}
         </div>
       </div>
       <Modal open={aiOpen} title="School AI" onClose={() => setAiOpen(false)} footer={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAiOpen(false)}>Close</Button>}>
