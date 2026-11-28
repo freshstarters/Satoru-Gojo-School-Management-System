@@ -80,7 +80,7 @@ export const PANES: Pane[] = [
     section: 'Academics',
     count: null,
     money: null,
-    subtitle: 'Classes, subjects, and the weekly bell.',
+    subtitle: 'Classes, subjects, and the weekly six-period grid.',
   },
   {
     id: 'attendance',
@@ -166,8 +166,11 @@ export const PANES: Pane[] = [
 
 const KNOWN_ROLES = new Set([
   'principal',
+  'vice_principal_instruction',
+  'vice_principal_student_affairs',
+  'vice_principal_administration',
   'registrar',
-  'bursar',
+  'business_manager',
   'teacher',
   'support_staff',
   'parent',
@@ -175,7 +178,18 @@ const KNOWN_ROLES = new Set([
 ])
 
 const DENIED: Record<string, PaneId[]> = {
-  bursar: ['attendance', 'library', 'transport'],
+  vice_principal_instruction: ['admissions', 'fees', 'parents', 'transport', 'settings'],
+  vice_principal_student_affairs: ['admissions', 'fees', 'settings', 'transport'],
+  vice_principal_administration: [
+    'admissions',
+    'fees',
+    'attendance',
+    'grades',
+    'parents',
+    'library',
+    'transport',
+  ],
+  business_manager: ['attendance', 'grades', 'library', 'transport'],
   teacher: ['admissions', 'fees', 'settings'],
   support_staff: ['admissions', 'fees', 'classes', 'attendance', 'grades', 'settings'],
   parent: ['dashboard', 'admissions', 'teachers', 'settings'],
@@ -186,7 +200,13 @@ export function dashboardTitle(role: string) {
   switch (role) {
     case 'registrar':
       return 'Academic Dashboard'
-    case 'bursar':
+    case 'vice_principal_instruction':
+      return 'Instruction Dashboard'
+    case 'vice_principal_student_affairs':
+      return 'Student Affairs Dashboard'
+    case 'vice_principal_administration':
+      return 'Administration Dashboard'
+    case 'business_manager':
       return 'Finance Dashboard'
     case 'teacher':
     case 'support_staff':
@@ -215,25 +235,45 @@ export function paneById(id: string) {
 }
 
 export function canSeeAi(role: string) {
-  return role === 'principal' || role === 'registrar' || role === 'bursar' || role === 'teacher'
+  return (
+    role === 'principal' ||
+    role === 'registrar' ||
+    role === 'vice_principal_instruction' ||
+    role === 'vice_principal_student_affairs' ||
+    role === 'business_manager' ||
+    role === 'teacher'
+  )
 }
 
 export function canSeeAudit(role: string) {
-  return role === 'principal' || role === 'registrar' || role === 'bursar'
+  return (
+    role === 'principal' ||
+    role === 'registrar' ||
+    role === 'vice_principal_instruction' ||
+    role === 'vice_principal_student_affairs' ||
+    role === 'vice_principal_administration' ||
+    role === 'business_manager'
+  )
 }
 
 export function canTopUp(role: string) {
-  return role === 'principal' || role === 'bursar'
+  return role === 'principal' || role === 'business_manager'
 }
 
 export function roleLabel(role: string) {
   switch (role) {
     case 'principal':
       return 'Principal'
+    case 'vice_principal_instruction':
+      return 'Vice Principal for Instruction'
+    case 'vice_principal_student_affairs':
+      return 'Vice Principal for Student Affairs'
+    case 'vice_principal_administration':
+      return 'Vice Principal for Administration'
     case 'registrar':
       return 'Registrar'
-    case 'bursar':
-      return 'Bursar'
+    case 'business_manager':
+      return 'Business Manager'
     case 'teacher':
       return 'Teacher'
     case 'support_staff':
