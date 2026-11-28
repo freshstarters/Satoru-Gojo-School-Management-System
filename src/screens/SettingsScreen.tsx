@@ -19,18 +19,23 @@ import { fieldText, isApiError } from '../service/apiClient.ts'
 import {
   createAcademicYear,
   createCampus,
+  createDepartment,
   deleteAcademicYear,
   deleteCampus,
+  deleteDepartment,
   fetchAcademicYears,
   fetchCampuses,
+  fetchDepartments,
   fetchGradeLevels,
   fetchIntegrationStatus,
   fetchSettings,
   saveAcademicYear,
   saveCampus,
+  saveDepartment,
   saveSettings,
   type AcademicYear,
   type CampusRecord,
+  type DepartmentRecord,
   type GradeLevel,
   type IntegrationStatus,
   type MarkingPeriod,
@@ -58,7 +63,8 @@ export function SettingsScreen() {
   const profile = useSchoolProfile()
   const role = user?.role ?? ''
   const principal = role === 'principal'
-  const rules = role === 'principal' || role === 'bursar'
+  const rules = role === 'principal' || role === 'business_manager'
+  const canManageDepartments = role === 'principal' || role === 'vice_principal_administration'
   const rawTab = searchParams.get('tab') || 'school'
   const tab = SETTINGS_TAB_IDS.has(rawTab) ? rawTab : 'school'
   function setTab(id: string) {
@@ -121,6 +127,7 @@ export function SettingsScreen() {
               campuses={campuses}
               grades={grades}
               canEdit={principal}
+              canManageDepartments={canManageDepartments}
               onSettings={setSettings}
               onCampuses={setCampuses}
             />
@@ -143,6 +150,7 @@ function SchoolSection({
   campuses,
   grades,
   canEdit,
+  canManageDepartments,
   onSettings,
   onCampuses,
 }: {
@@ -150,6 +158,7 @@ function SchoolSection({
   campuses: CampusRecord[]
   grades: GradeLevel[]
   canEdit: boolean
+  canManageDepartments: boolean
   onSettings: (settings: SchoolSettings) => void
   onCampuses: (campuses: CampusRecord[]) => void
 }) {
@@ -163,6 +172,25 @@ function SchoolSection({
   const [creating, setCreating] = useState(false)
   const [blocked, setBlocked] = useState<CampusRecord | null>(null)
   const [removing, setRemoving] = useState<CampusRecord | null>(null)
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([])
+  const [departmentsReady, setDepartmentsReady] = useState(false)
+  const [departmentsFailed, setDepartmentsFailed] = useState(false)
+  const [newDepartment, setNewDepartment] = useState('')
+  const [renameId, setRenameId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+
+  useEffect(() => {
+    setDepartmentsFailed(false)
+    void fetchDepartments()
+      .then((rows) => {
+        setDepartments(rows)
+        setDepartmentsReady(true)
+      })
+      .catch(() => {
+        setDepartmentsFailed(true)
+        setDepartmentsReady(true)
+      })
+  }, [])
 
   async function saveProfile() {
     setBusy(true)
@@ -276,6 +304,121 @@ function SchoolSection({
             ]}
           />
         )}
+      </Card>
+      <Card className="space-y-3 p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-main">Senior high departments</h2>
+          <p className="mt-0.5 text-xs text-sub">Grade 10 through Grade 12 classes belong to one department.</p>
+        </div>
+        {departmentsFailed ? (
+          <p className="text-xs text-sub">Departments could not be loaded.</p>
+        ) : null}
+        {!departmentsFailed && departmentsReady && departments.length === 0 ? (
+          <p className="text-xs text-sub">No departments yet.</p>
+        ) : null}
+        {!departmentsFailed && departmentsReady
+          ? departments.map((row) => (
+              <div key={row.id} className="flex flex-wrap items-center gap-2">
+                {renameId === row.id ? (
+                  <>
+                    <input
+                      className="crm-input min-w-[12rem] flex-1 px-3 py-1.5"
+                      value={renameValue}
+                      onChange={(event) => setRenameValue(event.target.value)}
+                    />
+                    <Button
+                      className="px-2.5 py-1 text-[11px]"
+                      disabled={!canManageDepartments}
+                      onClick={() => {
+                        void saveDepartment(row.id, { name: renameValue.trim() })
+                          .then((saved) => {
+                            setDepartments((prev) => prev.map((item) => (item.id === saved.id ? saved : item)))
+                            setRenameId(null)
+                            pushToast('Renamed the department.', 'success')
+                          })
+                          .catch((caught) =>
+                            pushToast(
+                              isApiError(caught) ? caught.detail : 'Could not rename the department.',
+                              'danger',
+                            ),
+                          )
+                      }}
+                    >
+                      Save
+                    </Button>
+                    <Button variant="secondary" className="px-2.5 py-1 text-[11px]" onClick={() => setRenameId(null)}>
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex-1 text-xs text-main">{row.name}</span>
+                    {canManageDepartments ? (
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 text-[11px]"
+                        onClick={() => {
+                          setRenameId(row.id)
+                          setRenameValue(row.name)
+                        }}
+                      >
+                        Rename
+                      </Button>
+                    ) : null}
+                    {canEdit ? (
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 text-[11px] text-rose-600"
+                        onClick={() => {
+                          void deleteDepartment(row.id)
+                            .then(() => {
+                              setDepartments((prev) => prev.filter((item) => item.id !== row.id))
+                              pushToast('Deleted the department.', 'success')
+                            })
+                            .catch((caught) =>
+                              pushToast(
+                                isApiError(caught) ? caught.detail : 'Could not delete the department.',
+                                'danger',
+                              ),
+                            )
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ))
+          : null}
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+            <input
+              className="crm-input min-w-[12rem] flex-1 px-3 py-1.5"
+              placeholder="New department name"
+              value={newDepartment}
+              onChange={(event) => setNewDepartment(event.target.value)}
+            />
+            <Button
+              className="px-3 py-1.5 text-xs"
+              onClick={() => {
+                const name = newDepartment.trim()
+                if (!name) return
+                void createDepartment({ name })
+                  .then((saved) => {
+                    setDepartments((prev) => [...prev, saved].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)))
+                    setNewDepartment('')
+                    pushToast('Added the department.', 'success')
+                  })
+                  .catch((caught) =>
+                    pushToast(isApiError(caught) ? caught.detail : 'Could not add the department.', 'danger'),
+                  )
+              }}
+            >
+              Add department
+            </Button>
+          </div>
+        ) : null}
       </Card>
       <CampusDialog
         key={editing?.id ?? 'new-campus'}

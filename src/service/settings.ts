@@ -128,6 +128,33 @@ export function fetchGradeLevels() {
   return apiRequest<GradeLevel[]>('/grade-levels/')
 }
 
+export type DepartmentRecord = {
+  id: string
+  name: string
+  sort_order: number
+  updated_at: string
+}
+
+export function fetchDepartments() {
+  return apiRequest<DepartmentRecord[]>('/departments/')
+}
+
+export function createDepartment(body: { name: string; sort_order?: number }, idempotencyKey = key()) {
+  return apiRequest<DepartmentRecord>('/departments/', { method: 'POST', body, idempotencyKey })
+}
+
+export function saveDepartment(
+  id: string,
+  body: { name?: string; sort_order?: number },
+  idempotencyKey = key(),
+) {
+  return apiRequest<DepartmentRecord>(`/departments/${id}/`, { method: 'PATCH', body, idempotencyKey })
+}
+
+export function deleteDepartment(id: string, idempotencyKey = key()) {
+  return apiRequest<void>(`/departments/${id}/`, { method: 'DELETE', idempotencyKey })
+}
+
 export function fetchIntegrationStatus() {
   return apiRequest<IntegrationStatus>('/integrations/status/')
 }
