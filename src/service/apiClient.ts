@@ -29,6 +29,8 @@ export type PublicUser = {
   id: string
   email: string
   phone: string | null
+  login_alias: string
+  password_change_required: boolean
   app_scope: string
   tenant_slug: string
   role: string
@@ -266,7 +268,7 @@ export function revokeSession(sessionId: string) {
 }
 
 export function acceptInvite(
-  body: { token: string; password?: string; id_token?: string },
+  body: { token: string; password?: string; id_token?: string; username?: string },
   idempotencyKey: string,
 ) {
   return apiRequest<SessionPayload>('/auth/invites/accept/', {

@@ -12,6 +12,7 @@ export type AuthContextValue = {
   login: (loginValue: string, password: string) => Promise<PublicUser>
   loginGoogle: (idToken: string) => Promise<PublicUser>
   adoptSession: (user: PublicUser) => void
+  changePassword: (currentPassword: string, newPassword: string) => Promise<PublicUser>
   logout: () => Promise<void>
 }
 

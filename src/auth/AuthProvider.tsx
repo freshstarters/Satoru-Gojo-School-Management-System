@@ -9,6 +9,7 @@ import {
   type PublicUser,
   type SessionPayload,
 } from '../service/apiClient.ts'
+import { changePassword as changePasswordRequest } from '../service/authAccounts.ts'
 import { AuthContext, type AuthStatus } from './auth-context.ts'
 
 let bootTask: Promise<{ config: AuthConfig | null; session: SessionPayload | null }> | null = null
@@ -81,6 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated')
   }
 
+  async function changePassword(currentPassword: string, newPassword: string) {
+    const response = await changePasswordRequest(currentPassword, newPassword)
+    setUser(response.user)
+    return response.user
+  }
+
   async function logout() {
     await logoutRequest()
     setUser(null)
@@ -98,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         loginGoogle,
         adoptSession,
+        changePassword,
         logout,
       }}
     >

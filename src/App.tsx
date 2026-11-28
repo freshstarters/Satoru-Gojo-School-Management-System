@@ -4,6 +4,7 @@ import { useAuth } from './auth/useAuth.ts'
 import { AppShell } from './components/AppShell.tsx'
 import { ToastRegion } from './components/Toast.tsx'
 import { TooltipLayer } from './components/Tooltip.tsx'
+import { ChangePasswordScreen } from './screens/ChangePasswordScreen.tsx'
 import { ForgotPasswordScreen } from './screens/ForgotPasswordScreen.tsx'
 import { InviteScreen } from './screens/InviteScreen.tsx'
 import { LoginScreen } from './screens/LoginScreen.tsx'
@@ -39,12 +40,15 @@ export default function App() {
 }
 
 function RequireAuth() {
-  const { status } = useAuth()
+  const { status, user } = useAuth()
   const location = useLocation()
   if (status === 'checking') return <p className="p-6 text-xs text-sub">Checking session.</p>
   if (status === 'anonymous') {
     const next = `${location.pathname}${location.search}`
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
+  }
+  if (user?.password_change_required) {
+    return <ChangePasswordScreen />
   }
   return <Outlet />
 }
