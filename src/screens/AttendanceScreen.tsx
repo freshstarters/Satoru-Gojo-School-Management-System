@@ -75,8 +75,9 @@ function draftsFromRows(rows: AttendanceRow[]) {
 export function AttendanceScreen() {
   const { user } = useAuth()
   const role = user?.role ?? ''
-  const canWrite = role === 'principal' || role === 'registrar' || role === 'teacher'
-  const canOffice = role === 'principal' || role === 'registrar'
+  const canWrite =
+    role === 'principal' || role === 'vice_principal_student_affairs' || role === 'teacher'
+  const canOffice = role === 'principal' || role === 'vice_principal_student_affairs'
   const readOnlyRole = role === 'parent' || role === 'student'
 
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
@@ -96,7 +97,14 @@ export function AttendanceScreen() {
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
 
   const writableClassrooms = useMemo(() => {
-    if (role === 'principal' || role === 'registrar') return classrooms
+    if (
+      role === 'principal' ||
+      role === 'registrar' ||
+      role === 'vice_principal_instruction' ||
+      role === 'vice_principal_student_affairs'
+    ) {
+      return classrooms
+    }
     if (role !== 'teacher') return classrooms
     const userId = user?.id
     if (!userId) return []

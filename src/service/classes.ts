@@ -20,6 +20,18 @@ export type SubjectAssignment = {
   teacher: TeacherRef | null
 }
 
+export type PeriodTime = {
+  period: number
+  starts_at: string
+  ends_at: string
+}
+
+export type BreakTime = {
+  starts_at: string
+  ends_at: string
+  label: string
+}
+
 export type ClassroomRecord = {
   id: string
   name: string
@@ -29,10 +41,15 @@ export type ClassroomRecord = {
   academic_year_label: string
   grade_level: { id: string; name: string; division: string }
   section_name: string
+  session: 'morning' | 'evening'
+  department_id: string | null
+  department_name: string | null
   homeroom_teacher: TeacherRef | null
   capacity: number
   room_label: string
   enrolled: number
+  period_times: PeriodTime[]
+  break: BreakTime | null
   subjects: SubjectAssignment[]
   updated_at: string
 }
@@ -41,10 +58,13 @@ export type TimetableSlot = {
   id: string
   classroom_id: string
   classroom_name: string
+  classroom_session?: 'morning' | 'evening'
   campus_id: string
   day_of_week: string
   period_number: number
   period_label: string
+  starts_at?: string | null
+  ends_at?: string | null
   subject: SubjectRecord
   teacher: TeacherRef | null
   room_label: string
@@ -67,6 +87,8 @@ export type ClassroomInput = {
   academic_year_id: string
   grade_level_id: string
   section_name: string
+  session?: 'morning' | 'evening'
+  department_id?: string | null
   homeroom_teacher_id?: string | null
   capacity: number
   room_label: string

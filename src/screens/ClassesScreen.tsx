@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
@@ -37,9 +37,11 @@ import {
 import {
   fetchAcademicYears as loadYears,
   fetchCampuses as loadCampuses,
+  fetchDepartments,
   fetchGradeLevels as loadGrades,
   type AcademicYear,
   type CampusRecord,
+  type DepartmentRecord,
   type GradeLevel,
 } from '../service/settings.ts'
 
@@ -56,7 +58,9 @@ const DAYS = [
   { id: 'friday', label: 'Friday' },
 ]
 
-const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8]
+const PERIODS = [1, 2, 3, 4, 5, 6]
+const EARLY_CHILDHOOD = new Set(['Nursery', 'ABC', 'K1', 'K2'])
+const SENIOR_HIGH = new Set(['Grade 10', 'Grade 11', 'Grade 12'])
 
 function todayIso() {
   const now = new Date()
@@ -78,7 +82,11 @@ export function ClassesScreen() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const role = user?.role ?? ''
-  const canWrite = role === 'principal' || role === 'registrar'
+  const canWrite = role === 'principal' || role === 'vice_principal_instruction'
+  const canEditSession =
+    role === 'principal' ||
+    role === 'vice_principal_instruction' ||
+    role === 'vice_principal_administration'
   const rawTab = searchParams.get('tab') || 'roster'
   const tab = CLASS_TAB_IDS.has(rawTab) ? rawTab : 'roster'
   function setTab(id: string) {
@@ -95,6 +103,7 @@ export function ClassesScreen() {
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
   const [years, setYears] = useState<AcademicYear[]>([])
   const [grades, setGrades] = useState<GradeLevel[]>([])
+  const [departments, setDepartments] = useState<DepartmentRecord[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [active, setActive] = useState<ClassroomRecord | null>(null)
   const [newOpen, setNewOpen] = useState(false)
@@ -127,14 +136,16 @@ export function ClassesScreen() {
       loadCampuses(),
       loadYears(),
       loadGrades(),
+      fetchDepartments(),
     ])
-      .then(([nextClasses, nextSubjects, nextTeachers, nextCampuses, nextYears, nextGrades]) => {
+      .then(([nextClasses, nextSubjects, nextTeachers, nextCampuses, nextYears, nextGrades, nextDepartments]) => {
         setClassrooms(nextClasses)
         setSubjects(nextSubjects)
         setTeachers(nextTeachers)
         setCampuses(nextCampuses)
         setYears(nextYears)
         setGrades(nextGrades)
+        setDepartments(nextDepartments)
         if (!selectedClassroomId && nextClasses[0]) setSelectedClassroomId(nextClasses[0].id)
         if (!selectedTeacherId && nextTeachers[0]) setSelectedTeacherId(nextTeachers[0].id)
         setReady(true)
@@ -253,7 +264,12 @@ export function ClassesScreen() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <Badge tone="info">{row.grade_level.division}</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone="info">{row.grade_level.division}</Badge>
+                        <Badge tone={row.session === 'evening' ? 'warn' : 'neutral'}>
+                          {row.session === 'evening' ? 'Evening' : 'Morning'}
+                        </Badge>
+                      </div>
                       <h3 className="mt-1 text-base font-semibold text-main">{row.name}</h3>
                       <div className="text-sub">
                         {row.room_label || 'No room'} · Homeroom: {row.homeroom_teacher?.display_name || 'Unassigned'}
@@ -322,41 +338,83 @@ export function ClassesScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y crm-border">
-                  {PERIODS.map((period) => (
-                    <tr key={period}>
-                      <td className="num-tabular px-3 py-3 font-semibold text-main">
-                        {period === 1 ? '1st' : period === 2 ? '2nd' : period === 3 ? '3rd' : `${period}th`} Period
-                      </td>
-                      {DAYS.map((day) => {
-                        const slot = slotMap.get(`${day.id}:${period}`) ?? null
-                        return (
-                          <td key={`${day.id}-${period}`} className="px-3 py-3 text-body">
-                            <button
-                              type="button"
-                              className="w-full text-left"
-                              onClick={() => {
-                                if (!canWrite || viewMode !== 'classroom' || !selectedClassroomId) return
-                                setSlotEdit({ day: day.id, period, slot })
-                              }}
-                            >
-                              {slot ? (
-                                <>
-                                  <div>{slot.subject.name}</div>
-                                  <div className="text-[10px] text-sub">
-                                    {slot.teacher?.display_name || 'Unassigned'}
-                                    {slot.room_label ? ` · ${slot.room_label}` : ''}
-                                    {viewMode === 'teacher' ? ` · ${slot.classroom_name}` : ''}
-                                  </div>
-                                </>
-                              ) : (
-                                <span className="text-sub">{canWrite && viewMode === 'classroom' ? 'Add slot' : '—'}</span>
-                              )}
-                            </button>
+                  {PERIODS.map((period) => {
+                    const selected = classrooms.find((row) => row.id === selectedClassroomId)
+                    const clock =
+                      viewMode === 'classroom'
+                        ? selected?.period_times?.find((row) => row.period === period)
+                        : null
+                    const showBreak =
+                      period === 3 &&
+                      viewMode === 'classroom' &&
+                      selected?.session === 'morning' &&
+                      selected.break
+                    return (
+                      <Fragment key={period}>
+                        <tr>
+                          <td className="num-tabular px-3 py-3 font-semibold text-main">
+                            <div>
+                              {period === 1 ? '1st' : period === 2 ? '2nd' : period === 3 ? '3rd' : `${period}th`}{' '}
+                              Period
+                            </div>
+                            {clock ? (
+                              <div className="text-[10px] font-normal text-sub">
+                                {clock.starts_at} – {clock.ends_at}
+                              </div>
+                            ) : null}
                           </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
+                          {DAYS.map((day) => {
+                            const slot = slotMap.get(`${day.id}:${period}`) ?? null
+                            return (
+                              <td key={`${day.id}-${period}`} className="px-3 py-3 text-body">
+                                <button
+                                  type="button"
+                                  className="w-full text-left"
+                                  onClick={() => {
+                                    if (!canWrite || viewMode !== 'classroom' || !selectedClassroomId) return
+                                    setSlotEdit({ day: day.id, period, slot })
+                                  }}
+                                >
+                                  {slot ? (
+                                    <>
+                                      <div>{slot.subject.name}</div>
+                                      <div className="text-[10px] text-sub">
+                                        {slot.teacher?.display_name || 'Unassigned'}
+                                        {slot.room_label ? ` · ${slot.room_label}` : ''}
+                                        {viewMode === 'teacher' ? ` · ${slot.classroom_name}` : ''}
+                                        {viewMode === 'teacher' && slot.starts_at && slot.ends_at
+                                          ? ` · ${slot.starts_at}–${slot.ends_at}`
+                                          : ''}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <span className="text-sub">
+                                      {canWrite && viewMode === 'classroom' ? 'Add slot' : '—'}
+                                    </span>
+                                  )}
+                                </button>
+                              </td>
+                            )
+                          })}
+                        </tr>
+                        {showBreak ? (
+                          <tr className="crm-subtle">
+                            <td className="num-tabular px-3 py-2 text-sub">
+                              Break
+                              <div className="text-[10px]">
+                                {selected.break?.starts_at} – {selected.break?.ends_at}
+                              </div>
+                            </td>
+                            {DAYS.map((day) => (
+                              <td key={`break-${day.id}`} className="px-3 py-2 text-sub">
+                                —
+                              </td>
+                            ))}
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -525,6 +583,7 @@ export function ClassesScreen() {
           years={years}
           grades={grades}
           teachers={teachers}
+          departments={departments}
           onClose={() => setNewOpen(false)}
           onCreated={(row) => {
             setClassrooms((prev) => [...prev, row].sort((a, b) => a.name.localeCompare(b.name)))
@@ -736,6 +795,7 @@ function NewClassModal({
   years,
   grades,
   teachers,
+  departments,
   onClose,
   onCreated,
 }: {
@@ -744,6 +804,7 @@ function NewClassModal({
   years: AcademicYear[]
   grades: GradeLevel[]
   teachers: TeacherRef[]
+  departments: { id: string; name: string }[]
   onClose: () => void
   onCreated: (row: ClassroomRecord) => void
 }) {
@@ -752,6 +813,8 @@ function NewClassModal({
   const [yearId, setYearId] = useState(currentYear?.id ?? '')
   const [gradeId, setGradeId] = useState(grades[0]?.id ?? '')
   const [section, setSection] = useState('A')
+  const [session, setSession] = useState('morning')
+  const [departmentId, setDepartmentId] = useState(departments[0]?.id ?? '')
   const [room, setRoom] = useState('')
   const [capacity, setCapacity] = useState('35')
   const [homeroomId, setHomeroomId] = useState('')
@@ -763,6 +826,10 @@ function NewClassModal({
     value: row.id,
     label: row.name,
   }))
+  const selectedGrade = grades.find((row) => row.id === gradeId) ?? campus?.grades_served.find((row) => row.id === gradeId)
+  const gradeName = selectedGrade?.name ?? ''
+  const needsDepartment = SENIOR_HIGH.has(gradeName)
+  const allowsEvening = !EARLY_CHILDHOOD.has(gradeName)
 
   return (
     <Modal
@@ -785,6 +852,8 @@ function NewClassModal({
                 academic_year_id: yearId,
                 grade_level_id: gradeId,
                 section_name: section,
+                session: allowsEvening ? (session as 'morning' | 'evening') : 'morning',
+                department_id: needsDepartment ? departmentId || null : null,
                 room_label: room,
                 capacity: Number(capacity) || 35,
                 homeroom_teacher_id: homeroomId || null,
@@ -828,6 +897,31 @@ function NewClassModal({
             <input className="crm-input w-full px-3 py-2" value={section} onChange={(event) => setSection(event.target.value)} />
           </label>
         </div>
+        {allowsEvening ? (
+          <div className="space-y-1">
+            <span className="font-medium text-body">Session</span>
+            <Select
+              ariaLabel="Session"
+              value={session}
+              options={[
+                { value: 'morning', label: 'Morning' },
+                { value: 'evening', label: 'Evening' },
+              ]}
+              onChange={setSession}
+            />
+          </div>
+        ) : null}
+        {needsDepartment ? (
+          <div className="space-y-1">
+            <span className="font-medium text-body">Department</span>
+            <Select
+              ariaLabel="Department"
+              value={departmentId}
+              options={departments.map((row) => ({ value: row.id, label: row.name }))}
+              onChange={setDepartmentId}
+            />
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
             <span className="font-medium text-body">Room</span>
