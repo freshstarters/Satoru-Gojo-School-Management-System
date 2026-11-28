@@ -39,7 +39,10 @@ export function TeachersScreen() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
-  const canEdit = user?.role === 'principal'
+  const canCreate = user?.role === 'principal'
+  const canEdit =
+    user?.role === 'principal' || user?.role === 'vice_principal_administration'
+  const canChangeRole = user?.role === 'principal'
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -209,7 +212,7 @@ export function TeachersScreen() {
               ]}
             />
           </div>
-          {canEdit ? (
+          {canCreate ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setAddOpen(true)}>
               + Add Staff
             </Button>
@@ -358,6 +361,8 @@ export function TeachersScreen() {
           tab={inspectorTab}
           onTab={setInspectorTab}
           canEdit={canEdit}
+          canChangeRole={canChangeRole}
+          canInvite={canCreate}
           campuses={campuses}
           divisions={divisions}
           onClose={() => {

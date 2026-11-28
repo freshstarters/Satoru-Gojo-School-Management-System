@@ -19,7 +19,10 @@ const ROLE_OPTIONS = [
   { value: 'teacher', label: 'Teacher' },
   { value: 'support_staff', label: 'Support Staff' },
   { value: 'registrar', label: 'Registrar' },
-  { value: 'bursar', label: 'Bursar' },
+  { value: 'business_manager', label: 'Business Manager' },
+  { value: 'vice_principal_instruction', label: 'Vice Principal for Instruction' },
+  { value: 'vice_principal_student_affairs', label: 'Vice Principal for Student Affairs' },
+  { value: 'vice_principal_administration', label: 'Vice Principal for Administration' },
   { value: 'principal', label: 'Principal' },
 ]
 
@@ -43,6 +46,8 @@ export function TeacherInspectorDrawer({
   tab,
   onTab,
   canEdit,
+  canChangeRole = canEdit,
+  canInvite = canEdit,
   campuses,
   divisions,
   onClose,
@@ -53,6 +58,8 @@ export function TeacherInspectorDrawer({
   tab: string
   onTab: (id: string) => void
   canEdit: boolean
+  canChangeRole?: boolean
+  canInvite?: boolean
   campuses: CampusRecord[]
   divisions: { id: string; name: string }[]
   onClose: () => void
@@ -76,16 +83,17 @@ export function TeacherInspectorDrawer({
     setBusy(true)
     setError('')
     try {
-      const row = await saveTeacher(staff.id, {
+      const body: Record<string, unknown> = {
         full_name: fullName.trim(),
-        role,
         job_title: jobTitle.trim(),
         division_id: divisionId || null,
         campus_id: campusId || null,
         qualifications: qualifications.trim(),
         phone: phone.trim(),
         email: email.trim(),
-      })
+      }
+      if (canChangeRole) body.role = role
+      const row = await saveTeacher(staff.id, body)
       setPortalStatus(row.portal_status)
       setEmploymentStatus(row.employment_status)
       pushToast('Saved staff member.', 'success')
@@ -194,7 +202,7 @@ export function TeacherInspectorDrawer({
               <Select
                 value={role}
                 ariaLabel="Portal role"
-                disabled={!canEdit}
+                disabled={!canChangeRole}
                 onChange={setRole}
                 options={ROLE_OPTIONS}
               />
@@ -312,20 +320,24 @@ export function TeacherInspectorDrawer({
                 <Badge tone={portalTone(portalStatus)}>{portalLabel(portalStatus)}</Badge>
               </div>
             </div>
-            {canEdit ? (
+            {canEdit || canInvite ? (
               <div className="flex flex-wrap gap-2">
-                <Button className="px-3 py-1.5 text-xs" disabled={busy || employmentStatus === 'inactive'} onClick={invite}>
-                  Send Portal Invite
-                </Button>
-                {employmentStatus === 'inactive' ? (
-                  <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={reactivate}>
-                    Reactivate
+                {canInvite ? (
+                  <Button className="px-3 py-1.5 text-xs" disabled={busy || employmentStatus === 'inactive'} onClick={invite}>
+                    Send Portal Invite
                   </Button>
-                ) : (
-                  <Button variant="secondary" className="px-3 py-1.5 text-xs text-rose-600" disabled={busy} onClick={deactivate}>
-                    Deactivate
-                  </Button>
-                )}
+                ) : null}
+                {canEdit ? (
+                  employmentStatus === 'inactive' ? (
+                    <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={reactivate}>
+                      Reactivate
+                    </Button>
+                  ) : (
+                    <Button variant="secondary" className="px-3 py-1.5 text-xs text-rose-600" disabled={busy} onClick={deactivate}>
+                      Deactivate
+                    </Button>
+                  )
+                ) : null}
               </div>
             ) : null}
           </div>

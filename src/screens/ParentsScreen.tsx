@@ -35,7 +35,7 @@ export function ParentsScreen() {
   const { user } = useAuth()
   const role = user?.role ?? ''
   const canEdit = role === 'principal' || role === 'registrar'
-  const canSeeBalance = role === 'principal' || role === 'registrar' || role === 'bursar'
+  const canSeeBalance = role === 'principal' || role === 'business_manager'
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)

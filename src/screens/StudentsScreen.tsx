@@ -438,6 +438,11 @@ export function StudentsScreen() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-main">{dash(row.classroom_name || row.grade)}</div>
+                      {row.session ? (
+                        <div className="text-[11px] text-sub">
+                          {row.session === 'evening' ? 'Evening' : 'Morning'}
+                        </div>
+                      ) : null}
                       <div className="text-[11px] text-sub">{dash(row.division)}</div>
                     </td>
                     <td className="px-4 py-3">
@@ -955,7 +960,9 @@ function StudentInspectorDrawer({
           <Badge tone={statusTone(student.status)}>{student.status_label}</Badge>
         </div>
         <p className="text-xs text-sub">
-          {dash(student.classroom_name)} · {dash(student.campus_name)}
+          {dash(student.classroom_name)}
+          {student.session ? ` · ${student.session === 'evening' ? 'Evening' : 'Morning'}` : ''} ·{' '}
+          {dash(student.campus_name)}
         </p>
 
         <Subtabs tabs={INSPECTOR_TABS} value={tab} onChange={onTab} />

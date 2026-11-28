@@ -21,6 +21,9 @@ export type StudentRecord = {
   campus_name: string
   classroom_id: string | null
   classroom_name: string | null
+  session: 'morning' | 'evening' | null
+  department_id: string | null
+  department_name: string | null
   division: string | null
   division_id: string | null
   grade: string | null

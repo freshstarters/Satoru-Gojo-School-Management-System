@@ -11,7 +11,10 @@ const ROLE_OPTIONS = [
   { value: 'teacher', label: 'Teacher' },
   { value: 'support_staff', label: 'Support Staff' },
   { value: 'registrar', label: 'Registrar' },
-  { value: 'bursar', label: 'Bursar' },
+  { value: 'business_manager', label: 'Business Manager' },
+  { value: 'vice_principal_instruction', label: 'Vice Principal for Instruction' },
+  { value: 'vice_principal_student_affairs', label: 'Vice Principal for Student Affairs' },
+  { value: 'vice_principal_administration', label: 'Vice Principal for Administration' },
   { value: 'principal', label: 'Principal' },
 ]
 
