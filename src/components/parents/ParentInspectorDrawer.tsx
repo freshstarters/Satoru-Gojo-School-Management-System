@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
@@ -7,6 +7,7 @@ import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
+import { PortalAccountBlock } from '../account/PortalAccountBlock.tsx'
 import {
   deactivateParent,
   linkChild,
@@ -86,6 +87,11 @@ export function ParentInspectorDrawer({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    setPortalStatus(guardian.portal_status)
+    setStatus(guardian.status)
+  }, [guardian.portal_status, guardian.status, guardian.id])
+
   const linkedIds = useMemo(() => new Set(children.map((row) => row.student_id)), [children])
   const studentOptions = useMemo(
     () => [
@@ -128,22 +134,6 @@ export function ParentInspectorDrawer({
           fieldText(err, 'phone') ||
           (isApiError(err) ? err.detail : 'Could not save guardian.'),
       )
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function invite() {
-    if (!canEdit) return
-    setBusy(true)
-    setError('')
-    try {
-      const row = await sendParentInvite(guardian.id)
-      setPortalStatus(row.portal_status)
-      pushToast('Portal invite sent.', 'success')
-      onSaved()
-    } catch (err) {
-      setError(isApiError(err) ? err.detail : 'Could not send invite.')
     } finally {
       setBusy(false)
     }
@@ -440,17 +430,28 @@ export function ParentInspectorDrawer({
 
         {tab === 'account' ? (
           <div className="space-y-3">
-            <div className="rounded-lg border crm-border p-3">
-              <div className="text-[11px] uppercase text-sub">Portal Status</div>
-              <div className="mt-1">
-                <Badge tone={portalTone(portalStatus)}>{portalLabel(portalStatus)}</Badge>
-              </div>
-            </div>
+            <PortalAccountBlock
+              kind="parent"
+              recordId={guardian.id}
+              fullName={fullName}
+              email={email}
+              phone={phone}
+              portalStatus={portalStatus}
+              userId={guardian.user_id}
+              portalUsername={guardian.portal_username}
+              canEdit={canEdit}
+              canInvite={canEdit}
+              inactive={status === 'inactive'}
+              onInvite={async () => {
+                const row = await sendParentInvite(guardian.id)
+                setPortalStatus(row.portal_status)
+                pushToast('Portal invite sent.', 'success')
+                onSaved()
+              }}
+              onSaved={onSaved}
+            />
             {canEdit ? (
               <div className="flex flex-wrap gap-2">
-                <Button className="px-3 py-1.5 text-xs" disabled={busy || status === 'inactive'} onClick={invite}>
-                  Send Portal Invite
-                </Button>
                 {status === 'inactive' ? (
                   <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={reactivate}>
                     Reactivate

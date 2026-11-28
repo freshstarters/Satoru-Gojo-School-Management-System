@@ -5,6 +5,7 @@ import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
+import { PortalAccountBlock } from '../components/account/PortalAccountBlock.tsx'
 import { Drawer } from '../components/Drawer.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
@@ -36,6 +37,7 @@ import {
   fetchWelfare,
   saveStudent,
   saveWelfare,
+  sendStudentInvite,
   withdrawStudent,
   type ConductRecord,
   type PickupRecord,
@@ -48,6 +50,7 @@ const INSPECTOR_TABS = [
   { id: 'profile', label: 'Profile & Academics' },
   { id: 'welfare', label: 'Welfare & Pickup' },
   { id: 'conduct', label: 'Conduct & Notes' },
+  { id: 'account', label: 'Account' },
 ]
 
 const STATUS_OPTIONS = [
@@ -598,6 +601,8 @@ function EnrollModal({
   const [dob, setDob] = useState('')
   const [gender, setGender] = useState('female')
   const [catchment, setCatchment] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [guardianId, setGuardianId] = useState('')
   const [guardians, setGuardians] = useState<GuardianRecord[]>([])
@@ -634,6 +639,8 @@ function EnrollModal({
         date_of_birth: dob,
         gender,
         catchment_zone: catchment.trim(),
+        email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
         photo,
         primary_guardian_id: guardianId || undefined,
       })
@@ -734,6 +741,27 @@ function EnrollModal({
             ]}
           />
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block font-medium text-body">Email (optional)</label>
+            <input
+              type="email"
+              className="crm-input w-full px-3 py-2"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="student@gojo.test"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-body">Phone (optional)</label>
+            <input
+              className="crm-input w-full px-3 py-2"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="+231 77…"
+            />
+          </div>
+        </div>
         <div>
           <label className="mb-1 block font-medium text-body">Photo (optional)</label>
           <input
@@ -802,6 +830,11 @@ function StudentInspectorDrawer({
   const [noteSeverity, setNoteSeverity] = useState('medium')
   const [noteText, setNoteText] = useState('')
   const [error, setError] = useState('')
+  const [portalStatus, setPortalStatus] = useState(student.portal_status ?? 'not_invited')
+
+  useEffect(() => {
+    setPortalStatus(student.portal_status ?? 'not_invited')
+  }, [student.portal_status, student.id])
 
   const gradeNumber = useMemo(() => {
     const name = student.grade || ''
@@ -1223,6 +1256,29 @@ function StudentInspectorDrawer({
               </Button>
             </div>
           </div>
+        ) : null}
+
+        {tab === 'account' ? (
+          <PortalAccountBlock
+            kind="student"
+            recordId={student.id}
+            fullName={student.full_name}
+            email={student.email ?? ''}
+            phone={student.phone ?? ''}
+            portalStatus={portalStatus}
+            userId={student.user_id}
+            loginHint={student.student_code}
+            canEdit={canEditProfile}
+            canInvite={canEditProfile}
+            inactive={student.status === 'withdrawn' || student.status === 'graduated'}
+            onInvite={async () => {
+              const row = await sendStudentInvite(student.id)
+              setPortalStatus(row.portal_status)
+              pushToast('Portal invite sent.', 'success')
+              onSaved()
+            }}
+            onSaved={onSaved}
+          />
         ) : null}
 
         {tab === 'conduct' ? (

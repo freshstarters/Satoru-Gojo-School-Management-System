@@ -117,7 +117,7 @@ export function NewStaffModal({
           </div>
         </div>
         <div>
-          <label className="mb-1 block font-medium text-body">Email</label>
+          <label className="mb-1 block font-medium text-body">Email (optional)</label>
           <input
             type="email"
             value={email}
@@ -127,7 +127,7 @@ export function NewStaffModal({
           />
         </div>
         <div>
-          <label className="mb-1 block font-medium text-body">Phone (LR)</label>
+          <label className="mb-1 block font-medium text-body">Phone (LR, optional)</label>
           <input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}

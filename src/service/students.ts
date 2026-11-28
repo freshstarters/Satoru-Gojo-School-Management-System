@@ -30,6 +30,10 @@ export type StudentRecord = {
   grade_id: string | null
   status: string
   status_label: string
+  phone: string
+  email: string
+  portal_status: string
+  user_id: string | null
   is_waec_candidate: boolean
   date_of_birth: string
   gender: string
@@ -103,6 +107,8 @@ export type EnrollInput = {
   date_of_birth: string
   gender: string
   catchment_zone?: string
+  email?: string
+  phone?: string
   photo?: File | null
   primary_guardian_id?: string
 }
@@ -139,6 +145,8 @@ export function enrollStudent(input: EnrollInput) {
     body.set('date_of_birth', input.date_of_birth)
     body.set('gender', input.gender)
     if (input.catchment_zone) body.set('catchment_zone', input.catchment_zone)
+    if (input.email) body.set('email', input.email)
+    if (input.phone) body.set('phone', input.phone)
     if (input.primary_guardian_id) body.set('primary_guardian_id', input.primary_guardian_id)
     body.set('photo', input.photo)
     return apiRequest<StudentRecord>('/students/', {
@@ -156,6 +164,8 @@ export function enrollStudent(input: EnrollInput) {
       date_of_birth: input.date_of_birth,
       gender: input.gender,
       catchment_zone: input.catchment_zone ?? '',
+      email: input.email ?? '',
+      phone: input.phone ?? '',
       ...(input.primary_guardian_id
         ? { primary_guardian_id: input.primary_guardian_id }
         : {}),
@@ -191,6 +201,14 @@ export function saveStudent(
 
 export function withdrawStudent(id: string) {
   return apiRequest<StudentRecord>(`/students/${id}/withdraw/`, {
+    method: 'POST',
+    body: {},
+    idempotencyKey: crypto.randomUUID(),
+  })
+}
+
+export function sendStudentInvite(id: string) {
+  return apiRequest<StudentRecord>(`/students/${id}/send-invite/`, {
     method: 'POST',
     body: {},
     idempotencyKey: crypto.randomUUID(),

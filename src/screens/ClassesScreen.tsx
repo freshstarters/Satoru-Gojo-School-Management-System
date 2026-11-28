@@ -83,10 +83,6 @@ export function ClassesScreen() {
   const [searchParams, setSearchParams] = useSearchParams()
   const role = user?.role ?? ''
   const canWrite = role === 'principal' || role === 'vice_principal_instruction'
-  const canEditSession =
-    role === 'principal' ||
-    role === 'vice_principal_instruction' ||
-    role === 'vice_principal_administration'
   const rawTab = searchParams.get('tab') || 'roster'
   const tab = CLASS_TAB_IDS.has(rawTab) ? rawTab : 'roster'
   function setTab(id: string) {

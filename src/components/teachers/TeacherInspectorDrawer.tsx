@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
@@ -6,6 +6,7 @@ import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
+import { PortalAccountBlock } from '../account/PortalAccountBlock.tsx'
 import {
   deactivateTeacher,
   reactivateTeacher,
@@ -78,6 +79,11 @@ export function TeacherInspectorDrawer({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    setPortalStatus(staff.portal_status)
+    setEmploymentStatus(staff.employment_status)
+  }, [staff.portal_status, staff.employment_status, staff.id])
+
   async function save() {
     if (!canEdit) return
     setBusy(true)
@@ -108,22 +114,6 @@ export function TeacherInspectorDrawer({
           fieldText(err, 'role') ||
           (isApiError(err) ? err.detail : 'Could not save staff.'),
       )
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function invite() {
-    if (!canEdit) return
-    setBusy(true)
-    setError('')
-    try {
-      const row = await sendTeacherInvite(staff.id)
-      setPortalStatus(row.portal_status)
-      pushToast('Portal invite sent.', 'success')
-      onSaved()
-    } catch (err) {
-      setError(isApiError(err) ? err.detail : 'Could not send invite.')
     } finally {
       setBusy(false)
     }
@@ -314,30 +304,37 @@ export function TeacherInspectorDrawer({
 
         {tab === 'account' ? (
           <div className="space-y-3">
-            <div className="rounded-lg border crm-border p-3">
-              <div className="text-[11px] uppercase text-sub">Portal Status</div>
-              <div className="mt-1">
-                <Badge tone={portalTone(portalStatus)}>{portalLabel(portalStatus)}</Badge>
-              </div>
-            </div>
-            {canEdit || canInvite ? (
+            <PortalAccountBlock
+              kind="staff"
+              recordId={staff.id}
+              fullName={fullName}
+              email={email}
+              phone={phone}
+              portalStatus={portalStatus}
+              userId={staff.user_id}
+              loginHint={staff.staff_code}
+              canEdit={canEdit}
+              canInvite={canInvite}
+              inactive={employmentStatus === 'inactive'}
+              onInvite={async () => {
+                const row = await sendTeacherInvite(staff.id)
+                setPortalStatus(row.portal_status)
+                pushToast('Portal invite sent.', 'success')
+                onSaved()
+              }}
+              onSaved={onSaved}
+            />
+            {canEdit ? (
               <div className="flex flex-wrap gap-2">
-                {canInvite ? (
-                  <Button className="px-3 py-1.5 text-xs" disabled={busy || employmentStatus === 'inactive'} onClick={invite}>
-                    Send Portal Invite
+                {employmentStatus === 'inactive' ? (
+                  <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={reactivate}>
+                    Reactivate
                   </Button>
-                ) : null}
-                {canEdit ? (
-                  employmentStatus === 'inactive' ? (
-                    <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={reactivate}>
-                      Reactivate
-                    </Button>
-                  ) : (
-                    <Button variant="secondary" className="px-3 py-1.5 text-xs text-rose-600" disabled={busy} onClick={deactivate}>
-                      Deactivate
-                    </Button>
-                  )
-                ) : null}
+                ) : (
+                  <Button variant="secondary" className="px-3 py-1.5 text-xs text-rose-600" disabled={busy} onClick={deactivate}>
+                    Deactivate
+                  </Button>
+                )}
               </div>
             ) : null}
           </div>

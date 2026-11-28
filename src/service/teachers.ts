@@ -58,8 +58,8 @@ export type StaffInput = {
   division_id?: string | null
   campus_id?: string | null
   qualifications?: string
-  phone: string
-  email: string
+  phone?: string
+  email?: string
 }
 
 function query(filters: StaffFilters) {

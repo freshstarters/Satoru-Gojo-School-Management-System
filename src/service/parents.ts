@@ -30,6 +30,7 @@ export type GuardianRecord = {
   status: string
   status_label: string
   portal_status: string
+  portal_username: string
   user_id: string | null
   children: GuardianChild[]
   linked_children_count: number
@@ -52,9 +53,9 @@ export type GuardianFilters = {
 
 export type GuardianInput = {
   full_name: string
-  phone: string
+  phone?: string
   whatsapp_phone?: string
-  email: string
+  email?: string
   residential_zone?: string
   occupation?: string
   sms_consent?: boolean
