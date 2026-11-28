@@ -1,6 +1,6 @@
 # Gojo School
 
-`UI-template/template1.html` is the interactive workspace for Gojo Institute in Sinkor and Paynesville, Monrovia. A headteacher opens the school day: attendance, uncovered bell slots, admissions still open, LRD bills with an optional USD equivalent, and parent matters. The campus runs from early childhood (Nursery, ABC, K1, K2) through Grade 12. The year is Period 1 through Period 6. The bell is 1st Period through 8th Period. Fees are in LRD.
+`UI-template/template1.html` is the interactive workspace for Gojo Institute in Sinkor and Paynesville, Monrovia. A headteacher opens the school day: attendance, uncovered bell slots, admissions still open, LRD bills with an optional USD equivalent, and parent matters. The campus runs from early childhood (Nursery, ABC, K1, K2) through Grade 12. The year is Period 1 through Period 6. The bell is 1st Period through 6th Period. Fees are in LRD.
 
 Open that file in a browser to click through the sample. The Vite app in `src/` is the school shell. Start it on port 5174 so it matches the API cookie and CSRF setup:
 
@@ -18,9 +18,12 @@ python manage.py runserver 7000
 
 | Email | Name | Role |
 |---|---|---|
-| `samuel.kollie@gojo.test` | Dr. Samuel Kollie | Principal |
+| `satoru.gojo@gojo.test` | Satoru Gojo | Principal |
 | `beatrice.toe@gojo.test` | Beatrice Toe | Registrar |
-| `joseph.freeman@gojo.test` | Joseph Freeman | Bursar |
+| `joseph.freeman@gojo.test` | Joseph Freeman | Business Manager |
+| `demiz.kweh@gojo.test` | Demiz Kweh | Vice Principal for Instruction |
+| `roberts.kumeh@gojo.test` | Roberts Kumeh | Vice Principal for Student Affairs |
+| `wallace.dolo@gojo.test` | Wallace Dolo | Vice Principal for Administration |
 | `grace.johnson@gojo.test` | Grace Johnson | Teacher |
 
 # React + TypeScript + Vite
