@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Button } from '../components/Button.tsx'
+import { LiberianIdentifierField } from '../components/auth/LiberianIdentifierField.tsx'
 import { FieldErrors } from '../components/EmptyState.tsx'
 import { useSubmitGuard } from '../hooks/useSubmitGuard.ts'
 import { fieldText, isApiError, requestPasswordReset } from '../service/apiClient.ts'
-import { AuthLayout } from './AuthLayout.tsx'
+import { normalizeLoginValue } from '../utils/auth.ts'
+import { AuthStageShell } from './AuthStageShell.tsx'
 
 export function ForgotPasswordScreen() {
+  const navigate = useNavigate()
   const [loginValue, setLoginValue] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState<unknown>(null)
@@ -15,13 +18,14 @@ export function ForgotPasswordScreen() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const key = guard.claim(loginValue)
+    const normalized = normalizeLoginValue(loginValue)
+    const key = guard.claim(normalized)
     if (!key) return
     setBusy(true)
     setError(null)
     setMessage('')
     try {
-      const response = await requestPasswordReset(loginValue, key)
+      const response = await requestPasswordReset(normalized, key)
       setMessage(response.detail)
     } catch (caught) {
       setError(caught)
@@ -32,25 +36,34 @@ export function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthLayout title="Reset password">
-      <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
-        <label className="block space-y-1">
-          <span className="text-[11px] font-medium text-sub">Email or +231 phone</span>
-          <input className="crm-input w-full px-3 py-1.5 text-xs" value={loginValue} onChange={(event) => setLoginValue(event.target.value)} />
-          <FieldErrors messages={fieldText(error, 'login') ? [fieldText(error, 'login')] : []} />
-        </label>
-        {message ? <p className="text-xs text-sub">{message}</p> : null}
-        {isApiError(error) ? <p className="text-xs text-sub">{error.detail}</p> : null}
-        <Button type="submit" className="w-full px-3 py-1.5 text-xs" disabled={busy}>
-          {busy ? 'Sending' : 'Send reset'}
-        </Button>
-      </form>
-      <Link to="/reset-password" className="text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
-        I already have a token
-      </Link>
-      <Link to="/login" className="block text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
-        Back to sign in
-      </Link>
-    </AuthLayout>
+    <AuthStageShell activeTab="forgot" onTab={(tab) => navigate(authPath(tab))}>
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold tracking-tight text-main">Recover your account</h3>
+          <p className="text-xs text-sub">Enter your registered email or Liberian mobile number.</p>
+        </div>
+        <form className="space-y-3.5" onSubmit={(event) => void onSubmit(event)}>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-body">Email or Liberian mobile</label>
+            <LiberianIdentifierField value={loginValue} onChange={setLoginValue} />
+            <FieldErrors messages={fieldText(error, 'login') ? [fieldText(error, 'login')] : []} />
+          </div>
+          {message ? <p className="text-xs text-sub">{message}</p> : null}
+          {isApiError(error) ? <p className="text-xs text-sub">{error.detail}</p> : null}
+          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" disabled={busy}>
+            {busy ? 'Sending' : 'Send reset link'}
+          </Button>
+        </form>
+        <Link to="/reset-password" className="text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
+          I already have a token
+        </Link>
+      </div>
+    </AuthStageShell>
   )
+}
+
+function authPath(tab: 'signin' | 'forgot' | 'invite') {
+  if (tab === 'forgot') return '/forgot-password'
+  if (tab === 'invite') return '/invite'
+  return '/login'
 }
