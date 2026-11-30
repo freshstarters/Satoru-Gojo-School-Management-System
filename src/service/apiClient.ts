@@ -301,3 +301,48 @@ export function confirmPasswordReset(token: string, password: string, idempotenc
     idempotencyKey,
   })
 }
+
+function parseFilename(header: string | null, fallback: string) {
+  if (!header) return fallback
+  const match = header.match(/filename="?([^"]+)"?/i)
+  return match?.[1] || fallback
+}
+
+export async function apiDownloadBlob(
+  path: string,
+  fallbackFilename: string,
+  _retry = false,
+): Promise<{ blob: Blob; filename: string }> {
+  const headers = new Headers()
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  let response: Response
+  try {
+    response = await fetch(`${API_ROOT}${path}`, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    })
+  } catch {
+    throw new ApiError(0, 'network_error', 'The server could not be reached.', {})
+  }
+  if (response.status === 401 && !_retry) {
+    const session = await refreshSession()
+    if (session) return apiDownloadBlob(path, fallbackFilename, true)
+    throw await readError(response)
+  }
+  if (!response.ok) throw await readError(response)
+  const blob = await response.blob()
+  const filename = parseFilename(response.headers.get('Content-Disposition'), fallbackFilename)
+  return { blob, filename }
+}
+
+export function triggerBrowserDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient.ts'
+import { apiDownloadBlob, apiRequest, triggerBrowserDownload } from './apiClient.ts'
 
 export type ScoreCode =
   | 'P1'
@@ -54,8 +54,60 @@ export type GradeSheet = {
 
 export type GradeSheetEntry = {
   student_id: string
-  score: number | string
+  score: number | string | null
   teacher_remark?: string
+}
+
+export type GradeMatrixSubjectCell = {
+  sem1_avg: number | null
+  sem2_avg: number | null
+  yearly_avg: number | null
+  weighted_avg: number | null
+  rank: number | null
+  standing: StandingLabel | null
+}
+
+export type GradeMatrixRow = {
+  student_id: string
+  student_code: string
+  full_name: string
+  subjects: Record<string, GradeMatrixSubjectCell>
+  overall_sem1_avg: number | null
+  overall_sem2_avg: number | null
+  overall_yearly_avg: number | null
+  class_rank: number | null
+  class_standing: StandingLabel | null
+}
+
+export type GradeMatrix = {
+  classroom_id: string
+  classroom_name: string
+  academic_year_id: string
+  academic_year_label: string
+  pass_threshold: number
+  honor_roll_threshold: number
+  marking_period_weight: number
+  semester_exam_weight: number
+  subjects: { id: string; code: string; name: string }[]
+  rows: GradeMatrixRow[]
+}
+
+export type ReportScope = 'annual' | 'semester_1' | 'semester_2' | 'period'
+
+export type ReportExportJob = {
+  id: string
+  classroom_id: string
+  classroom_name: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  scope: ReportScope
+  marking_period_id: string | null
+  total_students: number
+  processed_students: number
+  file_name: string
+  download_url: string | null
+  error_message: string
+  created_at: string
+  completed_at: string | null
 }
 
 export type GradeSheetBody = {
@@ -136,4 +188,80 @@ export function unlockMarkingPeriod(periodId: string, idempotencyKey = crypto.ra
     body: {},
     idempotencyKey,
   })
+}
+
+export function fetchGradeMatrix(classroomId: string) {
+  const query = new URLSearchParams({ classroom_id: classroomId })
+  return apiRequest<GradeMatrix>(`/grades/matrix/?${query.toString()}`)
+}
+
+export async function downloadStudentReportCard(
+  studentId: string,
+  params?: { scope?: ReportScope; marking_period_id?: string },
+) {
+  const query = new URLSearchParams()
+  if (params?.scope) query.set('scope', params.scope)
+  if (params?.marking_period_id) query.set('marking_period_id', params.marking_period_id)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const { blob, filename } = await apiDownloadBlob(
+    `/reports/student/${studentId}/report-card.pdf${suffix}`,
+    'report-card.pdf',
+  )
+  triggerBrowserDownload(blob, filename)
+}
+
+export async function downloadStudentTranscript(studentId: string) {
+  const { blob, filename } = await apiDownloadBlob(
+    `/reports/student/${studentId}/transcript.pdf`,
+    'transcript.pdf',
+  )
+  triggerBrowserDownload(blob, filename)
+}
+
+export async function downloadClassGradeSheetCsv(
+  classroomId: string,
+  subjectId?: string,
+  markingPeriodId?: string,
+) {
+  const query = new URLSearchParams()
+  if (subjectId && subjectId !== 'ALL') query.set('subject_id', subjectId)
+  if (markingPeriodId) query.set('marking_period_id', markingPeriodId)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const { blob, filename } = await apiDownloadBlob(
+    `/reports/class/${classroomId}/grade-sheet.csv${suffix}`,
+    'grade-sheet.csv',
+  )
+  triggerBrowserDownload(blob, filename)
+}
+
+export async function downloadClassGradeSheetPdf(
+  classroomId: string,
+  subjectId?: string,
+  markingPeriodId?: string,
+) {
+  const query = new URLSearchParams()
+  if (subjectId && subjectId !== 'ALL') query.set('subject_id', subjectId)
+  if (markingPeriodId) query.set('marking_period_id', markingPeriodId)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const { blob, filename } = await apiDownloadBlob(
+    `/reports/class/${classroomId}/grade-sheet.pdf${suffix}`,
+    'grade-sheet.pdf',
+  )
+  triggerBrowserDownload(blob, filename)
+}
+
+export function startBulkReportCards(
+  classroomId: string,
+  body: { scope?: ReportScope; marking_period_id?: string } = {},
+  idempotencyKey = crypto.randomUUID(),
+) {
+  return apiRequest<ReportExportJob>(`/reports/class/${classroomId}/bulk-report-cards/`, {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function fetchReportExportJob(jobId: string) {
+  return apiRequest<ReportExportJob>(`/reports/jobs/${jobId}/`)
 }
