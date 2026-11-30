@@ -9,6 +9,7 @@ import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
 import { AttendanceScreen } from './AttendanceScreen.tsx'
 import { ClassesScreen } from './ClassesScreen.tsx'
 import { DashboardScreen } from './DashboardScreen.tsx'
+import { GradesScreen } from './GradesScreen.tsx'
 import { ParentsScreen } from './ParentsScreen.tsx'
 import { SettingsScreen } from './SettingsScreen.tsx'
 import { StudentsScreen } from './StudentsScreen.tsx'
@@ -47,7 +48,8 @@ export function WorkspaceScreen() {
     pane.id === 'students' ||
     pane.id === 'teachers' ||
     pane.id === 'parents' ||
-    pane.id === 'attendance'
+    pane.id === 'attendance' ||
+    pane.id === 'grades'
 
   return (
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
@@ -79,6 +81,8 @@ export function WorkspaceScreen() {
         <ParentsScreen />
       ) : pane.id === 'attendance' ? (
         <AttendanceScreen />
+      ) : pane.id === 'grades' ? (
+        <GradesScreen />
       ) : (
         <p className="text-xs text-sub">This workspace is not available yet.</p>
       )}
