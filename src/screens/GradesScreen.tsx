@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
+import { PromotionWizardModal } from '../components/grades/PromotionWizardModal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
@@ -57,6 +58,8 @@ const MATRIX_AND_BULK_OFFICE_ROLES = new Set([
   'vice_principal_student_affairs',
 ])
 
+const PROMOTION_ROLES = new Set(['principal', 'registrar', 'vice_principal_instruction'])
+
 function standingTone(standing: StandingLabel | null): BadgeTone {
   if (standing === 'Honor Roll') return 'teal'
   if (standing === 'Pass') return 'success'
@@ -102,6 +105,7 @@ export function GradesScreen() {
   const [busy, setBusy] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [bulkJob, setBulkJob] = useState<ReportExportJob | null>(null)
+  const [promotionOpen, setPromotionOpen] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
 
   const classroom = classrooms.find((row) => row.id === classroomId) ?? null
@@ -597,6 +601,15 @@ export function GradesScreen() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {PROMOTION_ROLES.has(role) ? (
+            <Button
+              variant="secondary"
+              className="px-3 py-1.5 text-xs"
+              onClick={() => confirmNavigation(() => setPromotionOpen(true))}
+            >
+              Year-End Promotion
+            </Button>
+          ) : null}
           <Subtabs
             tabs={[
               { id: 'gradebook', label: '6-Period Gradebook' },
@@ -962,6 +975,14 @@ export function GradesScreen() {
           ) : null}
         </>
       ) : null}
+
+      <PromotionWizardModal
+        open={promotionOpen}
+        years={years}
+        defaultFromYearId={classroom?.academic_year_id}
+        onClose={() => setPromotionOpen(false)}
+        onCompleted={() => void loadReference()}
+      />
     </div>
   )
 }

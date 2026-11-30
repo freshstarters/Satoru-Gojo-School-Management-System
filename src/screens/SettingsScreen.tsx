@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { DataTable } from '../components/DataTable.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
 import { EmptyState, ErrorState, FieldErrors } from '../components/EmptyState.tsx'
+import { PromotionWizardModal } from '../components/grades/PromotionWizardModal.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
@@ -15,6 +16,7 @@ import { pushToast } from '../hooks/useToasts.ts'
 import { setUsdReference, usePreferences } from '../hooks/usePreferences.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
+import { cloneAcademicYearStructure } from '../service/promotions.ts'
 import {
   createAcademicYear,
   createCampus,
@@ -131,7 +133,15 @@ export function SettingsScreen() {
             />
           ) : null}
           {tab === 'calendar' ? (
-            <CalendarSection settings={settings} years={years} canEdit={principal} onSettings={setSettings} onYears={setYears} />
+            <CalendarSection
+              settings={settings}
+              years={years}
+              canEdit={principal}
+              canPromote={principal || role === 'registrar' || role === 'vice_principal_instruction'}
+              onSettings={setSettings}
+              onYears={setYears}
+              onReload={load}
+            />
           ) : null}
           {tab === 'grading' ? <GradingSection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
           {tab === 'currency' ? <CurrencySection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
@@ -583,14 +593,18 @@ function CalendarSection({
   settings,
   years,
   canEdit,
+  canPromote,
   onSettings,
   onYears,
+  onReload,
 }: {
   settings: SchoolSettings
   years: AcademicYear[]
   canEdit: boolean
+  canPromote: boolean
   onSettings: (settings: SchoolSettings) => void
   onYears: (years: AcademicYear[]) => void
+  onReload: () => void
 }) {
   const current = years.find((year) => year.id === settings.academic_year_id) ?? years.find((year) => year.is_current) ?? null
   const [yearId, setYearId] = useState(current?.id ?? '')
@@ -599,6 +613,8 @@ function CalendarSection({
   const [label, setLabel] = useState('')
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [promotionOpen, setPromotionOpen] = useState(false)
+  const [cloning, setCloning] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const selected = years.find((year) => year.id === yearId) ?? null
@@ -664,16 +680,23 @@ function CalendarSection({
 
   return (
     <Card className="space-y-4 p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-main">Academic calendar</h2>
           <p className="mt-0.5 text-xs text-sub">Six marking periods. The 3rd period exam is semester 1. The 6th period exam is the final.</p>
         </div>
-        {canEdit ? (
-          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAdding(true)}>
-            Add year
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canPromote ? (
+            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setPromotionOpen(true)}>
+              Year-End Promotion
+            </Button>
+          ) : null}
+          {canEdit ? (
+            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAdding(true)}>
+              Add year
+            </Button>
+          ) : null}
+        </div>
       </div>
       {years.length === 0 ? <EmptyState>No academic years yet.</EmptyState> : null}
       <Select
@@ -701,10 +724,33 @@ function CalendarSection({
       </div>
       {error ? <p className="text-xs text-sub">{error}</p> : null}
       {canEdit && selected ? (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
             Save calendar
           </Button>
+          {!selected.is_current && canPromote ? (
+            <Button
+              variant="secondary"
+              className="px-3 py-1.5 text-xs"
+              disabled={cloning}
+              onClick={() => {
+                setCloning(true)
+                void cloneAcademicYearStructure(selected.id)
+                  .then((result) => {
+                    pushToast(
+                      `Cloned ${result.classrooms_created} classrooms and ${result.assignments_created} subject assignments into ${result.target_academic_year_label}.`,
+                      'success',
+                    )
+                  })
+                  .catch((caught) => {
+                    pushToast(isApiError(caught) ? caught.detail : 'Could not clone classroom structure.', 'danger')
+                  })
+                  .finally(() => setCloning(false))
+              }}
+            >
+              {cloning ? 'Cloning...' : 'Clone structure from prior year'}
+            </Button>
+          ) : null}
           {!selected.is_current ? (
             <Button variant="danger" className="px-3 py-1.5 text-xs" onClick={() => setRemoving(true)}>
               Delete year
@@ -712,6 +758,13 @@ function CalendarSection({
           ) : null}
         </div>
       ) : null}
+      <PromotionWizardModal
+        open={promotionOpen}
+        years={years}
+        defaultFromYearId={current?.id}
+        onClose={() => setPromotionOpen(false)}
+        onCompleted={onReload}
+      />
       <Modal
         open={adding}
         title="Add academic year"
