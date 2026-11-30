@@ -108,6 +108,28 @@ export function lockMarkingPeriod(periodId: string, idempotencyKey = crypto.rand
   })
 }
 
+export type SemesterLockResult = {
+  semester: number
+  is_locked: boolean
+  periods: PeriodLockResult[]
+}
+
+export function lockSemester(semester: 1 | 2, idempotencyKey = crypto.randomUUID()) {
+  return apiRequest<SemesterLockResult>(`/grades/semesters/${semester}/lock/`, {
+    method: 'POST',
+    body: {},
+    idempotencyKey,
+  })
+}
+
+export function unlockSemester(semester: 1 | 2, idempotencyKey = crypto.randomUUID()) {
+  return apiRequest<SemesterLockResult>(`/grades/semesters/${semester}/unlock/`, {
+    method: 'POST',
+    body: {},
+    idempotencyKey,
+  })
+}
+
 export function unlockMarkingPeriod(periodId: string, idempotencyKey = crypto.randomUUID()) {
   return apiRequest<PeriodLockResult>(`/grades/periods/${periodId}/unlock/`, {
     method: 'POST',

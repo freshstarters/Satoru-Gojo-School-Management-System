@@ -13,8 +13,10 @@ import {
   SCORE_COLUMNS,
   fetchGradeSheet,
   lockMarkingPeriod,
+  lockSemester,
   saveGradeSheet,
   unlockMarkingPeriod,
+  unlockSemester,
   type GradeSheet,
   type GradeSheetRow,
   type ScoreCode,
@@ -117,6 +119,14 @@ export function GradesScreen() {
 
   const selectedPeriod = periods.find((row) => row.id === periodId) ?? null
   const periodCode = (selectedPeriod?.code as ScoreCode | undefined) ?? 'P1'
+  const selectedSemester: 1 | 2 =
+    periodCode === 'P4' || periodCode === 'P5' || periodCode === 'P6' || periodCode === 'SEM2_EXAM' ? 2 : 1
+  const semesterPeriods = periods.filter((row) =>
+    selectedSemester === 1
+      ? ['P1', 'P2', 'P3', 'SEM1_EXAM'].includes(row.code)
+      : ['P4', 'P5', 'P6', 'SEM2_EXAM'].includes(row.code),
+  )
+  const semesterLocked = semesterPeriods.length > 0 && semesterPeriods.every((row) => row.is_locked)
   const locked = sheet?.marking_period.is_locked ?? selectedPeriod?.is_locked ?? false
   const canWrite = Boolean(sheet?.can_write) && !locked
   const canLock = Boolean(sheet?.can_lock)
@@ -312,6 +322,42 @@ export function GradesScreen() {
     }
   }
 
+  async function toggleSemesterLock() {
+    if (!canLock || !periodId) return
+    setBusy(true)
+    try {
+      const result = semesterLocked
+        ? await unlockSemester(selectedSemester)
+        : await lockSemester(selectedSemester)
+      const byId = new Map(result.periods.map((row) => [row.id, row.is_locked]))
+      setYears((current) =>
+        current.map((year) => ({
+          ...year,
+          marking_periods: year.marking_periods.map((row) =>
+            byId.has(row.id) ? { ...row, is_locked: Boolean(byId.get(row.id)) } : row,
+          ),
+        })),
+      )
+      if (sheet && byId.has(sheet.marking_period.id)) {
+        setSheet({
+          ...sheet,
+          marking_period: {
+            ...sheet.marking_period,
+            is_locked: Boolean(byId.get(sheet.marking_period.id)),
+          },
+        })
+      }
+      pushToast(
+        result.is_locked ? `Semester ${selectedSemester} locked.` : `Semester ${selectedSemester} unlocked.`,
+        'success',
+      )
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not update the semester lock.', 'danger')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function renderStanding(standing: StandingLabel | null) {
     if (!standing) return <span className="text-sub">—</span>
     return (
@@ -417,19 +463,29 @@ export function GradesScreen() {
               <div className="flex items-center gap-2">
                 <Badge tone="warn">Locked</Badge>
                 {canLock ? (
-                  <Button
-                    variant="secondary"
-                    className="px-3 py-1.5 text-xs"
-                    disabled={busy}
-                    onClick={() => void toggleLock()}
-                  >
-                    Unlock
-                  </Button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      className="px-3 py-1.5 text-xs"
+                      disabled={busy}
+                      onClick={() => void toggleLock()}
+                    >
+                      Unlock
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="px-3 py-1.5 text-xs"
+                      disabled={busy}
+                      onClick={() => void toggleSemesterLock()}
+                    >
+                      {semesterLocked ? `Unlock Sem ${selectedSemester}` : `Lock Sem ${selectedSemester}`}
+                    </Button>
+                  </>
                 ) : null}
               </div>
             </Card>
           ) : canLock && periodId ? (
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
               <Button
                 variant="secondary"
                 className="px-3 py-1.5 text-xs"
@@ -437,6 +493,14 @@ export function GradesScreen() {
                 onClick={() => void toggleLock()}
               >
                 Lock period
+              </Button>
+              <Button
+                variant="secondary"
+                className="px-3 py-1.5 text-xs"
+                disabled={busy}
+                onClick={() => void toggleSemesterLock()}
+              >
+                {semesterLocked ? `Unlock Sem ${selectedSemester}` : `Lock Sem ${selectedSemester}`}
               </Button>
             </div>
           ) : null}

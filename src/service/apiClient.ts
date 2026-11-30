@@ -85,6 +85,7 @@ type RequestOptions = {
   auth?: boolean
   csrf?: boolean
   idempotencyKey?: string
+  ifUnmatchedSince?: string
   _retry?: boolean
   _csrfRetry?: boolean
 }
@@ -130,6 +131,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.auth !== false && accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (options.csrf ?? unsafe) headers.set('X-CSRFToken', await loadCsrf())
   if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
+  if (options.ifUnmatchedSince) headers.set('If-Unmatched-Since', options.ifUnmatchedSince)
 
   let response: Response
   try {
