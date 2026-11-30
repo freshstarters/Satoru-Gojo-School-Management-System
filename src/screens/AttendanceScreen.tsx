@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
@@ -74,6 +75,8 @@ function draftsFromRows(rows: AttendanceRow[]) {
 
 export function AttendanceScreen() {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const role = user?.role ?? ''
   const canWrite =
     role === 'principal' || role === 'vice_principal_student_affairs' || role === 'teacher'
@@ -82,9 +85,9 @@ export function AttendanceScreen() {
 
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([])
-  const [campusId, setCampusId] = useState('')
-  const [classroomId, setClassroomId] = useState('')
-  const [date, setDate] = useState(todayIso())
+  const [campusId, setCampusId] = useState(() => searchParams.get('campus') || '')
+  const [classroomId, setClassroomId] = useState(() => searchParams.get('classroom') || '')
+  const [date, setDate] = useState(() => searchParams.get('date') || todayIso())
   const [rows, setRows] = useState<AttendanceRow[]>([])
   const [drafts, setDrafts] = useState<Record<string, DraftMark>>({})
   const [sessionId, setSessionId] = useState<string | null>(null)
@@ -212,6 +215,14 @@ export function AttendanceScreen() {
     boot()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (campusId) next.set('campus', campusId)
+    if (classroomId) next.set('classroom', classroomId)
+    if (date) next.set('date', date)
+    setSearchParams(next, { replace: true })
+  }, [campusId, classroomId, date, setSearchParams])
 
   useEffect(() => {
     if (!ready || failed || !classroomId) return
@@ -406,7 +417,13 @@ export function AttendanceScreen() {
                       return (
                         <tr key={row.student_id}>
                           <td className="px-4 py-3">
-                            <div className="font-medium text-main">{row.full_name}</div>
+                            <button
+                              type="button"
+                              className="text-left font-medium text-main hover:underline"
+                              onClick={() => navigate(`/students/${row.student_id}`)}
+                            >
+                              {row.full_name}
+                            </button>
                             <div className="text-sub">{row.student_code}</div>
                           </td>
                           <td className="px-4 py-3">{row.classroom_name}</td>

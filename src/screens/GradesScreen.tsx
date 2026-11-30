@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Badge, type BadgeTone } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
@@ -7,18 +8,27 @@ import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
 import { isApiError } from '../service/apiClient.ts'
 import { fetchClassrooms, type ClassroomRecord } from '../service/classes.ts'
 import {
   SCORE_COLUMNS,
+  downloadClassGradeSheetCsv,
+  downloadClassGradeSheetPdf,
+  downloadStudentReportCard,
+  fetchGradeMatrix,
   fetchGradeSheet,
+  fetchReportExportJob,
   lockMarkingPeriod,
   lockSemester,
   saveGradeSheet,
+  startBulkReportCards,
   unlockMarkingPeriod,
   unlockSemester,
+  type GradeMatrix,
   type GradeSheet,
   type GradeSheetRow,
+  type ReportExportJob,
   type ScoreCode,
   type StandingLabel,
 } from '../service/grades.ts'
@@ -39,6 +49,13 @@ const PERIOD_ORDER: ScoreCode[] = [
   'P6',
   'SEM2_EXAM',
 ]
+
+const MATRIX_AND_BULK_OFFICE_ROLES = new Set([
+  'principal',
+  'registrar',
+  'vice_principal_instruction',
+  'vice_principal_student_affairs',
+])
 
 function standingTone(standing: StandingLabel | null): BadgeTone {
   if (standing === 'Honor Roll') return 'teal'
@@ -66,21 +83,38 @@ function draftsFromSheet(sheet: GradeSheet, periodCode: ScoreCode) {
 
 export function GradesScreen() {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { setDirty, confirmNavigation } = useUnsavedGuard()
+
   const role = user?.role ?? ''
-  const [subtab, setSubtab] = useState('gradebook')
+  const [subtab, setSubtab] = useState(() => searchParams.get('subtab') || 'gradebook')
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([])
   const [years, setYears] = useState<Awaited<ReturnType<typeof fetchAcademicYears>>>([])
-  const [classroomId, setClassroomId] = useState('')
-  const [subjectId, setSubjectId] = useState('')
-  const [periodId, setPeriodId] = useState('')
+  const [classroomId, setClassroomId] = useState(() => searchParams.get('classroom') || '')
+  const [subjectId, setSubjectId] = useState(() => searchParams.get('subject') || '')
+  const [periodId, setPeriodId] = useState(() => searchParams.get('period') || '')
   const [sheet, setSheet] = useState<GradeSheet | null>(null)
+  const [matrix, setMatrix] = useState<GradeMatrix | null>(null)
   const [drafts, setDrafts] = useState<Record<string, DraftRow>>({})
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [bulkJob, setBulkJob] = useState<ReportExportJob | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
 
   const classroom = classrooms.find((row) => row.id === classroomId) ?? null
+  const isHomeroomTeacher = Boolean(
+    role === 'teacher' && classroom && classroom.homeroom_teacher?.id === user?.id,
+  )
+  const canViewMatrix =
+    MATRIX_AND_BULK_OFFICE_ROLES.has(role) ||
+    role === 'parent' ||
+    role === 'student' ||
+    isHomeroomTeacher
+  const canBulkExport = MATRIX_AND_BULK_OFFICE_ROLES.has(role) || isHomeroomTeacher
+
   const periods: MarkingPeriod[] = useMemo(() => {
     if (!classroom) return []
     const year =
@@ -94,12 +128,13 @@ export function GradesScreen() {
     if (!classroom) return [{ value: '', label: 'Select subject' }]
     return [
       { value: '', label: 'Select subject' },
+      ...(canViewMatrix ? [{ value: 'ALL', label: 'All Subjects (Weighted Avg)' }] : []),
       ...classroom.subjects.map((row) => ({
         value: row.subject.id,
         label: row.subject.name,
       })),
     ]
-  }, [classroom])
+  }, [classroom, canViewMatrix])
 
   const periodOptions = useMemo(() => {
     const ordered = [...periods].sort(
@@ -128,8 +163,47 @@ export function GradesScreen() {
   )
   const semesterLocked = semesterPeriods.length > 0 && semesterPeriods.every((row) => row.is_locked)
   const locked = sheet?.marking_period.is_locked ?? selectedPeriod?.is_locked ?? false
-  const canWrite = Boolean(sheet?.can_write) && !locked
+  const canWrite = subjectId !== 'ALL' && Boolean(sheet?.can_write) && !locked
   const canLock = Boolean(sheet?.can_lock)
+
+  const isDirty = useMemo(() => {
+    if (!sheet || !canWrite || subjectId === 'ALL') return false
+    const activeCode = sheet.marking_period.code
+    return sheet.rows.some((row) => {
+      const draft = drafts[row.student_id]
+      if (!draft) return false
+      const savedScore = row.scores[activeCode] == null ? '' : String(row.scores[activeCode])
+      const savedRemark = row.teacher_remark ?? ''
+      return draft.score.trim() !== savedScore || draft.remark.trim() !== savedRemark
+    })
+  }, [sheet, canWrite, subjectId, drafts])
+
+  useEffect(() => {
+    setDirty(isDirty)
+  }, [isDirty, setDirty])
+
+  useEffect(() => {
+    return () => setDirty(false)
+  }, [setDirty])
+
+  useEffect(() => {
+    if (!isDirty) return
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [isDirty])
+
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (subtab && subtab !== 'gradebook') next.set('subtab', subtab)
+    if (classroomId) next.set('classroom', classroomId)
+    if (subjectId) next.set('subject', subjectId)
+    if (periodId) next.set('period', periodId)
+    setSearchParams(next, { replace: true })
+  }, [subtab, classroomId, subjectId, periodId, setSearchParams])
 
   const classroomOptions = useMemo(() => {
     let rows = classrooms
@@ -170,7 +244,7 @@ export function GradesScreen() {
     nextSubject = subjectId,
     nextPeriod = periodId,
   ) {
-    if (!nextClassroom || !nextSubject || !nextPeriod) {
+    if (!nextClassroom || !nextSubject || nextSubject === 'ALL' || !nextPeriod) {
       setSheet(null)
       setDrafts({})
       return
@@ -180,9 +254,21 @@ export function GradesScreen() {
       subject_id: nextSubject,
       marking_period_id: nextPeriod,
     })
+    setMatrix(null)
     setSheet(next)
     setDrafts(draftsFromSheet(next, next.marking_period.code))
     bumpKey()
+  }
+
+  async function loadMatrix(nextClassroom = classroomId) {
+    if (!nextClassroom) {
+      setMatrix(null)
+      return
+    }
+    const next = await fetchGradeMatrix(nextClassroom)
+    setSheet(null)
+    setDrafts({})
+    setMatrix(next)
   }
 
   function boot() {
@@ -206,12 +292,13 @@ export function GradesScreen() {
       setSubjectId('')
       return
     }
-    const yearPeriods =
-      periods.length > 0
-        ? periods
-        : []
-    if (!subjectId || !classroom.subjects.some((row) => row.subject.id === subjectId)) {
-      setSubjectId(classroom.subjects[0]?.subject.id ?? '')
+    const yearPeriods = periods.length > 0 ? periods : []
+    const validSubject =
+      subjectId === 'ALL'
+        ? canViewMatrix
+        : Boolean(subjectId && classroom.subjects.some((row) => row.subject.id === subjectId))
+    if (!validSubject) {
+      setSubjectId(classroom.subjects[0]?.subject.id ?? (canViewMatrix ? 'ALL' : ''))
     }
     if (!periodId && yearPeriods[0]) {
       const preferred =
@@ -219,28 +306,56 @@ export function GradesScreen() {
       setPeriodId(preferred.id)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classroomId, classrooms, periods])
+  }, [classroomId, classrooms, periods, canViewMatrix])
 
   useEffect(() => {
     if (!ready || failed || subtab !== 'gradebook') return
-    if (!classroomId || !subjectId || !periodId) {
+    if (!classroomId || !subjectId) {
       setSheet(null)
+      setMatrix(null)
       setDrafts({})
       return
     }
     let cancelled = false
-    void loadSheet()
-      .catch(() => {
+    if (subjectId === 'ALL') {
+      void loadMatrix().catch(() => {
+        if (!cancelled) {
+          setMatrix(null)
+          setFailed(true)
+        }
+      })
+    } else if (periodId) {
+      void loadSheet().catch(() => {
         if (!cancelled) {
           setSheet(null)
           setFailed(true)
         }
       })
+    }
     return () => {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, failed, subtab, classroomId, subjectId, periodId])
+
+  useEffect(() => {
+    if (!bulkJob || (bulkJob.status !== 'pending' && bulkJob.status !== 'running')) return
+    const timer = window.setInterval(() => {
+      void fetchReportExportJob(bulkJob.id)
+        .then((next) => {
+          setBulkJob(next)
+          if (next.status === 'completed') {
+            pushToast('Bulk report cards ZIP is ready.', 'success')
+          } else if (next.status === 'failed') {
+            pushToast(next.error_message || 'Bulk export failed.', 'danger')
+          }
+        })
+        .catch(() => {
+          // Keep polling quietly on transient network hiccups.
+        })
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [bulkJob])
 
   function setDraft(studentId: string, patch: Partial<DraftRow>) {
     if (!canWrite) return
@@ -252,20 +367,32 @@ export function GradesScreen() {
   }
 
   async function saveScores() {
-    if (!canWrite || !classroomId || !subjectId || !periodId || !sheet) return
+    if (!canWrite || !classroomId || !subjectId || subjectId === 'ALL' || !periodId || !sheet) return
+    const activeCode = sheet.marking_period.code
     const entries = sheet.rows
       .map((row) => {
         const draft = drafts[row.student_id]
-        if (!draft || draft.score.trim() === '') return null
+        if (!draft) return null
+        const trimmed = draft.score.trim()
+        const hadSaved = row.scores[activeCode] != null
+        if (trimmed === '' && !hadSaved) return null
+        if (trimmed === '' && hadSaved) {
+          return {
+            student_id: row.student_id,
+            score: null,
+            teacher_remark: '',
+          }
+        }
         return {
           student_id: row.student_id,
-          score: draft.score.trim(),
+          score: trimmed,
           teacher_remark: draft.remark.trim(),
         }
       })
       .filter((row): row is NonNullable<typeof row> => row != null)
+
     if (!entries.length) {
-      pushToast('Enter at least one score before saving.', 'warn')
+      pushToast('Enter or clear a score before saving.', 'warn')
       return
     }
     setBusy(true)
@@ -358,6 +485,58 @@ export function GradesScreen() {
     }
   }
 
+  async function handleReportCardDownload(studentId: string) {
+    setExportBusy(true)
+    try {
+      await downloadStudentReportCard(studentId)
+      pushToast('Report card PDF downloaded.', 'success')
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not download report card.', 'danger')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function handleGradeSheetCsv() {
+    if (!classroomId) return
+    setExportBusy(true)
+    try {
+      await downloadClassGradeSheetCsv(classroomId, subjectId, periodId)
+      pushToast('Grade sheet CSV downloaded.', 'success')
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not export CSV.', 'danger')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function handleGradeSheetPdf() {
+    if (!classroomId) return
+    setExportBusy(true)
+    try {
+      await downloadClassGradeSheetPdf(classroomId, subjectId, periodId)
+      pushToast('Grade sheet PDF downloaded.', 'success')
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not export PDF.', 'danger')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function handleBulkExport() {
+    if (!classroomId || !canBulkExport) return
+    setExportBusy(true)
+    try {
+      const job = await startBulkReportCards(classroomId, { scope: 'annual' })
+      setBulkJob(job)
+      pushToast('Bulk report card export started.', 'info')
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not start bulk export.', 'danger')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
   function renderStanding(standing: StandingLabel | null) {
     if (!standing) return <span className="text-sub">—</span>
     return (
@@ -372,16 +551,29 @@ export function GradesScreen() {
     if (code === periodCode && canWrite) {
       const draft = drafts[row.student_id] ?? { score: '', remark: '' }
       return (
-        <input
-          type="number"
-          min={0}
-          max={100}
-          step="0.01"
-          className="crm-input w-16 px-1.5 py-1 text-center text-xs num-tabular"
-          value={draft.score}
-          aria-label={`${row.full_name} ${code}`}
-          onChange={(event) => setDraft(row.student_id, { score: event.target.value })}
-        />
+        <div className="inline-flex items-center gap-1">
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            className="crm-input w-16 px-1.5 py-1 text-center text-xs num-tabular"
+            value={draft.score}
+            aria-label={`${row.full_name} ${code}`}
+            onChange={(event) => setDraft(row.student_id, { score: event.target.value })}
+          />
+          {draft.score !== '' ? (
+            <button
+              type="button"
+              className="text-[10px] text-sub hover:text-main"
+              title="Clear score"
+              aria-label={`Clear ${row.full_name} ${code}`}
+              onClick={() => setDraft(row.student_id, { score: '', remark: '' })}
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
       )
     }
     return (
@@ -389,6 +581,10 @@ export function GradesScreen() {
         {saved == null ? '—' : saved}
       </span>
     )
+  }
+
+  function openStudent(studentId: string) {
+    confirmNavigation(() => navigate(`/students/${studentId}`))
   }
 
   return (
@@ -407,7 +603,7 @@ export function GradesScreen() {
               { id: 'waec', label: 'WAEC / WASSCE Tracker' },
             ]}
             value={subtab}
-            onChange={setSubtab}
+            onChange={(next) => confirmNavigation(() => setSubtab(next))}
           />
         </div>
       </div>
@@ -420,42 +616,112 @@ export function GradesScreen() {
 
       {!failed && subtab === 'gradebook' ? (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-56">
-              <Select
-                ariaLabel="Classroom"
-                value={classroomId}
-                onChange={(value) => {
-                  setClassroomId(value)
-                  setSubjectId('')
-                }}
-                options={classroomOptions}
-              />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-56">
+                <Select
+                  ariaLabel="Classroom"
+                  value={classroomId}
+                  onChange={(value) =>
+                    confirmNavigation(() => {
+                      setBulkJob(null)
+                      setClassroomId(value)
+                      setSubjectId('')
+                    })
+                  }
+                  options={classroomOptions}
+                />
+              </div>
+              <div className="w-52">
+                <Select
+                  ariaLabel="Subject"
+                  value={subjectId}
+                  onChange={(value) => confirmNavigation(() => setSubjectId(value))}
+                  options={subjectOptions}
+                />
+              </div>
+              {subjectId !== 'ALL' ? (
+                <div className="w-40">
+                  <Select
+                    ariaLabel="Marking period"
+                    value={periodId}
+                    onChange={(value) => confirmNavigation(() => setPeriodId(value))}
+                    options={periodOptions}
+                  />
+                </div>
+              ) : null}
+              {canWrite ? (
+                <Button
+                  className="px-3 py-1.5 text-xs"
+                  disabled={busy}
+                  onClick={() => void saveScores()}
+                >
+                  Save scores
+                </Button>
+              ) : null}
             </div>
-            <div className="w-48">
-              <Select
-                ariaLabel="Subject"
-                value={subjectId}
-                onChange={setSubjectId}
-                options={subjectOptions}
-              />
-            </div>
-            <div className="w-40">
-              <Select
-                ariaLabel="Marking period"
-                value={periodId}
-                onChange={setPeriodId}
-                options={periodOptions}
-              />
-            </div>
-            {canWrite ? (
-              <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void saveScores()}>
-                Save scores
-              </Button>
+
+            {classroomId ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="px-3 py-1.5 text-xs"
+                  disabled={exportBusy}
+                  onClick={() => void handleGradeSheetCsv()}
+                >
+                  Grade Sheet CSV
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="px-3 py-1.5 text-xs"
+                  disabled={exportBusy}
+                  onClick={() => void handleGradeSheetPdf()}
+                >
+                  Grade Sheet PDF
+                </Button>
+                {canBulkExport ? (
+                  <Button
+                    variant="secondary"
+                    className="px-3 py-1.5 text-xs"
+                    disabled={exportBusy || bulkJob?.status === 'running' || bulkJob?.status === 'pending'}
+                    onClick={() => void handleBulkExport()}
+                  >
+                    Bulk Report Cards (ZIP)
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </div>
 
-          {locked ? (
+          {bulkJob ? (
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div className="text-xs text-body">
+                <span className="font-semibold text-main">Bulk Report Cards ({bulkJob.classroom_name}): </span>
+                {bulkJob.status === 'pending' ? 'Queued for generation…' : null}
+                {bulkJob.status === 'running'
+                  ? `Generating ${bulkJob.processed_students} of ${bulkJob.total_students} PDFs…`
+                  : null}
+                {bulkJob.status === 'completed'
+                  ? `Ready (${bulkJob.processed_students} report cards packaged).`
+                  : null}
+                {bulkJob.status === 'failed'
+                  ? bulkJob.error_message || 'Bulk export failed.'
+                  : null}
+              </div>
+              {bulkJob.status === 'completed' && bulkJob.download_url ? (
+                <a
+                  href={bulkJob.download_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary px-3 py-1.5 text-xs"
+                >
+                  Download ZIP
+                </a>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {subjectId !== 'ALL' && locked ? (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
               <p className="text-xs text-sub">
                 {sheet?.marking_period.label ?? 'This period'} is locked. Scores cannot be edited until it is unlocked.
@@ -484,7 +750,7 @@ export function GradesScreen() {
                 ) : null}
               </div>
             </Card>
-          ) : canLock && periodId ? (
+          ) : subjectId !== 'ALL' && canLock && periodId ? (
             <div className="flex justify-end gap-2">
               <Button
                 variant="secondary"
@@ -507,15 +773,93 @@ export function GradesScreen() {
 
           {!ready ? <p className="text-xs text-sub">Loading gradebook…</p> : null}
 
-          {ready && (!classroomId || !subjectId || !periodId) ? (
+          {ready && (!classroomId || !subjectId || (subjectId !== 'ALL' && !periodId)) ? (
             <p className="text-xs text-sub">Select a classroom, subject, and marking period.</p>
           ) : null}
 
-          {ready && classroomId && subjectId && periodId && sheet && sheet.rows.length === 0 ? (
+          {ready && subjectId === 'ALL' && matrix && matrix.rows.length === 0 ? (
             <EmptyState>No students in this classroom.</EmptyState>
           ) : null}
 
-          {ready && sheet && sheet.rows.length > 0 ? (
+          {ready && subjectId === 'ALL' && matrix && matrix.rows.length > 0 ? (
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b crm-border text-[11px] font-semibold uppercase text-sub">
+                      <th className="px-4 py-3">Student</th>
+                      {matrix.subjects.map((sub) => (
+                        <th key={sub.id} className="px-3 py-3 text-center">
+                          {sub.name}
+                        </th>
+                      ))}
+                      <th className="px-3 py-3 text-center">Sem 1</th>
+                      <th className="px-3 py-3 text-center">Sem 2</th>
+                      <th className="px-3 py-3 text-center">Yearly Avg</th>
+                      <th className="px-3 py-3 text-center">Rank</th>
+                      <th className="px-3 py-3 text-center">Standing</th>
+                      <th className="px-4 py-3 text-right">Report Card</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y crm-border text-xs">
+                    {matrix.rows.map((row) => (
+                      <tr key={row.student_id} className="crm-hover">
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            className="text-left font-semibold text-main hover:underline"
+                            onClick={() => openStudent(row.student_id)}
+                          >
+                            {row.full_name}
+                          </button>
+                          <div className="text-[11px] text-sub">{row.student_code}</div>
+                        </td>
+                        {matrix.subjects.map((sub) => {
+                          const cell = row.subjects[sub.id]
+                          return (
+                            <td key={sub.id} className="px-3 py-3 text-center num-tabular">
+                              {formatAvg(cell?.weighted_avg ?? null)}
+                            </td>
+                          )
+                        })}
+                        <td className="px-3 py-3 text-center num-tabular">
+                          {formatAvg(row.overall_sem1_avg)}
+                        </td>
+                        <td className="px-3 py-3 text-center num-tabular">
+                          {formatAvg(row.overall_sem2_avg)}
+                        </td>
+                        <td className="px-3 py-3 text-center font-semibold num-tabular">
+                          {formatAvg(row.overall_yearly_avg)}
+                        </td>
+                        <td className="px-3 py-3 text-center num-tabular">
+                          {row.class_rank ?? '—'}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          {renderStanding(row.class_standing)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            variant="secondary"
+                            className="px-2.5 py-1 text-[11px]"
+                            disabled={exportBusy}
+                            onClick={() => void handleReportCardDownload(row.student_id)}
+                          >
+                            PDF
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
+
+          {ready && subjectId !== 'ALL' && classroomId && subjectId && periodId && sheet && sheet.rows.length === 0 ? (
+            <EmptyState>No students in this classroom.</EmptyState>
+          ) : null}
+
+          {ready && subjectId !== 'ALL' && sheet && sheet.rows.length > 0 ? (
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
@@ -536,6 +880,7 @@ export function GradesScreen() {
                       <th className="px-3 py-3 text-center">Class Rank</th>
                       <th className="px-3 py-3 text-center">Standing</th>
                       <th className="px-4 py-3">Remark</th>
+                      <th className="px-4 py-3 text-right">Report Card</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y crm-border text-xs">
@@ -544,7 +889,13 @@ export function GradesScreen() {
                       return (
                         <tr key={row.student_id} className="crm-hover">
                           <td className="px-4 py-3">
-                            <div className="font-semibold text-main">{row.full_name}</div>
+                            <button
+                              type="button"
+                              className="text-left font-semibold text-main hover:underline"
+                              onClick={() => openStudent(row.student_id)}
+                            >
+                              {row.full_name}
+                            </button>
                             <div className="text-[11px] text-sub">{row.student_code}</div>
                           </td>
                           {SCORE_COLUMNS.map((column) => (
@@ -590,6 +941,16 @@ export function GradesScreen() {
                             ) : (
                               <span className="text-sub">{row.teacher_remark || '—'}</span>
                             )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              variant="secondary"
+                              className="px-2.5 py-1 text-[11px]"
+                              disabled={exportBusy}
+                              onClick={() => void handleReportCardDownload(row.student_id)}
+                            >
+                              PDF
+                            </Button>
                           </td>
                         </tr>
                       )

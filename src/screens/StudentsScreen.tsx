@@ -14,6 +14,7 @@ import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
+import { downloadStudentReportCard, downloadStudentTranscript } from '../service/grades.ts'
 import { fetchParents, type GuardianRecord } from '../service/parents.ts'
 import {
   fetchClassrooms,
@@ -821,6 +822,9 @@ function StudentInspectorDrawer({
   onSaved: () => void
 }) {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportNotice, setReportNotice] = useState('')
   const [fullName, setFullName] = useState(student.full_name)
   const [campusId, setCampusId] = useState(student.campus_id)
   const [classroomId, setClassroomId] = useState(student.classroom_id ?? '')
@@ -858,6 +862,37 @@ function StudentInspectorDrawer({
   }, [student])
 
   const showWaec = gradeNumber === 9 || gradeNumber === 12
+  const showTranscript = gradeNumber !== null && gradeNumber >= 10 && gradeNumber <= 12
+
+  async function handleDownloadReportCard() {
+    setReportBusy(true)
+    setReportNotice('')
+    try {
+      await downloadStudentReportCard(student.id)
+      pushToast('Report card PDF downloaded.', 'success')
+    } catch (err) {
+      const msg = isApiError(err) ? err.detail : 'Could not download report card.'
+      if (isApiError(err) && err.code === 'clearance_hold') {
+        setReportNotice(msg)
+      }
+      pushToast(msg, 'danger')
+    } finally {
+      setReportBusy(false)
+    }
+  }
+
+  async function handleDownloadTranscript() {
+    setReportBusy(true)
+    setReportNotice('')
+    try {
+      await downloadStudentTranscript(student.id)
+      pushToast('Official transcript PDF downloaded.', 'success')
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not download transcript.', 'danger')
+    } finally {
+      setReportBusy(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -1018,18 +1053,54 @@ function StudentInspectorDrawer({
         {tab === 'profile' ? (
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2.5 rounded-lg p-3 text-center crm-subtle">
-              <div>
+              <button
+                type="button"
+                disabled={!student.classroom_id}
+                onClick={() => {
+                  if (!student.classroom_id) return
+                  const q = new URLSearchParams({
+                    classroom: student.classroom_id,
+                    campus: student.campus_id,
+                  })
+                  onClose()
+                  navigate(`/attendance?${q.toString()}`)
+                }}
+                className="rounded-md px-1 py-0.5 text-center transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
+              >
                 <div className="text-sub">Attendance</div>
                 <div className="num-tabular mt-0.5 text-sm font-bold text-main">
                   {student.attendance_pct == null ? '—' : `${student.attendance_pct}%`}
                 </div>
-              </div>
-              <div>
+                {student.classroom_id ? (
+                  <div className="text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
+                    Open register →
+                  </div>
+                ) : null}
+              </button>
+              <button
+                type="button"
+                disabled={!student.classroom_id}
+                onClick={() => {
+                  if (!student.classroom_id) return
+                  const q = new URLSearchParams({
+                    classroom: student.classroom_id,
+                    subject: 'ALL',
+                  })
+                  onClose()
+                  navigate(`/grades?${q.toString()}`)
+                }}
+                className="rounded-md px-1 py-0.5 text-center transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
+              >
                 <div className="text-sub">Yearly Avg</div>
                 <div className="num-tabular mt-0.5 text-sm font-bold text-main">
                   {student.yearly_avg_pct == null ? '—' : `${student.yearly_avg_pct}%`}
                 </div>
-              </div>
+                {student.classroom_id ? (
+                  <div className="text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
+                    Open gradebook →
+                  </div>
+                ) : null}
+              </button>
               <div>
                 <div className="text-sub">LRD Balance</div>
                 <div className="num-tabular mt-0.5 text-sm font-bold text-main">
@@ -1037,6 +1108,31 @@ function StudentInspectorDrawer({
                 </div>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                className="px-3 py-1.5 text-xs"
+                disabled={reportBusy}
+                onClick={() => void handleDownloadReportCard()}
+              >
+                Report Card (PDF)
+              </Button>
+              {showTranscript ? (
+                <Button
+                  variant="secondary"
+                  className="px-3 py-1.5 text-xs"
+                  disabled={reportBusy}
+                  onClick={() => void handleDownloadTranscript()}
+                >
+                  Official Transcript (PDF)
+                </Button>
+              ) : null}
+            </div>
+            {reportNotice ? (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                {reportNotice}
+              </div>
+            ) : null}
             <div className="flex items-center gap-3">
               {student.photo_url ? (
                 <img
