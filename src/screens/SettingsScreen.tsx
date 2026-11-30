@@ -626,7 +626,6 @@ function CalendarSection({
           code: period.code,
           start_date: period.start_date,
           end_date: period.end_date,
-          is_locked: period.is_locked,
         })),
       })
       const savedSettings = await saveSettings({
@@ -690,23 +689,10 @@ function CalendarSection({
       />
       <div className="space-y-3">
         {periods.map((period) => (
-          <div key={period.id} className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-[8rem_1fr_1fr_auto]" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div key={period.id} className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-[8rem_1fr_1fr]" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="text-xs font-medium text-main">{period.label}</div>
             <DatePicker ariaLabel={`${period.label} start`} value={period.start_date ?? ''} disabled={!canEdit} onChange={(value) => editPeriod(period.id, { start_date: value || null })} />
             <DatePicker ariaLabel={`${period.label} end`} value={period.end_date ?? ''} disabled={!canEdit} onChange={(value) => editPeriod(period.id, { end_date: value || null })} />
-            <label className={`crm-switch text-xs text-main ${canEdit ? '' : 'is-disabled'}`}>
-              <input
-                type="checkbox"
-                className="crm-switch-input"
-                checked={period.is_locked}
-                disabled={!canEdit}
-                onChange={(event) => editPeriod(period.id, { is_locked: event.target.checked })}
-              />
-              <span aria-hidden="true" className="crm-switch-track">
-                <span className="crm-switch-thumb" />
-              </span>
-              <span>Locked</span>
-            </label>
           </div>
         ))}
       </div>
