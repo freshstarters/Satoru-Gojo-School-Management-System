@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
 import { canSeeAi, canSeeAudit, dashboardTitle, initials, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
@@ -32,6 +33,7 @@ export function Topbar({
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const navigate = useNavigate()
+  const { confirmNavigation } = useUnsavedGuard()
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const appearanceWrapRef = useRef<HTMLDivElement>(null)
@@ -221,11 +223,11 @@ export function Topbar({
                     key={`${hit.type}-${hit.id}`}
                     type="button"
                     className="crm-hover flex w-full items-center justify-between p-3 text-left text-xs"
-                    onClick={() => {
-                      setSearchOpen(false)
-                      setSearch('')
-                      navigate(hit.href)
-                    }}
+                      onClick={() => {
+                        setSearchOpen(false)
+                        setSearch('')
+                        confirmNavigation(() => navigate(hit.href))
+                      }}
                   >
                     <div>
                       <span className="badge badge-neutral mr-2 py-0 text-[10px]">{hit.type}</span>

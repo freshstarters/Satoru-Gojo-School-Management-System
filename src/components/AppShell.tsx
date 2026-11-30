@@ -5,6 +5,7 @@ import { paneById } from '../navigation.ts'
 import { Sidebar } from './Sidebar.tsx'
 import { Topbar } from './Topbar.tsx'
 import { SchoolProfileProvider } from '../school/SchoolProfile.tsx'
+import { UnsavedGuardProvider } from '../hooks/useUnsavedGuard.tsx'
 
 export function AppShell() {
   const { user } = useAuth()
@@ -17,7 +18,8 @@ export function AppShell() {
 
   return (
     <SchoolProfileProvider>
-      <div className="relative flex h-full overflow-hidden">
+      <UnsavedGuardProvider>
+        <div className="relative flex h-full overflow-hidden">
       <div className="hidden w-[5.25rem] shrink-0 lg:block" />
       {mobileOpen ? (
         <button type="button" className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden" aria-label="Close menu" onClick={() => setMobileOpen(false)} />
@@ -39,7 +41,8 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
+        </div>
+      </UnsavedGuardProvider>
     </SchoolProfileProvider>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
 import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
 import { canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
@@ -157,11 +158,19 @@ export function Sidebar({
 }
 
 function NavItem({ pane, tooltip, onNavigate }: { pane: Pane; tooltip: string; onNavigate: () => void }) {
+  const navigate = useNavigate()
+  const { confirmNavigation } = useUnsavedGuard()
   return (
     <NavLink
       to={`/${pane.id}`}
       data-tooltip={tooltip}
-      onClick={onNavigate}
+      onClick={(event) => {
+        event.preventDefault()
+        confirmNavigation(() => {
+          onNavigate()
+          navigate(`/${pane.id}`)
+        })
+      }}
       className={({ isActive }) =>
         `nav-item flex w-full items-center justify-between px-3.5 text-xs ${pane.id === 'dashboard' ? 'py-2.5' : 'py-2'} ${isActive ? 'active' : ''}`
       }
