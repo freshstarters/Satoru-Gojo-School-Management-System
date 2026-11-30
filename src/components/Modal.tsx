@@ -8,6 +8,7 @@ export function Modal({
   children,
   onClose,
   footer,
+  maxWidthClass = 'max-w-md',
 }: {
   open: boolean
   title: string
@@ -15,6 +16,7 @@ export function Modal({
   children?: ReactNode
   onClose: () => void
   footer?: ReactNode
+  maxWidthClass?: string
 }) {
   const titleId = useId()
 
@@ -38,7 +40,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="crm-card w-full max-w-md p-5"
+        className={`crm-card w-full ${maxWidthClass} p-5`}
         style={{ backgroundColor: 'var(--bg-modal)' }}
         onMouseDown={(event) => event.stopPropagation()}
       >

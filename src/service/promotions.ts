@@ -1,0 +1,133 @@
+import { apiRequest } from './apiClient.ts'
+
+export type PromotionOutcome = 'promoted' | 'probation' | 'retained' | 'graduated'
+
+export type PromotionTargetClassroom = {
+  id: string
+  name: string
+  campus_id: string
+  campus_name: string
+  grade_level_id: string
+  grade_level_name: string
+  grade_sort_order: number
+  section_name: string
+  department_name: string
+}
+
+export type PromotionPreviewRow = {
+  student_id: string
+  student_code: string
+  full_name: string
+  campus_id: string
+  campus_name: string
+  from_classroom_id: string | null
+  from_classroom_name: string
+  from_grade_level_id: string | null
+  from_grade_level_name: string
+  from_grade_sort_order: number
+  is_grade_12: boolean
+  yearly_avg: number | null
+  failed_core_subjects: string[]
+  evaluation_reason: string
+  recommended_outcome: PromotionOutcome
+  recommended_label: string
+  default_to_classroom_id: string | null
+  default_to_classroom_name: string | null
+  already_decided: boolean
+  final_outcome: PromotionOutcome
+  override_reason: string
+}
+
+export type PromotionPreviewResponse = {
+  from_academic_year: { id: string; label: string }
+  to_academic_year: { id: string; label: string }
+  pass_threshold: number
+  probation_floor: number
+  target_year_classroom_count: number
+  target_year_classrooms: PromotionTargetClassroom[]
+  summary: {
+    total: number
+    pending: number
+    already_decided: number
+    promoted: number
+    probation: number
+    retained: number
+    graduated: number
+  }
+  rows: PromotionPreviewRow[]
+}
+
+export type PromotionDecisionItem = {
+  student_id: string
+  final_outcome: PromotionOutcome
+  to_classroom_id: string | null
+  override_reason: string
+}
+
+export type PromotionExecutePayload = {
+  from_academic_year_id: string
+  to_academic_year_id: string
+  pass_threshold?: number
+  set_as_current_year?: boolean
+  decisions: PromotionDecisionItem[]
+}
+
+export type PromotionExecuteResponse = {
+  from_academic_year_id: string
+  to_academic_year_id: string
+  processed_count: number
+  override_count: number
+  outcomes: Record<PromotionOutcome, number>
+  switched_current_year: boolean
+}
+
+export type CloneStructureResponse = {
+  source_academic_year_id: string
+  source_academic_year_label: string
+  target_academic_year_id: string
+  target_academic_year_label: string
+  classrooms_created: number
+  classrooms_existing: number
+  assignments_created: number
+  assignments_existing: number
+  total_target_classrooms: number
+}
+
+export function fetchPromotionPreview(params: {
+  from_year: string
+  to_year: string
+  pass_threshold?: string
+  campus_id?: string
+  grade_level_id?: string
+}) {
+  const query = new URLSearchParams()
+  query.set('from_year', params.from_year)
+  query.set('to_year', params.to_year)
+  if (params.pass_threshold) query.set('pass_threshold', params.pass_threshold)
+  if (params.campus_id) query.set('campus_id', params.campus_id)
+  if (params.grade_level_id) query.set('grade_level_id', params.grade_level_id)
+  return apiRequest<PromotionPreviewResponse>(`/promotions/preview/?${query.toString()}`)
+}
+
+export function executePromotions(
+  body: PromotionExecutePayload,
+  idempotencyKey = crypto.randomUUID(),
+) {
+  return apiRequest<PromotionExecuteResponse>('/promotions/execute/', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function cloneAcademicYearStructure(
+  targetYearId: string,
+  sourceAcademicYearId?: string,
+  idempotencyKey = crypto.randomUUID(),
+) {
+  return apiRequest<CloneStructureResponse>(`/academic-years/${targetYearId}/clone-structure/`, {
+    method: 'POST',
+    body: sourceAcademicYearId ? { source_academic_year_id: sourceAcademicYearId } : {},
+    idempotencyKey,
+  })
+}
