@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Card } from '../components/Card.tsx'
@@ -6,14 +7,15 @@ import { usePreferences } from '../hooks/usePreferences.ts'
 import { firstPane, paneById, panesForRole } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
-import { AttendanceScreen } from './AttendanceScreen.tsx'
-import { ClassesScreen } from './ClassesScreen.tsx'
-import { DashboardScreen } from './DashboardScreen.tsx'
-import { GradesScreen } from './GradesScreen.tsx'
-import { ParentsScreen } from './ParentsScreen.tsx'
-import { SettingsScreen } from './SettingsScreen.tsx'
-import { StudentsScreen } from './StudentsScreen.tsx'
-import { TeachersScreen } from './TeachersScreen.tsx'
+
+const AttendanceScreen = lazy(() => import('./AttendanceScreen.tsx').then((m) => ({ default: m.AttendanceScreen })))
+const ClassesScreen = lazy(() => import('./ClassesScreen.tsx').then((m) => ({ default: m.ClassesScreen })))
+const DashboardScreen = lazy(() => import('./DashboardScreen.tsx').then((m) => ({ default: m.DashboardScreen })))
+const GradesScreen = lazy(() => import('./GradesScreen.tsx').then((m) => ({ default: m.GradesScreen })))
+const ParentsScreen = lazy(() => import('./ParentsScreen.tsx').then((m) => ({ default: m.ParentsScreen })))
+const SettingsScreen = lazy(() => import('./SettingsScreen.tsx').then((m) => ({ default: m.SettingsScreen })))
+const StudentsScreen = lazy(() => import('./StudentsScreen.tsx').then((m) => ({ default: m.StudentsScreen })))
+const TeachersScreen = lazy(() => import('./TeachersScreen.tsx').then((m) => ({ default: m.TeachersScreen })))
 
 export function HomeRedirect() {
   const { user } = useAuth()
@@ -67,25 +69,27 @@ export function WorkspaceScreen() {
           ) : null}
         </Card>
       ) : null}
-      {pane.id === 'dashboard' ? (
-        <DashboardScreen />
-      ) : pane.id === 'settings' ? (
-        <SettingsScreen />
-      ) : pane.id === 'classes' ? (
-        <ClassesScreen />
-      ) : pane.id === 'students' ? (
-        <StudentsScreen />
-      ) : pane.id === 'teachers' ? (
-        <TeachersScreen />
-      ) : pane.id === 'parents' ? (
-        <ParentsScreen />
-      ) : pane.id === 'attendance' ? (
-        <AttendanceScreen />
-      ) : pane.id === 'grades' ? (
-        <GradesScreen />
-      ) : (
-        <p className="text-xs text-sub">This workspace is not available yet.</p>
-      )}
+      <Suspense fallback={<p className="text-xs text-sub">Loading workspace…</p>}>
+        {pane.id === 'dashboard' ? (
+          <DashboardScreen />
+        ) : pane.id === 'settings' ? (
+          <SettingsScreen />
+        ) : pane.id === 'classes' ? (
+          <ClassesScreen />
+        ) : pane.id === 'students' ? (
+          <StudentsScreen />
+        ) : pane.id === 'teachers' ? (
+          <TeachersScreen />
+        ) : pane.id === 'parents' ? (
+          <ParentsScreen />
+        ) : pane.id === 'attendance' ? (
+          <AttendanceScreen />
+        ) : pane.id === 'grades' ? (
+          <GradesScreen />
+        ) : (
+          <p className="text-xs text-sub">This workspace is not available yet.</p>
+        )}
+      </Suspense>
       <p className="text-xs text-sub">Times use Africa/Monrovia.</p>
     </section>
   )

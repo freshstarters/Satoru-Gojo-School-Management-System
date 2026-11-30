@@ -41,26 +41,35 @@ export function Sidebar({
 
   useEffect(() => {
     let cancelled = false
+    const allowed = new Set(panesForRole(user.role).map((pane) => pane.id))
     void Promise.all([
-      fetchStudents({ page: 1, page_size: 1 })
-        .then((body) => body.summary.total)
-        .catch(() => undefined),
-      fetchClassrooms()
-        .then((rows) => rows.length)
-        .catch(() => undefined),
-      fetchTeachers({ page: 1, page_size: 1 })
-        .then((body) => body.count)
-        .catch(() => undefined),
-      fetchParents({ page: 1, page_size: 1 })
-        .then((body) => body.count)
-        .catch(() => undefined),
+      allowed.has('students')
+        ? fetchStudents({ page: 1, page_size: 1 })
+            .then((body) => body.summary.total)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
+      allowed.has('classes')
+        ? fetchClassrooms()
+            .then((rows) => rows.length)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
+      allowed.has('teachers')
+        ? fetchTeachers({ page: 1, page_size: 1 })
+            .then((body) => body.count)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
+      allowed.has('parents')
+        ? fetchParents({ page: 1, page_size: 1 })
+            .then((body) => body.count)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
     ]).then(([students, classes, teachers, parents]) => {
       if (!cancelled) setLiveCounts({ students, classes, teachers, parents })
     })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [user.role])
 
   return (
     <aside
@@ -76,7 +85,7 @@ export function Sidebar({
             </div>
             <div className="sb-label min-w-0">
               <div className="truncate text-sm font-semibold text-main">{schoolName}</div>
-              <div className="truncate text-xs text-sub">{school.tagline}</div>
+              <div className="truncate text-xs text-sub">Monrovia, Liberia</div>
             </div>
           </div>
           <span className="sb-label ml-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" data-tooltip={school.statusTooltip} />

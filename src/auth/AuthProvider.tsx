@@ -12,6 +12,25 @@ import {
 import { changePassword as changePasswordRequest } from '../service/authAccounts.ts'
 import { AuthContext, type AuthStatus } from './auth-context.ts'
 
+const SESSION_HINT_KEY = 'gojo_has_session'
+
+function setSessionHint(active: boolean) {
+  try {
+    if (active) window.localStorage.setItem(SESSION_HINT_KEY, '1')
+    else window.localStorage.removeItem(SESSION_HINT_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function hasSessionHint() {
+  try {
+    return window.localStorage.getItem(SESSION_HINT_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
 let bootTask: Promise<{ config: AuthConfig | null; session: SessionPayload | null }> | null = null
 
 function bootSession() {
@@ -19,7 +38,8 @@ function bootSession() {
     bootTask = (async () => {
       try {
         const config = await fetchAuthConfig()
-        const session = await refreshSession()
+        const session = hasSessionHint() ? await refreshSession() : null
+        if (!session) setSessionHint(false)
         return { config, session }
       } catch {
         return { config: null, session: null }
@@ -65,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(loginValue: string, password: string) {
     const session = await loginWithPassword(loginValue, password)
+    setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
     return session.user
@@ -72,12 +93,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function loginGoogle(idToken: string) {
     const session = await loginWithGoogle(idToken)
+    setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
     return session.user
   }
 
   function adoptSession(next: PublicUser) {
+    setSessionHint(true)
     setUser(next)
     setStatus('authenticated')
   }
@@ -90,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     await logoutRequest()
+    setSessionHint(false)
     setUser(null)
     setStatus('anonymous')
   }

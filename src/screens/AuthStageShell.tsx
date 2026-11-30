@@ -77,11 +77,6 @@ export function AuthStageShell({
           </AuthFlowPanel>
         </div>
       </main>
-
-      <footer className="relative z-10 flex w-full shrink-0 flex-col items-center justify-between gap-2 border-t crm-border px-6 py-3.5 text-center text-xs text-sub sm:flex-row">
-        <div className="font-mono text-[11px]">TLS 1.3 · Secure campus gateway</div>
-        <div className="text-[11px] text-sub">Republic of Liberia · Ministry of Education accreditation</div>
-      </footer>
     </div>
   )
 }
@@ -183,7 +178,7 @@ function AuthCredentialColumn({
                 />
               ))}
             </div>
-            <span className="font-mono text-[10px] text-sub">LR-EDU-ENCRYPTED</span>
+            <span className="font-mono text-[10px] text-sub">LR-EDU-ACCESS</span>
           </div>
         </div>
       </div>
@@ -239,9 +234,6 @@ function AuthFlowPanel({
               Accept Invite
             </button>
           </div>
-          <span className="hidden font-mono text-[10px] uppercase tracking-wider text-sub sm:inline">
-            256-Bit TLS
-          </span>
         </div>
       ) : (
         <div className="border-b crm-border pb-3.5">

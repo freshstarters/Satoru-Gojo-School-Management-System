@@ -32,8 +32,11 @@ export function Topbar({
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const navigate = useNavigate()
+  const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const appearanceWrapRef = useRef<HTMLDivElement>(null)
   const accountRef = useRef<HTMLButtonElement>(null)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchHits, setSearchHits] = useState<SearchHit[]>([])
@@ -69,24 +72,42 @@ export function Topbar({
       }
       if (event.key === 'Escape') {
         setSearchOpen(false)
+        setAppearanceOpen(false)
+        setMenuOpen(false)
+      }
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node | null
+      if (!target) return
+      if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(target)) {
+        setSearchOpen(false)
+      }
+      if (appearanceOpen && appearanceWrapRef.current && !appearanceWrapRef.current.contains(target)) {
+        setAppearanceOpen(false)
+      }
+      if (
+        menuOpen &&
+        accountRef.current &&
+        !accountRef.current.contains(target) &&
+        (!accountMenuRef.current || !accountMenuRef.current.contains(target))
+      ) {
+        setMenuOpen(false)
       }
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [searchOpen, appearanceOpen, menuOpen])
 
   useEffect(() => {
     const q = search.trim()
-    if (!searchOpen) return
-    if (q.length < 2) {
-      setSearchHits([])
-      setSearchStatus(q ? 'Enter at least 2 characters.' : 'Type to search the campus directory.')
-      setSearchBusy(false)
-      return
-    }
+    if (!searchOpen || q.length < 2) return
     let cancelled = false
-    setSearchBusy(true)
     const timer = window.setTimeout(() => {
+      setSearchBusy(true)
       void fetchSearch(q)
         .then((payload) => {
           if (cancelled) return
@@ -164,7 +185,7 @@ export function Topbar({
           </span>
         </div>
       </div>
-      <div className="relative mx-4 max-w-md flex-1">
+      <div ref={searchWrapRef} className="relative mx-4 max-w-md flex-1">
         <div className="relative flex items-center">
           <svg className="pointer-events-none absolute left-3 h-4 w-4 text-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="8" />
@@ -174,8 +195,15 @@ export function Topbar({
             ref={searchRef}
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value)
+              const nextValue = event.target.value
+              setSearch(nextValue)
               setSearchOpen(true)
+              const trimmed = nextValue.trim()
+              if (trimmed.length < 2) {
+                setSearchHits([])
+                setSearchStatus(trimmed ? 'Enter at least 2 characters.' : 'Type to search the campus directory.')
+                setSearchBusy(false)
+              }
             }}
             onFocus={() => setSearchOpen(true)}
             placeholder="Search students, guardians, LRD receipts, or classes..."
@@ -240,7 +268,7 @@ export function Topbar({
         >
           {preferences.theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </Button>
-        <div className="relative">
+        <div ref={appearanceWrapRef} className="relative">
           <Button variant="plain" aria-label="Appearance" data-tooltip="Appearance" onClick={() => setAppearanceOpen((open) => !open)}>
             <PaletteIcon />
           </Button>
@@ -309,7 +337,7 @@ export function Topbar({
             <span className="hidden sm:inline">Campus Log</span>
           </Button>
         ) : null}
-        <div className="relative">
+        <div ref={appearanceWrapRef} className="relative">
           <Button
             ref={accountRef}
             variant="secondary"
@@ -330,6 +358,7 @@ export function Topbar({
           {menuOpen && user && menuBox
             ? createPortal(
                 <div
+                  ref={accountMenuRef}
                   className="crm-card fixed z-50 w-72 space-y-3 p-4"
                   style={{ top: menuBox.top, right: menuBox.right }}
                 >
