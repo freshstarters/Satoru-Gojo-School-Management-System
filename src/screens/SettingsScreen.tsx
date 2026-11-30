@@ -7,7 +7,6 @@ import { Card } from '../components/Card.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { DataTable } from '../components/DataTable.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
-import { DateTimePicker } from '../components/DateTimePicker.tsx'
 import { EmptyState, ErrorState, FieldErrors } from '../components/EmptyState.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
@@ -41,7 +40,7 @@ import {
   type MarkingPeriod,
   type SchoolSettings,
 } from '../service/settings.ts'
-import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
+import { formatUsdEquivalent } from '../utils/money.ts'
 import { PrivacyNotice } from './PrivacyScreen.tsx'
 
 const TABS = [
@@ -50,7 +49,6 @@ const TABS = [
   { id: 'grading', label: 'Grading Weights' },
   { id: 'currency', label: 'Currency & FX' },
   { id: 'health', label: 'Integration Health' },
-  { id: 'kit', label: 'UI Kit' },
 ]
 
 const ACTIVE_CODES = new Set(['P1', 'P2', 'P3', 'P4', 'P5', 'P6'])
@@ -138,7 +136,6 @@ export function SettingsScreen() {
           {tab === 'grading' ? <GradingSection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
           {tab === 'currency' ? <CurrencySection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
           {tab === 'health' && health ? <HealthSection health={health} /> : null}
-          {tab === 'kit' ? <UiKit /> : null}
         </>
       ) : null}
     </div>
@@ -180,16 +177,22 @@ function SchoolSection({
   const [renameValue, setRenameValue] = useState('')
 
   useEffect(() => {
-    setDepartmentsFailed(false)
+    let cancelled = false
     void fetchDepartments()
       .then((rows) => {
+        if (cancelled) return
         setDepartments(rows)
+        setDepartmentsFailed(false)
         setDepartmentsReady(true)
       })
       .catch(() => {
+        if (cancelled) return
         setDepartmentsFailed(true)
         setDepartmentsReady(true)
       })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   async function saveProfile() {
@@ -944,95 +947,5 @@ function NumberField({
       <span className="mb-1 block font-medium text-body">{label}</span>
       <input className="crm-input num-tabular w-full px-3 py-2" type="number" min="0" max="100" step="0.01" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     </label>
-  )
-}
-
-function UiKit() {
-  const [period, setPeriod] = useState('p2')
-  const [date, setDate] = useState('')
-  const [dateTime, setDateTime] = useState('')
-  const [kitTab, setKitTab] = useState('light')
-  const [modalOpen, setModalOpen] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
-
-  return (
-    <div className="space-y-5">
-      <Card className="space-y-4 p-4">
-        <h2 className="text-sm font-semibold text-main">UI kit</h2>
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="success">Active</Badge>
-          <Badge tone="warn">Pending</Badge>
-          <Badge tone="danger">Hold</Badge>
-          <Badge tone="info">Note</Badge>
-          <Badge tone="neutral">Draft</Badge>
-        </div>
-        <Subtabs
-          value={kitTab}
-          onChange={setKitTab}
-          tabs={[
-            { id: 'light', label: 'Light' },
-            { id: 'dark', label: 'Dark' },
-            { id: 'accent', label: 'Accent' },
-          ]}
-        />
-        <Select
-          ariaLabel="Marking period"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: 'p2', label: 'Period 2 (Nov 2026)' },
-            { value: 's1', label: 'Semester 1 (P1–P3 + Exam)' },
-            { value: 'yr', label: 'Full Academic Year 2026/27' },
-          ]}
-        />
-        <DatePicker ariaLabel="Sample date" value={date} onChange={setDate} />
-        <DateTimePicker ariaLabel="Sample date and time" value={dateTime} onChange={setDateTime} />
-        <div className="flex gap-2">
-          <Button className="px-3 py-1.5 text-xs" onClick={() => setModalOpen(true)}>
-            Open dialog
-          </Button>
-          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setConfirmOpen(true)}>
-            Confirm
-          </Button>
-          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => pushToast('Saved the sample.', 'success')}>
-            Toast
-          </Button>
-        </div>
-        <DataTable
-          empty="No activities yet."
-          rows={[{ id: 'sample', label: 'Sample row', value: formatLrd(1234) }]}
-          columns={[
-            { key: 'label', header: 'Item', render: (row) => row.label },
-            { key: 'value', header: 'Amount', numeric: true, render: (row) => row.value },
-          ]}
-        />
-      </Card>
-      <Modal
-        open={modalOpen}
-        title="Sample dialog"
-        subtitle="Dialogs use the modal surface."
-        onClose={() => setModalOpen(false)}
-        footer={
-          <>
-            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button className="px-3 py-1.5 text-xs" onClick={() => setModalOpen(false)}>
-              Done
-            </Button>
-          </>
-        }
-      >
-        <p className="text-xs text-sub">This dialog is part of the UI kit.</p>
-      </Modal>
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Confirm sample"
-        message="This confirmation does not change school data."
-        confirmLabel="Confirm"
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => setConfirmOpen(false)}
-      />
-    </div>
   )
 }

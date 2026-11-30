@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { ErrorState } from '../components/EmptyState.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
 import { isApiError } from '../service/apiClient.ts'
@@ -36,6 +37,19 @@ export function DashboardScreen() {
   const [comboTab, setComboTab] = useState('all')
   const [cashTab, setCashTab] = useState('month')
 
+  function loadDashboard() {
+    setError('')
+    void fetchDashboard()
+      .then((payload) => {
+        setData(payload)
+        setError('')
+      })
+      .catch((err) => {
+        setData(null)
+        setError(isApiError(err) ? err.detail : 'Could not load the dashboard.')
+      })
+  }
+
   useEffect(() => {
     let cancelled = false
     void fetchDashboard()
@@ -56,7 +70,7 @@ export function DashboardScreen() {
     }
   }, [])
 
-  if (error) return <p className="text-xs text-sub">{error}</p>
+  if (error) return <ErrorState onRetry={loadDashboard}>{error}</ErrorState>
   if (!data) return <p className="text-xs text-sub">Loading campus metrics…</p>
 
   const fx = data.meta.lrd_per_usd

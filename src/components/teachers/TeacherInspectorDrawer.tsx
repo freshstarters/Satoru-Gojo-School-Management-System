@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
@@ -74,15 +74,21 @@ export function TeacherInspectorDrawer({
   const [qualifications, setQualifications] = useState(staff.qualifications)
   const [phone, setPhone] = useState(staff.phone)
   const [email, setEmail] = useState(staff.email)
-  const [portalStatus, setPortalStatus] = useState(staff.portal_status)
-  const [employmentStatus, setEmploymentStatus] = useState(staff.employment_status)
+  const [portalOverride, setPortalOverride] = useState<{ id: string; value: string } | null>(null)
+  const [employmentOverride, setEmploymentOverride] = useState<{ id: string; value: string } | null>(null)
+  const portalStatus = portalOverride?.id === staff.id ? portalOverride.value : staff.portal_status
+  const employmentStatus =
+    employmentOverride?.id === staff.id ? employmentOverride.value : staff.employment_status
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    setPortalStatus(staff.portal_status)
-    setEmploymentStatus(staff.employment_status)
-  }, [staff.portal_status, staff.employment_status, staff.id])
+  function setPortalStatus(value: string) {
+    setPortalOverride({ id: staff.id, value })
+  }
+
+  function setEmploymentStatus(value: string) {
+    setEmploymentOverride({ id: staff.id, value })
+  }
 
   async function save() {
     if (!canEdit) return

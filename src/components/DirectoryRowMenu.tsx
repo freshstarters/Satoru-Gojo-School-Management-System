@@ -43,14 +43,15 @@ export function DirectoryRowMenu({
     }
   }, [target, onClose])
 
-  useEffect(() => {
-    setNoteOpen(false)
-    setNote('')
-  }, [target])
-
   if (!target) return null
 
   const canNote = target.type === 'student' && onQuickNote
+
+  function closeAll() {
+    setNoteOpen(false)
+    setNote('')
+    onClose()
+  }
 
   return createPortal(
     <>
@@ -90,7 +91,10 @@ export function DirectoryRowMenu({
           <button
             type="button"
             className="custom-context-item w-full px-3 py-2 text-left text-xs font-medium"
-            onClick={() => setNoteOpen(true)}
+            onClick={() => {
+              setNote('')
+              setNoteOpen(true)
+            }}
           >
             Log Quick Note...
           </button>
@@ -100,19 +104,13 @@ export function DirectoryRowMenu({
         open={noteOpen}
         title="Log Quick Note"
         subtitle={target.label}
-        onClose={() => {
-          setNoteOpen(false)
-          onClose()
-        }}
+        onClose={closeAll}
         footer={
           <>
             <Button
               variant="secondary"
               className="px-3 py-1.5 text-xs"
-              onClick={() => {
-                setNoteOpen(false)
-                onClose()
-              }}
+              onClick={closeAll}
             >
               Cancel
             </Button>
@@ -125,8 +123,7 @@ export function DirectoryRowMenu({
                 try {
                   await onQuickNote(target, note.trim())
                   pushToast(`Logged note on ${target.id}.`, 'success')
-                  setNoteOpen(false)
-                  onClose()
+                  closeAll()
                 } catch {
                   pushToast('Could not save the note.', 'warn')
                 } finally {

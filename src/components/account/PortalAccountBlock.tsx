@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Select } from '../Select.tsx'
@@ -63,15 +63,20 @@ export function PortalAccountBlock({
   onSaved: () => void
 }) {
   const [password, setPassword] = useState('')
-  const [username, setUsername] = useState(portalUsername)
+  const [usernameOverride, setUsernameOverride] = useState<{ key: string; value: string } | null>(null)
+  const usernameKey = `${portalUsername}|${fullName}`
+  const username =
+    usernameOverride?.key === usernameKey
+      ? usernameOverride.value
+      : portalUsername || suggestUsername(fullName)
+
+  function setUsername(value: string) {
+    setUsernameOverride({ key: usernameKey, value })
+  }
   const [resetMode, setResetMode] = useState<ResetPasswordMode>('password')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-
-  useEffect(() => {
-    setUsername(portalUsername || suggestUsername(fullName))
-  }, [portalUsername, fullName])
 
   const passwordAlreadySet = Boolean(userId) && portalStatus === 'active'
   const invitePending = portalStatus === 'invited'

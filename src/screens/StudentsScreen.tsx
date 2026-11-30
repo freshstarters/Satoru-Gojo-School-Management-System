@@ -147,13 +147,19 @@ export function StudentsScreen() {
   const pageCount = Math.max(1, Math.ceil(count / pageSize))
 
   const divisionOptions = useMemo(() => {
-    const names = [...new Set(grades.map((grade) => grade.division).filter(Boolean))]
-    return [{ value: '', label: 'All Divisions' }, ...names.map((name) => ({ value: name, label: name }))]
+    const byId = new Map<string, string>()
+    for (const grade of grades) {
+      if (grade.division_id && grade.division) byId.set(grade.division_id, grade.division)
+    }
+    return [
+      { value: '', label: 'All Divisions' },
+      ...[...byId.entries()].map(([id, name]) => ({ value: id, label: name })),
+    ]
   }, [grades])
 
   const gradeOptions = useMemo(() => {
     const filtered = divisionId
-      ? grades.filter((grade) => grade.division === divisionId)
+      ? grades.filter((grade) => grade.division_id === divisionId)
       : grades
     return [
       { value: '', label: 'All Grades' },
@@ -165,12 +171,15 @@ export function StudentsScreen() {
     let list = classrooms
     if (campusId) list = list.filter((row) => row.campus_id === campusId)
     if (gradeId) list = list.filter((row) => row.grade_level.id === gradeId)
-    if (divisionId) list = list.filter((row) => row.grade_level.division === divisionId)
+    if (divisionId) {
+      const divName = divisionOptions.find((opt) => opt.value === divisionId)?.label
+      if (divName) list = list.filter((row) => row.grade_level.division === divName)
+    }
     return [
       { value: '', label: 'All Sections' },
       ...list.map((row) => ({ value: row.id, label: row.name })),
     ]
-  }, [classrooms, campusId, gradeId, divisionId])
+  }, [classrooms, campusId, gradeId, divisionId, divisionOptions])
 
   useEffect(() => {
     let cancelled = false
@@ -219,10 +228,14 @@ export function StudentsScreen() {
         setCount(data.count)
         setFailed(false)
         setReady(true)
-      } catch {
+      } catch (err) {
         if (!cancelled) {
+          setRows([])
+          setSummary(null)
+          setCount(0)
           setFailed(true)
           setReady(true)
+          pushToast(isApiError(err) ? err.detail : 'Could not load students.', 'danger')
         }
       }
     })()
@@ -830,11 +843,13 @@ function StudentInspectorDrawer({
   const [noteSeverity, setNoteSeverity] = useState('medium')
   const [noteText, setNoteText] = useState('')
   const [error, setError] = useState('')
-  const [portalStatus, setPortalStatus] = useState(student.portal_status ?? 'not_invited')
+  const [portalOverride, setPortalOverride] = useState<{ id: string; value: string } | null>(null)
+  const portalStatus =
+    portalOverride?.id === student.id ? portalOverride.value : student.portal_status ?? 'not_invited'
 
-  useEffect(() => {
-    setPortalStatus(student.portal_status ?? 'not_invited')
-  }, [student.portal_status, student.id])
+  function setPortalStatus(value: string) {
+    setPortalOverride({ id: student.id, value })
+  }
 
   const gradeNumber = useMemo(() => {
     const name = student.grade || ''

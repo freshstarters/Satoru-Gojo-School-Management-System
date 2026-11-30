@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
@@ -77,8 +77,18 @@ export function ParentInspectorDrawer({
   const [occupation, setOccupation] = useState(guardian.occupation)
   const [smsConsent, setSmsConsent] = useState(guardian.sms_consent ? 'on' : 'off')
   const [emailConsent, setEmailConsent] = useState(guardian.email_consent ? 'on' : 'off')
-  const [portalStatus, setPortalStatus] = useState(guardian.portal_status)
-  const [status, setStatus] = useState(guardian.status)
+  const [portalOverride, setPortalOverride] = useState<{ id: string; value: string } | null>(null)
+  const [statusOverride, setStatusOverride] = useState<{ id: string; value: string } | null>(null)
+  const portalStatus = portalOverride?.id === guardian.id ? portalOverride.value : guardian.portal_status
+  const status = statusOverride?.id === guardian.id ? statusOverride.value : guardian.status
+
+  function setPortalStatus(value: string) {
+    setPortalOverride({ id: guardian.id, value })
+  }
+
+  function setStatus(value: string) {
+    setStatusOverride({ id: guardian.id, value })
+  }
   const [children, setChildren] = useState(guardian.children)
   const [studentId, setStudentId] = useState('')
   const [relationship, setRelationship] = useState('mother')
@@ -86,11 +96,6 @@ export function ParentInspectorDrawer({
   const [financial, setFinancial] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    setPortalStatus(guardian.portal_status)
-    setStatus(guardian.status)
-  }, [guardian.portal_status, guardian.status, guardian.id])
 
   const linkedIds = useMemo(() => new Set(children.map((row) => row.student_id)), [children])
   const studentOptions = useMemo(
