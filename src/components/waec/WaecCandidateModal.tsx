@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { usePreferences } from '../../hooks/usePreferences.ts'
 import { useSchoolProfile } from '../../school/school-profile.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
@@ -9,31 +9,19 @@ import {
   type WaecCandidateUpdatePayload,
   type WaecFeeStatus,
   type WaecPermissions,
-  type WaecReadiness,
 } from '../../service/waec.ts'
 import { formatLrd, formatUsdEquivalent } from '../../utils/money.ts'
-import { Badge, type BadgeTone } from '../Badge.tsx'
+import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { feeBadge, readinessBadge } from './waecBadges.ts'
 
 const FEE_OPTIONS = [
   { value: 'paid', label: 'Paid' },
   { value: 'partial', label: 'Partial' },
   { value: 'unpaid', label: 'Unpaid' },
 ]
-
-export function readinessBadge(status: WaecReadiness): { tone: BadgeTone; label: string } {
-  if (status === 'ready') return { tone: 'success', label: 'Ready' }
-  if (status === 'fee_pending') return { tone: 'warn', label: 'Fee Pending' }
-  return { tone: 'danger', label: 'At Risk' }
-}
-
-export function feeBadge(status: WaecFeeStatus): { tone: BadgeTone; label: string } {
-  if (status === 'paid') return { tone: 'success', label: 'Paid' }
-  if (status === 'partial') return { tone: 'warn', label: 'Partial' }
-  return { tone: 'danger', label: 'Unpaid' }
-}
 
 export function WaecCandidateModal({
   candidate,
@@ -52,38 +40,56 @@ export function WaecCandidateModal({
   onSaved: (updated: WaecCandidate) => void
   onOpenStudent: (studentId: string) => void
 }) {
+  if (!candidate) return null
+  return (
+    <WaecCandidateModalBody
+      key={candidate.id}
+      candidate={candidate}
+      subjects={subjects}
+      permissions={permissions}
+      passThreshold={passThreshold}
+      onClose={onClose}
+      onSaved={onSaved}
+      onOpenStudent={onOpenStudent}
+    />
+  )
+}
+
+function WaecCandidateModalBody({
+  candidate,
+  subjects,
+  permissions,
+  passThreshold,
+  onClose,
+  onSaved,
+  onOpenStudent,
+}: {
+  candidate: WaecCandidate
+  subjects: string[]
+  permissions: WaecPermissions
+  passThreshold: number
+  onClose: () => void
+  onSaved: (updated: WaecCandidate) => void
+  onOpenStudent: (studentId: string) => void
+}) {
   const preferences = usePreferences()
   const profile = useSchoolProfile()
 
-  const [candidateNumber, setCandidateNumber] = useState('')
-  const [mockAvg, setMockAvg] = useState('')
-  const [labComplete, setLabComplete] = useState(false)
-  const [docsComplete, setDocsComplete] = useState(true)
-  const [missingDocLabel, setMissingDocLabel] = useState('')
-  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
-  const [feeStatus, setFeeStatus] = useState<WaecFeeStatus>('unpaid')
-  const [notes, setNotes] = useState('')
+  const [candidateNumber, setCandidateNumber] = useState(candidate.candidate_number)
+  const [mockAvg, setMockAvg] = useState(candidate.mock_avg == null ? '' : String(candidate.mock_avg))
+  const [labComplete, setLabComplete] = useState(candidate.lab_practical_complete)
+  const [docsComplete, setDocsComplete] = useState(candidate.documents_complete)
+  const [missingDocLabel, setMissingDocLabel] = useState(candidate.missing_document_label)
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>(candidate.registered_subjects)
+  const [feeStatus, setFeeStatus] = useState<WaecFeeStatus>(candidate.exam_fee_status)
+  const [notes, setNotes] = useState(candidate.notes)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!candidate) return
-    setCandidateNumber(candidate.candidate_number)
-    setMockAvg(candidate.mock_avg == null ? '' : String(candidate.mock_avg))
-    setLabComplete(candidate.lab_practical_complete)
-    setDocsComplete(candidate.documents_complete)
-    setMissingDocLabel(candidate.missing_document_label)
-    setSelectedSubjects(candidate.registered_subjects)
-    setFeeStatus(candidate.exam_fee_status)
-    setNotes(candidate.notes)
-  }, [candidate])
 
   const catalogSubjects = useMemo(() => {
     const merged = new Set(subjects)
     for (const name of selectedSubjects) merged.add(name)
     return Array.from(merged)
   }, [subjects, selectedSubjects])
-
-  if (!candidate) return null
 
   const badge = readinessBadge(candidate.readiness_status)
   const fee = feeBadge(candidate.exam_fee_status)
@@ -236,13 +242,15 @@ export function WaecCandidateModal({
                 N/A for Grade 9 LJHSCE (written examination track).
               </p>
             ) : permissions.can_edit_academic ? (
-              <label className="mt-2 flex cursor-pointer items-center gap-2">
+              <label className="crm-checkbox mt-2 text-xs text-main">
                 <input
                   type="checkbox"
+                  className="crm-checkbox-input"
                   checked={labComplete}
                   onChange={(e) => setLabComplete(e.target.checked)}
                 />
-                <span className="text-main">WASSCE practical labs verified</span>
+                <span aria-hidden="true" className="crm-checkbox-box" />
+                <span className="crm-checkbox-label">WASSCE practical labs verified</span>
               </label>
             ) : (
               <div className="mt-1">
@@ -276,13 +284,15 @@ export function WaecCandidateModal({
           <div className="flex items-center justify-between">
             <span className="font-medium text-body">Registration Documents</span>
             {permissions.can_edit_academic ? (
-              <label className="flex cursor-pointer items-center gap-2">
+              <label className="crm-checkbox text-xs text-main">
                 <input
                   type="checkbox"
+                  className="crm-checkbox-input"
                   checked={docsComplete}
                   onChange={(e) => setDocsComplete(e.target.checked)}
                 />
-                <span className="text-main">All required documents submitted</span>
+                <span aria-hidden="true" className="crm-checkbox-box" />
+                <span className="crm-checkbox-label">All required documents submitted</span>
               </label>
             ) : (
               <Badge tone={candidate.documents_complete ? 'success' : 'warn'}>

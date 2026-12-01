@@ -5,6 +5,7 @@ export type StudentSummary = {
   at_risk: number
   waec_candidates: number
   honor_roll: number
+  exam_cleared?: number
 }
 
 export type PrimaryGuardian = {
@@ -43,6 +44,7 @@ export type StudentRecord = {
   primary_guardian: PrimaryGuardian | null
   attendance_pct: number | null
   yearly_avg_pct: number | null
+  academic_yearly_avg_pct?: number | null
   exam_clearance: string | null
   lrd_balance_lrd: number | null
   updated_at: string

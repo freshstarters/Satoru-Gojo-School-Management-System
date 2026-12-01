@@ -54,6 +54,12 @@ export type PromotionPreviewResponse = {
     retained: number
     graduated: number
   }
+  pagination?: {
+    page: number
+    page_size: number
+    total: number
+    total_pages: number
+  }
   rows: PromotionPreviewRow[]
 }
 
@@ -99,6 +105,9 @@ export function fetchPromotionPreview(params: {
   pass_threshold?: string
   campus_id?: string
   grade_level_id?: string
+  q?: string
+  page?: number
+  page_size?: number
 }) {
   const query = new URLSearchParams()
   query.set('from_year', params.from_year)
@@ -106,6 +115,9 @@ export function fetchPromotionPreview(params: {
   if (params.pass_threshold) query.set('pass_threshold', params.pass_threshold)
   if (params.campus_id) query.set('campus_id', params.campus_id)
   if (params.grade_level_id) query.set('grade_level_id', params.grade_level_id)
+  if (params.q) query.set('q', params.q)
+  if (params.page) query.set('page', String(params.page))
+  if (params.page_size) query.set('page_size', String(params.page_size))
   return apiRequest<PromotionPreviewResponse>(`/promotions/preview/?${query.toString()}`)
 }
 

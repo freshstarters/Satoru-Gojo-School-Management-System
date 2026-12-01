@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { isApiError } from '../../service/apiClient.ts'
 import { fetchCampuses, type AcademicYear, type CampusRecord } from '../../service/settings.ts'
@@ -14,9 +15,11 @@ import {
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
+import { ClearFiltersButton } from '../ClearFiltersButton.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
-import { WaecCandidateModal, feeBadge, readinessBadge } from './WaecCandidateModal.tsx'
+import { WaecCandidateModal } from './WaecCandidateModal.tsx'
+import { feeBadge, readinessBadge } from './waecBadges.ts'
 
 const TRACK_OPTIONS = [
   { value: '', label: 'All Exam Tracks' },
@@ -47,15 +50,20 @@ export function WaecTrackerPanel({
   initialReadiness?: WaecReadinessFilter
   onOpenStudent: (studentId: string) => void
 }) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
-  const [academicYearId, setAcademicYearId] = useState(() => {
+  const defaultYearId = useMemo(() => {
     const current = years.find((row) => row.is_current)
     return current?.id ?? years[0]?.id ?? ''
-  })
-  const [campusId, setCampusId] = useState('')
-  const [examLevel, setExamLevel] = useState('')
-  const [readiness, setReadiness] = useState<WaecReadinessFilter>(initialReadiness)
-  const [search, setSearch] = useState('')
+  }, [years])
+  const [selectedYearId, setSelectedYearId] = useState('')
+  const academicYearId = selectedYearId || defaultYearId
+
+  const campusId = searchParams.get('campus') || ''
+  const examLevel = searchParams.get('exam_level') || ''
+  const readiness = (searchParams.get('readiness') || initialReadiness) as WaecReadinessFilter
+  const search = searchParams.get('q') || ''
+  const page = Math.max(1, Number(searchParams.get('page') || '1') || 1)
 
   const [data, setData] = useState<WaecListResponse | null>(null)
   const [ready, setReady] = useState(false)
@@ -64,16 +72,14 @@ export function WaecTrackerPanel({
   const [feeBusyId, setFeeBusyId] = useState<string | null>(null)
   const [activeCandidate, setActiveCandidate] = useState<WaecCandidate | null>(null)
 
-  useEffect(() => {
-    setReadiness(initialReadiness)
-  }, [initialReadiness])
-
-  useEffect(() => {
-    if (!academicYearId && years.length > 0) {
-      const current = years.find((row) => row.is_current) ?? years[0]
-      if (current) setAcademicYearId(current.id)
+  function patchWaecParams(patch: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
     }
-  }, [academicYearId, years])
+    setSearchParams(next, { replace: true })
+  }
 
   useEffect(() => {
     void fetchCampuses()
@@ -90,6 +96,8 @@ export function WaecTrackerPanel({
         exam_level: examLevel || undefined,
         readiness: readiness || undefined,
         search: search.trim() || undefined,
+        page,
+        page_size: 50,
       })
       setData(next)
       setReady(true)
@@ -97,7 +105,7 @@ export function WaecTrackerPanel({
       setFailed(true)
       setReady(true)
     }
-  }, [academicYearId, campusId, examLevel, readiness, search])
+  }, [academicYearId, campusId, examLevel, readiness, search, page])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -169,14 +177,17 @@ export function WaecTrackerPanel({
             placeholder="Search candidate, code, or WAEC ID…"
             aria-label="Search WAEC candidates"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => patchWaecParams({ q: e.target.value || null, page: null })}
           />
           {yearOptions.length > 0 ? (
             <div className="w-44">
               <Select
                 ariaLabel="Academic year"
                 value={academicYearId}
-                onChange={setAcademicYearId}
+                onChange={(value) => {
+                  setSelectedYearId(value)
+                  patchWaecParams({ page: null })
+                }}
                 options={yearOptions}
               />
             </div>
@@ -186,7 +197,7 @@ export function WaecTrackerPanel({
               <Select
                 ariaLabel="Campus"
                 value={campusId}
-                onChange={setCampusId}
+                onChange={(value) => patchWaecParams({ campus: value || null, page: null })}
                 options={campusOptions}
               />
             </div>
@@ -195,7 +206,7 @@ export function WaecTrackerPanel({
             <Select
               ariaLabel="Exam track"
               value={examLevel}
-              onChange={setExamLevel}
+              onChange={(value) => patchWaecParams({ exam_level: value || null, page: null })}
               options={TRACK_OPTIONS}
             />
           </div>
@@ -203,10 +214,25 @@ export function WaecTrackerPanel({
             <Select
               ariaLabel="Readiness filter"
               value={readiness}
-              onChange={(value) => setReadiness(value as WaecReadinessFilter)}
+              onChange={(value) => patchWaecParams({ readiness: value || null, page: null })}
               options={READINESS_OPTIONS}
             />
           </div>
+          <ClearFiltersButton
+            visible={Boolean(
+              search || campusId || examLevel || readiness || (defaultYearId && academicYearId !== defaultYearId),
+            )}
+            onClick={() => {
+              setSelectedYearId('')
+              patchWaecParams({
+                q: null,
+                campus: null,
+                exam_level: null,
+                readiness: null,
+                page: null,
+              })
+            }}
+          />
         </div>
 
         {permissions?.can_sync && data?.is_current_year ? (
@@ -364,6 +390,33 @@ export function WaecTrackerPanel({
               </tbody>
             </table>
           </div>
+          {data.pagination && data.pagination.total_pages > 1 ? (
+            <div className="flex items-center justify-between border-t crm-border px-4 py-2.5 text-xs text-sub">
+              <span className="num-tabular">
+                Page {data.pagination.page} of {data.pagination.total_pages} ({data.pagination.total} candidates)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  disabled={data.pagination.page <= 1}
+                  onClick={() =>
+                    patchWaecParams({ page: data.pagination!.page - 1 <= 1 ? null : String(data.pagination!.page - 1) })
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  disabled={data.pagination.page >= data.pagination.total_pages}
+                  onClick={() => patchWaecParams({ page: String(data.pagination!.page + 1) })}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </Card>
       ) : null}
 

@@ -35,6 +35,7 @@ export type PublicUser = {
   tenant_slug: string
   role: string
   display_name: string
+  avatar_url?: string | null
   account: string
   campus_id: string | null
 }

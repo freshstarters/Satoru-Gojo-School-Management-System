@@ -3,8 +3,10 @@ import { useAuth } from '../../auth/useAuth.ts'
 import { Badge, type BadgeTone } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
+import { ClearFiltersButton } from '../ClearFiltersButton.tsx'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { ArrowRightIcon } from '../Icons.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
@@ -69,6 +71,8 @@ export function PromotionWizardModal({
   const [passThreshold, setPassThreshold] = useState('70')
   const [campusId, setCampusId] = useState('')
   const [gradeLevelId, setGradeLevelId] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const [preview, setPreview] = useState<PromotionPreviewResponse | null>(null)
   const [drafts, setDrafts] = useState<Record<string, DraftDecision>>({})
   const [loading, setLoading] = useState(false)
@@ -101,7 +105,7 @@ export function PromotionWizardModal({
     }
   }, [open, years, defaultFromYearId, fromYearId, toYearId])
 
-  async function loadPreview() {
+  async function loadPreview(nextPage = page) {
     if (!fromYearId || !toYearId || fromYearId === toYearId) {
       setPreview(null)
       return
@@ -115,6 +119,9 @@ export function PromotionWizardModal({
         pass_threshold: passThreshold,
         campus_id: campusId || undefined,
         grade_level_id: gradeLevelId || undefined,
+        q: search.trim() || undefined,
+        page: nextPage,
+        page_size: 50,
       })
       setPreview(next)
       const nextDrafts: Record<string, DraftDecision> = {}
@@ -138,9 +145,12 @@ export function PromotionWizardModal({
 
   useEffect(() => {
     if (!open || !fromYearId || !toYearId || fromYearId === toYearId) return
-    void loadPreview()
+    const timer = window.setTimeout(() => {
+      void loadPreview(page)
+    }, search ? 200 : 0)
+    return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, fromYearId, toYearId, campusId, gradeLevelId])
+  }, [open, fromYearId, toYearId, campusId, gradeLevelId, search, page])
 
   const classroomsById = useMemo(() => {
     const map = new Map<string, PromotionPreviewResponse['target_year_classrooms'][number]>()
@@ -342,12 +352,52 @@ export function PromotionWizardModal({
             </label>
             <label className="text-xs">
               <span className="mb-1 block font-medium text-body">Campus</span>
-              <Select ariaLabel="Filter by campus" value={campusId} onChange={setCampusId} options={campusOptions} />
+              <Select
+                ariaLabel="Filter by campus"
+                value={campusId}
+                onChange={(val) => {
+                  setCampusId(val)
+                  setPage(1)
+                }}
+                options={campusOptions}
+              />
             </label>
             <label className="text-xs">
               <span className="mb-1 block font-medium text-body">Grade Level</span>
-              <Select ariaLabel="Filter by grade level" value={gradeLevelId} onChange={setGradeLevelId} options={gradeOptions} />
+              <Select
+                ariaLabel="Filter by grade level"
+                value={gradeLevelId}
+                onChange={(val) => {
+                  setGradeLevelId(val)
+                  setPage(1)
+                }}
+                options={gradeOptions}
+              />
             </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="search"
+              className="crm-input w-64 px-3 py-1.5 text-xs"
+              placeholder="Search student name, ID, or class…"
+              aria-label="Search promotion candidates"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+            />
+            <ClearFiltersButton
+              visible={Boolean(search || campusId || gradeLevelId || passThreshold !== '70')}
+              onClick={() => {
+                setSearch('')
+                setCampusId('')
+                setGradeLevelId('')
+                setPassThreshold('70')
+                setPage(1)
+              }}
+            />
           </div>
 
           {fromYearId && toYearId && fromYearId === toYearId ? (
@@ -355,7 +405,9 @@ export function PromotionWizardModal({
           ) : null}
 
           {!toYearId && years.length < 2 ? (
-            <EmptyState>Create the next Academic Year in Settings &rarr; Academic Calendar first.</EmptyState>
+            <EmptyState>
+              Create the next Academic Year in Settings <ArrowRightIcon className="inline h-3 w-3 align-middle" /> Academic Calendar first.
+            </EmptyState>
           ) : null}
 
           {preview && preview.target_year_classroom_count === 0 ? (
@@ -416,24 +468,28 @@ export function PromotionWizardModal({
                 <thead className="sticky top-0 z-10 border-b crm-border bg-[var(--bg-subtle)] text-[11px] uppercase text-sub">
                   <tr>
                     <th className="px-2.5 py-2">
-                      <input
-                        type="checkbox"
-                        aria-label="Select all pending students"
-                        checked={allPendingSelected}
-                        disabled={pendingRows.length === 0}
-                        onChange={(e) => {
-                          const checked = e.target.checked
-                          setDrafts((current) => {
-                            const next = { ...current }
-                            for (const row of pendingRows) {
-                              if (next[row.student_id]) {
-                                next[row.student_id] = { ...next[row.student_id], selected: checked }
+                      <label className="crm-checkbox">
+                        <input
+                          type="checkbox"
+                          className="crm-checkbox-input"
+                          aria-label="Select all pending students"
+                          checked={allPendingSelected}
+                          disabled={pendingRows.length === 0}
+                          onChange={(e) => {
+                            const checked = e.target.checked
+                            setDrafts((current) => {
+                              const next = { ...current }
+                              for (const row of pendingRows) {
+                                if (next[row.student_id]) {
+                                  next[row.student_id] = { ...next[row.student_id], selected: checked }
+                                }
                               }
-                            }
-                            return next
-                          })
-                        }}
-                      />
+                              return next
+                            })
+                          }}
+                        />
+                        <span aria-hidden="true" className="crm-checkbox-box" />
+                      </label>
                     </th>
                     <th className="px-2.5 py-2">Student</th>
                     <th className="px-2.5 py-2">Current Class</th>
@@ -477,13 +533,17 @@ export function PromotionWizardModal({
                     return (
                       <tr key={row.student_id} className={row.already_decided ? 'opacity-65' : ''}>
                         <td className="px-2.5 py-2 align-top">
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${row.full_name}`}
-                            checked={Boolean(draft?.selected)}
-                            disabled={row.already_decided}
-                            onChange={(e) => updateDraft(row.student_id, { selected: e.target.checked })}
-                          />
+                          <label className="crm-checkbox">
+                            <input
+                              type="checkbox"
+                              className="crm-checkbox-input"
+                              aria-label={`Select ${row.full_name}`}
+                              checked={Boolean(draft?.selected)}
+                              disabled={row.already_decided}
+                              onChange={(e) => updateDraft(row.student_id, { selected: e.target.checked })}
+                            />
+                            <span aria-hidden="true" className="crm-checkbox-box" />
+                          </label>
                         </td>
                         <td className="px-2.5 py-2 align-top">
                           <p className="font-medium text-main">{row.full_name}</p>
@@ -549,6 +609,32 @@ export function PromotionWizardModal({
                   })}
                 </tbody>
               </table>
+            </div>
+          ) : null}
+
+          {!loading && !failed && preview?.pagination && preview.pagination.total_pages > 1 ? (
+            <div className="flex items-center justify-between text-xs text-sub">
+              <span className="num-tabular">
+                Page {preview.pagination.page} of {preview.pagination.total_pages} ({preview.pagination.total} students)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  disabled={preview.pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  disabled={preview.pagination.page >= preview.pagination.total_pages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>

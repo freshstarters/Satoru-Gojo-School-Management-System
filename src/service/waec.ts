@@ -62,6 +62,12 @@ export type WaecListResponse = {
   summary: WaecSummary
   permissions: WaecPermissions
   subjects: string[]
+  pagination?: {
+    page: number
+    page_size: number
+    total: number
+    total_pages: number
+  }
   candidates: WaecCandidate[]
 }
 
@@ -83,6 +89,8 @@ export async function fetchWaecCandidates(params: {
   readiness?: string
   exam_fee_status?: string
   search?: string
+  page?: number
+  page_size?: number
 }): Promise<WaecListResponse> {
   const qs = new URLSearchParams()
   if (params.academic_year_id) qs.set('academic_year_id', params.academic_year_id)
@@ -91,6 +99,8 @@ export async function fetchWaecCandidates(params: {
   if (params.readiness) qs.set('readiness', params.readiness)
   if (params.exam_fee_status) qs.set('exam_fee_status', params.exam_fee_status)
   if (params.search) qs.set('search', params.search)
+  if (params.page) qs.set('page', String(params.page))
+  if (params.page_size) qs.set('page_size', String(params.page_size))
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return apiRequest<WaecListResponse>(`/waec/candidates/${suffix}`)
 }
@@ -101,7 +111,7 @@ export async function updateWaecCandidate(
 ): Promise<WaecCandidate> {
   return apiRequest<WaecCandidate>(`/waec/candidates/${candidateId}/`, {
     method: 'PATCH',
-    body: JSON.stringify(payload),
+    body: payload,
   })
 }
 
@@ -116,7 +126,7 @@ export async function syncWaecCandidates(campusId?: string): Promise<{
     academic_year_id: string
   }>('/waec/candidates/sync/', {
     method: 'POST',
-    body: JSON.stringify(campusId ? { campus_id: campusId } : {}),
+    body: campusId ? { campus_id: campusId } : {},
     idempotencyKey: crypto.randomUUID(),
   })
 }
