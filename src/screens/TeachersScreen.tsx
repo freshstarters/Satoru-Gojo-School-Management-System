@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
@@ -212,6 +213,13 @@ export function TeachersScreen() {
               ]}
             />
           </div>
+          <ClearFiltersButton
+            visible={Boolean(q || divisionId || campusId)}
+            onClick={() => {
+              refreshList()
+              patchFilters({ q: null, division: null, campus: null, page: 1 })
+            }}
+          />
           {canCreate ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setAddOpen(true)}>
               + Add Staff

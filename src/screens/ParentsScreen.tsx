@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { NewParentModal } from '../components/parents/NewParentModal.tsx'
@@ -164,6 +165,13 @@ export function ParentsScreen() {
             }}
             placeholder="Search guardians..."
             className="crm-input w-44 px-3 py-1.5 text-xs"
+          />
+          <ClearFiltersButton
+            visible={Boolean(q)}
+            onClick={() => {
+              refreshList()
+              patchFilters({ q: null, page: 1 })
+            }}
           />
           {canEdit ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setAddOpen(true)}>

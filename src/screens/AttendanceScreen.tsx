@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
@@ -346,6 +347,13 @@ export function AttendanceScreen() {
           <div className="w-44">
             <DatePicker value={date} onChange={setDate} ariaLabel="Attendance date" />
           </div>
+          <ClearFiltersButton
+            visible={Boolean(classroomId)}
+            onClick={() => {
+              setCampusId(campuses[0]?.id ?? '')
+              setClassroomId('')
+            }}
+          />
           {editable ? (
             <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={markAllPresent}>
               Mark All Present

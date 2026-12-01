@@ -4,11 +4,13 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
 import { PortalAccountBlock } from '../components/account/PortalAccountBlock.tsx'
 import { Drawer } from '../components/Drawer.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
+import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
@@ -69,18 +71,22 @@ function dash(value: string | number | null | undefined) {
   return String(value)
 }
 
+function formatGuardianLabel(fullName: string, phone: string) {
+  return phone ? `${fullName} (${phone})` : fullName
+}
+
 function guardianOptions(
   guardians: GuardianRecord[],
   current: StudentRecord['primary_guardian'],
 ) {
   const options = guardians.map((row) => ({
     value: row.id,
-    label: `${row.full_name} (${row.phone})`,
+    label: formatGuardianLabel(row.full_name, row.phone),
   }))
   if (current && !options.some((row) => row.value === current.id)) {
     options.unshift({
       value: current.id,
-      label: `${current.full_name} (${current.phone})`,
+      label: formatGuardianLabel(current.full_name, current.phone),
     })
   }
   return [{ value: '', label: 'No primary guardian' }, ...options]
@@ -365,18 +371,23 @@ export function StudentsScreen() {
               options={STATUS_OPTIONS}
             />
           </div>
-          {catchment ? (
-            <Button
-              variant="secondary"
-              className="px-2.5 py-1 text-[11px]"
-              onClick={() => {
-                refreshList()
-                patchFilters({ catchment: null, page: 1 })
-              }}
-            >
-              Clear catchment: {catchment}
-            </Button>
-          ) : null}
+          <ClearFiltersButton
+            visible={Boolean(q || campusId || divisionId || gradeId || classroomId || status || catchment)}
+            onClick={() => {
+              refreshList()
+              patchFilters({
+                q: null,
+                campus: null,
+                division: null,
+                grade: null,
+                section: null,
+                classroom: null,
+                status: null,
+                catchment: null,
+                page: 1,
+              })
+            }}
+          />
         </div>
       </div>
 
@@ -394,9 +405,9 @@ export function StudentsScreen() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         {[
           ['Visible Students', ready ? dash(summary?.total) : '—'],
-          ['Honor Roll (≥85%)', '—'],
-          ['At Risk (<70%)', '—'],
-          ['Exam Cleared', ready ? `— / ${dash(summary?.total)}` : '—'],
+          ['Honor Roll (≥85%)', ready ? dash(summary?.honor_roll) : '—'],
+          ['At Risk (<70%)', ready ? dash(summary?.at_risk) : '—'],
+          ['Exam Cleared', ready ? `${dash(summary?.exam_cleared)} / ${dash(summary?.total)}` : '—'],
         ].map(([label, value]) => (
           <Card key={label} className="p-4">
             <div className="text-xs text-sub">{label}</div>
@@ -472,7 +483,7 @@ export function StudentsScreen() {
                       {row.attendance_pct == null ? '—' : `${row.attendance_pct}%`}
                     </td>
                     <td className="num-tabular px-4 py-3 font-semibold text-main">
-                      {row.yearly_avg_pct == null ? '—' : `${row.yearly_avg_pct}%`}
+                      {row.academic_yearly_avg_pct == null ? '—' : `${row.academic_yearly_avg_pct.toFixed(2)}%`}
                     </td>
                     <td className="px-4 py-3">
                       {row.exam_clearance ? (
@@ -1072,8 +1083,9 @@ function StudentInspectorDrawer({
                   {student.attendance_pct == null ? '—' : `${student.attendance_pct}%`}
                 </div>
                 {student.classroom_id ? (
-                  <div className="text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
-                    Open register →
+                  <div className="inline-flex items-center justify-center gap-1 text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
+                    <span>Open register</span>
+                    <ArrowRightIcon className="h-2.5 w-2.5 shrink-0" />
                   </div>
                 ) : null}
               </button>
@@ -1093,11 +1105,12 @@ function StudentInspectorDrawer({
               >
                 <div className="text-sub">Yearly Avg</div>
                 <div className="num-tabular mt-0.5 text-sm font-bold text-main">
-                  {student.yearly_avg_pct == null ? '—' : `${student.yearly_avg_pct}%`}
+                  {student.academic_yearly_avg_pct == null ? '—' : `${student.academic_yearly_avg_pct.toFixed(2)}%`}
                 </div>
                 {student.classroom_id ? (
-                  <div className="text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
-                    Open gradebook →
+                  <div className="inline-flex items-center justify-center gap-1 text-[10px] font-medium" style={{ color: 'var(--brand-text)' }}>
+                    <span>Open gradebook</span>
+                    <ArrowRightIcon className="h-2.5 w-2.5 shrink-0" />
                   </div>
                 ) : null}
               </button>
@@ -1138,10 +1151,10 @@ function StudentInspectorDrawer({
                 <img
                   src={student.photo_url}
                   alt=""
-                  className="h-14 w-14 rounded-md object-cover crm-border border"
+                  className="h-14 w-14 rounded-full object-cover crm-border border"
                 />
               ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-md text-[11px] text-sub crm-subtle">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full text-[11px] text-sub crm-subtle">
                   No photo
                 </div>
               )}

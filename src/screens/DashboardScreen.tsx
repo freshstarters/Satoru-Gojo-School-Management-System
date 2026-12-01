@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
+import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
 import { isApiError } from '../service/apiClient.ts'
@@ -31,11 +32,28 @@ const ZONE_COLORS = ['#6366f1', '#34d399', '#fbbf24', '#93c5fd']
 
 export function DashboardScreen() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const preferences = usePreferences()
   const [data, setData] = useState<DashboardPayload | null>(null)
   const [error, setError] = useState('')
-  const [comboTab, setComboTab] = useState('all')
-  const [cashTab, setCashTab] = useState('month')
+  const rawCombo = searchParams.get('combo') || 'all'
+  const comboTab = COMBO_TABS.some((t) => t.id === rawCombo) ? rawCombo : 'all'
+  const rawCash = searchParams.get('cashflow') || 'month'
+  const cashTab = CASH_TABS.some((t) => t.id === rawCash) ? rawCash : 'month'
+
+  function setComboTab(next: string) {
+    const params = new URLSearchParams(searchParams)
+    if (next && next !== 'all') params.set('combo', next)
+    else params.delete('combo')
+    setSearchParams(params, { replace: true })
+  }
+
+  function setCashTab(next: string) {
+    const params = new URLSearchParams(searchParams)
+    if (next && next !== 'month') params.set('cashflow', next)
+    else params.delete('cashflow')
+    setSearchParams(params, { replace: true })
+  }
 
   function loadDashboard() {
     setError('')
@@ -129,8 +147,9 @@ export function DashboardScreen() {
                 )}
               </div>
             </div>
-            <Button variant="plain" className="text-[11px]" onClick={() => navigate('/students')}>
-              Roster →
+            <Button variant="plain" className="inline-flex items-center gap-1 text-[11px]" onClick={() => navigate('/students')}>
+              <span>Roster</span>
+              <ArrowRightIcon />
             </Button>
           </div>
         </Card>
@@ -315,8 +334,9 @@ export function DashboardScreen() {
                 <h2 className="text-sm font-semibold text-main">Student Performance & Clearance Watchlist</h2>
                 <p className="mt-0.5 text-xs text-sub">Click any student to open the inspector.</p>
               </div>
-              <Button variant="plain" className="text-xs" onClick={() => navigate('/students')}>
-                Open Roster →
+              <Button variant="plain" className="inline-flex items-center gap-1 text-xs" onClick={() => navigate('/students')}>
+                <span>Open Roster</span>
+                <ArrowRightIcon />
               </Button>
             </div>
             <div className="mt-3 overflow-x-auto">
@@ -420,8 +440,9 @@ export function DashboardScreen() {
           <div className="border-t crm-border pt-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-main">Open Admissions</span>
-              <Button variant="plain" className="text-[11px]" onClick={() => navigate('/admissions')}>
-                Admissions →
+              <Button variant="plain" className="inline-flex items-center gap-1 text-[11px]" onClick={() => navigate('/admissions')}>
+                <span>Admissions</span>
+                <ArrowRightIcon />
               </Button>
             </div>
             <p className="text-xs text-sub">

@@ -10,7 +10,7 @@ import { WaecTrackerPanel } from '../components/waec/WaecTrackerPanel.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
-import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
+import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { isApiError } from '../service/apiClient.ts'
 import { fetchClassrooms, type ClassroomRecord } from '../service/classes.ts'
 import {
@@ -210,9 +210,12 @@ export function GradesScreen() {
   useEffect(() => {
     const next = new URLSearchParams()
     if (effectiveSubtab && effectiveSubtab !== 'gradebook') next.set('subtab', effectiveSubtab)
-    const readiness = searchParams.get('readiness')
-    if (effectiveSubtab === 'waec' && readiness) next.set('readiness', readiness)
-    if (effectiveSubtab === 'gradebook') {
+    if (effectiveSubtab === 'waec') {
+      for (const key of ['campus', 'exam_level', 'readiness', 'q', 'page']) {
+        const val = searchParams.get(key)
+        if (val) next.set(key, val)
+      }
+    } else {
       if (classroomId) next.set('classroom', classroomId)
       if (subjectId) next.set('subject', subjectId)
       if (periodId) next.set('period', periodId)
@@ -308,6 +311,7 @@ export function GradesScreen() {
   }, [])
 
   useEffect(() => {
+    if (classrooms.length === 0) return
     if (!classroom) {
       setSubjectId('')
       return
