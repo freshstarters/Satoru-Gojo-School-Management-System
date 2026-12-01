@@ -189,7 +189,7 @@ const DENIED: Record<string, PaneId[]> = {
     'library',
     'transport',
   ],
-  business_manager: ['attendance', 'grades', 'library', 'transport'],
+  business_manager: ['attendance', 'library', 'transport'],
   teacher: ['admissions', 'fees', 'settings'],
   support_staff: ['admissions', 'fees', 'classes', 'attendance', 'grades', 'settings'],
   parent: ['dashboard', 'admissions', 'teachers', 'settings'],

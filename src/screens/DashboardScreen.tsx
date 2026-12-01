@@ -250,7 +250,10 @@ export function DashboardScreen() {
                       : ''}
                   </div>
                   <div className="mt-2 flex gap-2">
-                    <Button className="px-2.5 py-1 text-[11px]" onClick={() => navigate('/grades')}>
+                    <Button
+                      className="px-2.5 py-1 text-[11px]"
+                      onClick={() => navigate('/grades?subtab=waec&readiness=attention')}
+                    >
                       Inspect WAEC
                     </Button>
                     {data.meta.can_see_finance ? (

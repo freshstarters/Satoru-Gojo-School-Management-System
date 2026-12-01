@@ -6,6 +6,7 @@ import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { PromotionWizardModal } from '../components/grades/PromotionWizardModal.tsx'
+import { WaecTrackerPanel } from '../components/waec/WaecTrackerPanel.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
@@ -34,6 +35,7 @@ import {
   type StandingLabel,
 } from '../service/grades.ts'
 import { fetchAcademicYears, type MarkingPeriod } from '../service/settings.ts'
+import type { WaecReadinessFilter } from '../service/waec.ts'
 
 type DraftRow = {
   score: string
@@ -91,7 +93,12 @@ export function GradesScreen() {
   const { setDirty, confirmNavigation } = useUnsavedGuard()
 
   const role = user?.role ?? ''
-  const [subtab, setSubtab] = useState(() => searchParams.get('subtab') || 'gradebook')
+  const isBusinessManager = role === 'business_manager'
+  const [subtab, setSubtab] = useState(() =>
+    role === 'business_manager' ? 'waec' : searchParams.get('subtab') || 'gradebook',
+  )
+  const effectiveSubtab = isBusinessManager ? 'waec' : subtab
+  const initialWaecReadiness = (searchParams.get('readiness') || '') as WaecReadinessFilter
   const [classrooms, setClassrooms] = useState<ClassroomRecord[]>([])
   const [years, setYears] = useState<Awaited<ReturnType<typeof fetchAcademicYears>>>([])
   const [classroomId, setClassroomId] = useState(() => searchParams.get('classroom') || '')
@@ -202,12 +209,16 @@ export function GradesScreen() {
 
   useEffect(() => {
     const next = new URLSearchParams()
-    if (subtab && subtab !== 'gradebook') next.set('subtab', subtab)
-    if (classroomId) next.set('classroom', classroomId)
-    if (subjectId) next.set('subject', subjectId)
-    if (periodId) next.set('period', periodId)
+    if (effectiveSubtab && effectiveSubtab !== 'gradebook') next.set('subtab', effectiveSubtab)
+    const readiness = searchParams.get('readiness')
+    if (effectiveSubtab === 'waec' && readiness) next.set('readiness', readiness)
+    if (effectiveSubtab === 'gradebook') {
+      if (classroomId) next.set('classroom', classroomId)
+      if (subjectId) next.set('subject', subjectId)
+      if (periodId) next.set('period', periodId)
+    }
     setSearchParams(next, { replace: true })
-  }, [subtab, classroomId, subjectId, periodId, setSearchParams])
+  }, [effectiveSubtab, classroomId, subjectId, periodId, searchParams, setSearchParams])
 
   const classroomOptions = useMemo(() => {
     let rows = classrooms
@@ -233,6 +244,11 @@ export function GradesScreen() {
   }
 
   async function loadReference() {
+    if (isBusinessManager) {
+      const nextYears = await fetchAcademicYears()
+      setYears(nextYears)
+      return
+    }
     const [nextClassrooms, nextYears] = await Promise.all([fetchClassrooms(), fetchAcademicYears()])
     setClassrooms(nextClassrooms)
     setYears(nextYears)
@@ -313,7 +329,7 @@ export function GradesScreen() {
   }, [classroomId, classrooms, periods, canViewMatrix])
 
   useEffect(() => {
-    if (!ready || failed || subtab !== 'gradebook') return
+    if (!ready || failed || effectiveSubtab !== 'gradebook') return
     if (!classroomId || !subjectId) {
       setSheet(null)
       setMatrix(null)
@@ -611,11 +627,15 @@ export function GradesScreen() {
             </Button>
           ) : null}
           <Subtabs
-            tabs={[
-              { id: 'gradebook', label: '6-Period Gradebook' },
-              { id: 'waec', label: 'WAEC / WASSCE Tracker' },
-            ]}
-            value={subtab}
+            tabs={
+              isBusinessManager
+                ? [{ id: 'waec', label: 'WAEC / WASSCE Tracker' }]
+                : [
+                    { id: 'gradebook', label: '6-Period Gradebook' },
+                    { id: 'waec', label: 'WAEC / WASSCE Tracker' },
+                  ]
+            }
+            value={effectiveSubtab}
             onChange={(next) => confirmNavigation(() => setSubtab(next))}
           />
         </div>
@@ -623,11 +643,15 @@ export function GradesScreen() {
 
       {failed ? <ErrorState onRetry={boot}>The gradebook could not be loaded.</ErrorState> : null}
 
-      {!failed && subtab === 'waec' ? (
-        <p className="text-xs text-sub">The WAEC / WASSCE tracker is not available yet.</p>
+      {!failed && effectiveSubtab === 'waec' ? (
+        <WaecTrackerPanel
+          years={years}
+          initialReadiness={initialWaecReadiness}
+          onOpenStudent={openStudent}
+        />
       ) : null}
 
-      {!failed && subtab === 'gradebook' ? (
+      {!failed && effectiveSubtab === 'gradebook' ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
