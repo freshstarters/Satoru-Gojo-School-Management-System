@@ -46,7 +46,7 @@ export function AuthStageShell({
       <header className="relative z-10 flex w-full shrink-0 items-center justify-between border-b crm-border px-4 py-3.5 backdrop-blur-md sm:px-8">
         <div className="flex items-center space-x-3">
           <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold shadow-sm"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold shadow-sm"
             style={{ background: 'var(--brand-primary)', color: 'var(--brand-text)' }}
           >
             {initials || 'GI'}

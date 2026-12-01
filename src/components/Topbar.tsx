@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
-import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
+import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
 import { canSeeAi, canSeeAudit, dashboardTitle, initials, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
@@ -14,6 +14,7 @@ import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Drawer } from './Drawer.tsx'
 import { EmptyState, ErrorState } from './EmptyState.tsx'
+import { ArrowRightIcon } from './Icons.tsx'
 import { Modal } from './Modal.tsx'
 import { Select } from './Select.tsx'
 import { MenuButton } from './Sidebar.tsx'
@@ -234,8 +235,9 @@ export function Topbar({
                       <span className="font-semibold text-main">{hit.title}</span>
                       <div className="mt-0.5 text-sub">{hit.meta}</div>
                     </div>
-                    <span className="text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
-                      Open →
+                    <span className="inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--brand-text)' }}>
+                      <span>Open</span>
+                      <ArrowRightIcon />
                     </span>
                   </button>
                 ))
@@ -343,7 +345,7 @@ export function Topbar({
           <Button
             ref={accountRef}
             variant="secondary"
-            className="px-2.5 py-1.5 text-xs"
+            className={user?.avatar_url ? 'h-8 w-8 rounded-full p-0 overflow-hidden' : 'rounded-full px-2.5 py-1.5 text-xs'}
             aria-label="Account"
             aria-expanded={menuOpen}
             onClick={() => {
@@ -355,7 +357,13 @@ export function Topbar({
               setMenuOpen((open) => !open)
             }}
           >
-            {user ? initials(user.display_name) : 'Account'}
+            {user?.avatar_url ? (
+              <img src={user.avatar_url} alt={user.display_name} className="h-full w-full rounded-full object-cover" />
+            ) : user ? (
+              initials(user.display_name)
+            ) : (
+              'Account'
+            )}
           </Button>
           {menuOpen && user && menuBox
             ? createPortal(

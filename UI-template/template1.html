@@ -1603,7 +1603,7 @@
         <!-- Institution Header -->
         <div class="sb-brand-card p-2 rounded-lg crm-card flex items-center justify-between">
           <div class="flex items-center space-x-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-md btn-primary flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">G</div>
+            <div class="w-8 h-8 rounded-full btn-primary flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">G</div>
             <div class="sb-label min-w-0">
               <div class="font-semibold text-sm text-main truncate">Gojo Institute</div>
               <div class="text-xs text-sub truncate">Monrovia, LR · Nursery–G12</div>
@@ -1730,7 +1730,7 @@
       <!-- Bottom Footer: SMS Wallet & 4 Role Lenses -->
       <div class="p-2.5 border-t crm-border">
         <div class="sb-compact-only flex-col items-center space-y-2.5 py-1">
-          <div class="w-8 h-8 rounded-md crm-card flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-xs" data-tooltip="Parent SMS Wallet Active">L$</div>
+          <div class="w-8 h-8 rounded-full crm-card flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold text-xs" data-tooltip="Parent SMS Wallet Active">L$</div>
           <div id="compactRoleInitials" class="w-8 h-8 rounded-full crm-subtle flex items-center justify-center text-[11px] font-bold text-main" data-tooltip="Role: Principal">SK</div>
         </div>
 
@@ -1990,7 +1990,7 @@
               <div class="flex-1 min-w-0 space-y-1">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-semibold text-main truncate">School Divisions</span>
-                  <button onclick="switchTab('students')" class="text-[11px] font-medium hover:underline" style="color: var(--brand-text);">Roster →</button>
+                  <button onclick="switchTab('students')" class="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style="color: var(--brand-text);"><span>Roster</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg></button>
                 </div>
                 <div id="kpiDonutLegend" class="space-y-1 text-[11px]"></div>
               </div>
@@ -2137,7 +2137,7 @@
                     <h2 class="text-sm font-semibold text-main">Student Performance &amp; Clearance Watchlist</h2>
                     <p class="text-xs text-sub mt-0.5">Click any student to open Welfare, Conduct, Grades &amp; LRD fee details.</p>
                   </div>
-                  <button onclick="switchTab('grades')" class="text-xs font-medium hover:underline" style="color: var(--brand-text);">Open Gradebook →</button>
+                  <button onclick="switchTab('grades')" class="inline-flex items-center gap-1 text-xs font-medium hover:underline" style="color: var(--brand-text);"><span>Open Gradebook</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg></button>
                 </div>
                 <div class="overflow-x-auto mt-3">
                   <table class="w-full text-left border-collapse">
@@ -2159,7 +2159,7 @@
                   <span class="badge badge-info text-[10px] py-0">Latest Log</span>
                   <span id="latestAuditInlineText" class="text-sub truncate">Joseph Freeman recorded LRD 45,000 tuition payment via Lonestar MTN MoMo</span>
                 </div>
-                <button onclick="toggleAuditDrawer()" class="font-medium shrink-0 ml-2 hover:underline" style="color: var(--brand-text);">Campus Log →</button>
+                <button onclick="toggleAuditDrawer()" class="inline-flex items-center gap-1 font-medium shrink-0 ml-2 hover:underline" style="color: var(--brand-text);"><span>Campus Log</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg></button>
               </div>
             </div>
 
@@ -2198,7 +2198,7 @@
               <div class="pt-3 border-t crm-border">
                 <div class="flex items-center justify-between mb-2">
                   <span class="text-xs font-semibold text-main">Recent Admissions &amp; Parent Requests</span>
-                  <button onclick="switchTab('admissions')" class="text-[11px] font-medium hover:underline" style="color: var(--brand-text);">Admissions →</button>
+                  <button onclick="switchTab('admissions')" class="inline-flex items-center gap-1 text-[11px] font-medium hover:underline" style="color: var(--brand-text);"><span>Admissions</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg></button>
                 </div>
                 <div id="dashboardAdmissionsMini" class="space-y-2"></div>
               </div>
@@ -2229,6 +2229,7 @@
                 <option value="At Risk">At Risk</option>
                 <option value="WAEC Candidate">WAEC Candidate</option>
               </select>
+              <button onclick="const s=document.getElementById('studentSearch');const d=document.getElementById('studentDivisionFilter');const st=document.getElementById('studentStatusFilter');if(s)s.value='';if(d)d.value='ALL';if(st)st.value='ALL';renderStudentsAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button id="studentsNewBtn" onclick="openEnrollStudentModal()" class="btn-primary px-3 py-1.5 text-xs">+ Enroll Student</button>
             </div>
           </div>
@@ -3181,7 +3182,7 @@
     <!-- Top Minimal Navbar -->
     <header class="relative z-10 w-full px-4 sm:px-8 py-3.5 flex items-center justify-between border-b crm-border shrink-0 backdrop-blur-md bg-white/40 dark:bg-zinc-900/40">
       <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm" style="background: var(--brand-primary); color: var(--brand-text);">
+        <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shadow-sm" style="background: var(--brand-primary); color: var(--brand-text);">
           GI
         </div>
         <div>
@@ -6891,7 +6892,7 @@
       state.parents.forEach(p => { if ((p.name + p.phone + p.zone).toLowerCase().includes(q)) hits.push({ kind: 'Guardian', title: p.name, meta: p.phone + ' · ' + p.zone, run: () => { switchTab('parents'); openParentInspector(p.id); } }); });
       state.invoices.forEach(i => { const stu = studentById(i.studentId); if ((i.id + (stu?.name || '')).toLowerCase().includes(q)) hits.push({ kind: 'LRD Invoice', title: i.id + ' · ' + (stu?.name || ''), meta: formatLRD(feeTotal(i)), run: () => { switchTab('fees'); openFeeInspector(i.id); } }); });
       window._schoolSearchHits = hits;
-      list.innerHTML = hits.length ? hits.slice(0, 8).map((h, idx) => '<button onclick="window._schoolSearchHits[' + idx + ']?.run();document.getElementById(\'globalSearchResults\').classList.add(\'hidden\');" class="w-full text-left p-3 crm-hover flex justify-between items-center text-xs"><div><span class="badge badge-neutral text-[10px] py-0 mr-2">' + escapeHtml(h.kind) + '</span><span class="font-semibold text-main">' + escapeHtml(h.title) + '</span><div class="text-sub mt-0.5">' + escapeHtml(h.meta) + '</div></div><span class="text-xs font-medium" style="color:var(--brand-text);">Open →</span></button>').join('') : '<div class="p-3.5 text-xs text-sub">No matching school records.</div>';
+      list.innerHTML = hits.length ? hits.slice(0, 8).map((h, idx) => '<button onclick="window._schoolSearchHits[' + idx + ']?.run();document.getElementById(\'globalSearchResults\').classList.add(\'hidden\');" class="w-full text-left p-3 crm-hover flex justify-between items-center text-xs"><div><span class="badge badge-neutral text-[10px] py-0 mr-2">' + escapeHtml(h.kind) + '</span><span class="font-semibold text-main">' + escapeHtml(h.title) + '</span><div class="text-sub mt-0.5">' + escapeHtml(h.meta) + '</div></div><span class="inline-flex items-center gap-1 text-xs font-medium" style="color:var(--brand-text);"><span>Open</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg></span></button>').join('') : '<div class="p-3.5 text-xs text-sub">No matching school records.</div>';
       const r = inp.getBoundingClientRect();
       box.style.left = Math.max(12, r.left) + 'px'; box.style.width = Math.min(r.width, window.innerWidth - 24) + 'px'; box.style.top = (r.bottom + 6) + 'px';
       box.classList.remove('hidden');

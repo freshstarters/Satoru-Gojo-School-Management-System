@@ -1,20 +1,6 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
-
-type UnsavedGuardContextValue = {
-  isDirty: boolean
-  setDirty: (dirty: boolean) => void
-  confirmNavigation: (action: () => void) => boolean
-}
-
-const UnsavedGuardContext = createContext<UnsavedGuardContextValue>({
-  isDirty: false,
-  setDirty: () => {},
-  confirmNavigation: (action) => {
-    action()
-    return true
-  },
-})
+import { UnsavedGuardContext } from './unsavedGuardContext.ts'
 
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const [isDirty, setDirty] = useState(false)
@@ -51,8 +37,4 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
       />
     </UnsavedGuardContext.Provider>
   )
-}
-
-export function useUnsavedGuard() {
-  return useContext(UnsavedGuardContext)
 }

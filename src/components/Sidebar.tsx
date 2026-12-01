@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { useUnsavedGuard } from '../hooks/useUnsavedGuard.tsx'
+import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
 import { canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
@@ -81,7 +81,7 @@ export function Sidebar({
       <div className="space-y-3 p-2.5">
         <div className="sb-brand-card crm-card flex items-center justify-between rounded-lg p-2">
           <div className="flex min-w-0 items-center space-x-2.5">
-            <div className="btn-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold shadow-sm">
+            <div className="btn-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold shadow-sm">
               G
             </div>
             <div className="sb-label min-w-0">
@@ -116,17 +116,26 @@ export function Sidebar({
       <div className="border-t crm-border p-2.5">
         <div className="sb-compact-only flex-col items-center space-y-2.5 py-1">
           <div
-            className="crm-card flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold text-emerald-600 dark:text-emerald-400"
+            className="crm-card flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-emerald-600 dark:text-emerald-400"
             data-tooltip={school.walletTooltip}
           >
             L$
           </div>
-          <div
-            className="crm-subtle flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-main"
-            data-tooltip={`Role: ${roleLabel(user.role)}`}
-          >
-            {initials(user.display_name)}
-          </div>
+          {user.avatar_url ? (
+            <img
+              src={user.avatar_url}
+              alt={user.display_name}
+              className="h-8 w-8 rounded-full object-cover crm-border border"
+              data-tooltip={`Role: ${roleLabel(user.role)}`}
+            />
+          ) : (
+            <div
+              className="crm-subtle flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-main"
+              data-tooltip={`Role: ${roleLabel(user.role)}`}
+            >
+              {initials(user.display_name)}
+            </div>
+          )}
         </div>
         <div className="sb-collapse-hide space-y-3">
           <div className="crm-card space-y-1.5 rounded-lg p-2.5">
