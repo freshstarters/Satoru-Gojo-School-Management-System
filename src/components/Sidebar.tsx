@@ -5,6 +5,7 @@ import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
 import { canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
+import { fetchAdmissions } from '../service/admissions.ts'
 import { fetchClassrooms } from '../service/classes.ts'
 import { fetchParents } from '../service/parents.ts'
 import { fetchStudents } from '../service/students.ts'
@@ -26,12 +27,14 @@ export function Sidebar({
   const profile = useSchoolProfile()
   const [liveCounts, setLiveCounts] = useState<{
     students?: number
+    admissions?: number
     classes?: number
     teachers?: number
     parents?: number
   }>({})
   const panes = panesForRole(user.role, {
     students: liveCounts.students,
+    admissions: liveCounts.admissions,
     classes: liveCounts.classes,
     teachers: liveCounts.teachers,
     parents: liveCounts.parents,
@@ -49,6 +52,11 @@ export function Sidebar({
             .then((body) => body.summary.total)
             .catch(() => undefined)
         : Promise.resolve(undefined),
+      allowed.has('admissions')
+        ? fetchAdmissions({ archive: 'active' })
+            .then((body) => body.summary.open)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
       allowed.has('classes')
         ? fetchClassrooms()
             .then((rows) => rows.length)
@@ -64,8 +72,8 @@ export function Sidebar({
             .then((body) => body.count)
             .catch(() => undefined)
         : Promise.resolve(undefined),
-    ]).then(([students, classes, teachers, parents]) => {
-      if (!cancelled) setLiveCounts({ students, classes, teachers, parents })
+    ]).then(([students, admissions, classes, teachers, parents]) => {
+      if (!cancelled) setLiveCounts({ students, admissions, classes, teachers, parents })
     })
     return () => {
       cancelled = true

@@ -8,6 +8,7 @@ import { firstPane, paneById, panesForRole } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
 
+const AdmissionsScreen = lazy(() => import('./AdmissionsScreen.tsx').then((m) => ({ default: m.AdmissionsScreen })))
 const AttendanceScreen = lazy(() => import('./AttendanceScreen.tsx').then((m) => ({ default: m.AttendanceScreen })))
 const ClassesScreen = lazy(() => import('./ClassesScreen.tsx').then((m) => ({ default: m.ClassesScreen })))
 const DashboardScreen = lazy(() => import('./DashboardScreen.tsx').then((m) => ({ default: m.DashboardScreen })))
@@ -25,17 +26,19 @@ export function HomeRedirect() {
 }
 
 export function WorkspaceScreen() {
-  const { paneId, studentId, teacherId, parentId } = useParams()
+  const { paneId, studentId, applicantId, teacherId, parentId } = useParams()
   const { user } = useAuth()
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const resolvedPaneId = studentId
     ? 'students'
-    : teacherId
-      ? 'teachers'
-      : parentId
-        ? 'parents'
-        : paneId
+    : applicantId
+      ? 'admissions'
+      : teacherId
+        ? 'teachers'
+        : parentId
+          ? 'parents'
+          : paneId
   const pane = resolvedPaneId ? paneById(resolvedPaneId) : null
   const allowed = panesForRole(user?.role ?? '')
   if (!pane || !allowed.some((item) => item.id === pane.id)) {
@@ -48,6 +51,7 @@ export function WorkspaceScreen() {
     pane.id === 'dashboard' ||
     pane.id === 'classes' ||
     pane.id === 'students' ||
+    pane.id === 'admissions' ||
     pane.id === 'teachers' ||
     pane.id === 'parents' ||
     pane.id === 'attendance' ||
@@ -78,6 +82,8 @@ export function WorkspaceScreen() {
           <ClassesScreen />
         ) : pane.id === 'students' ? (
           <StudentsScreen />
+        ) : pane.id === 'admissions' ? (
+          <AdmissionsScreen />
         ) : pane.id === 'teachers' ? (
           <TeachersScreen />
         ) : pane.id === 'parents' ? (

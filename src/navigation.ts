@@ -58,7 +58,7 @@ export const PANES: Pane[] = [
     tooltip: 'Admissions Pipeline',
     breadcrumb: 'Admissions Pipeline',
     section: 'Campus Core',
-    count: counts.admissions,
+    count: null,
     money: null,
     subtitle: 'Inquiries through enrolment.',
   },
