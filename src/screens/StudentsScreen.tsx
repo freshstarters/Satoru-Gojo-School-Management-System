@@ -1114,12 +1114,41 @@ function StudentInspectorDrawer({
                   </div>
                 ) : null}
               </button>
-              <div>
+              <button
+                type="button"
+                disabled={
+                  !['principal', 'business_manager', 'registrar', 'parent'].includes(
+                    user?.role ?? '',
+                  )
+                }
+                onClick={() => {
+                  onClose()
+                  navigate(`/fees?student=${encodeURIComponent(student.id)}`)
+                }}
+                className="rounded-md px-1 py-0.5 text-center transition hover:bg-black/5 disabled:cursor-default disabled:hover:bg-transparent"
+              >
                 <div className="text-sub">LRD Balance</div>
                 <div className="num-tabular mt-0.5 text-sm font-bold text-main">
                   {student.lrd_balance_lrd == null ? '—' : `LRD ${student.lrd_balance_lrd}`}
                 </div>
-              </div>
+                {['principal', 'business_manager', 'registrar', 'parent'].includes(
+                  user?.role ?? '',
+                ) ? (
+                  <div
+                    className="inline-flex items-center justify-center gap-1 text-[10px] font-medium"
+                    style={{ color: 'var(--brand-text)' }}
+                  >
+                    <span>
+                      {student.exam_clearance === 'cleared'
+                        ? 'Cleared · Fees'
+                        : student.exam_clearance === 'conditional'
+                          ? 'Conditional · Fees'
+                          : 'Open fees'}
+                    </span>
+                    <ArrowRightIcon className="h-2.5 w-2.5 shrink-0" />
+                  </div>
+                ) : null}
+              </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button

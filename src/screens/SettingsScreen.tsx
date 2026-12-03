@@ -890,6 +890,10 @@ function CurrencySection({
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const [rate, setRateInput] = useState(settings.lrd_per_usd)
+  const [holdBlocks, setHoldBlocks] = useState(Boolean(settings.hold_blocks_portal_report_card))
+  const [sem1Pct, setSem1Pct] = useState(settings.sem1_clearance_threshold_pct ?? '50.00')
+  const [sem2Pct, setSem2Pct] = useState(settings.sem2_clearance_threshold_pct ?? '100.00')
+  const [condPct, setCondPct] = useState(settings.conditional_clearance_threshold_pct ?? '25.00')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const numeric = Number(rate)
@@ -899,13 +903,29 @@ function CurrencySection({
     setBusy(true)
     setError('')
     try {
-      const saved = await saveSettings({ lrd_per_usd: rate })
+      const saved = await saveSettings({
+        lrd_per_usd: rate,
+        hold_blocks_portal_report_card: holdBlocks,
+        sem1_clearance_threshold_pct: sem1Pct,
+        sem2_clearance_threshold_pct: sem2Pct,
+        conditional_clearance_threshold_pct: condPct,
+      })
       onSettings(saved)
+      setHoldBlocks(Boolean(saved.hold_blocks_portal_report_card))
+      setSem1Pct(saved.sem1_clearance_threshold_pct)
+      setSem2Pct(saved.sem2_clearance_threshold_pct)
+      setCondPct(saved.conditional_clearance_threshold_pct)
       const next = Number(saved.lrd_per_usd)
       if (Number.isFinite(next) && next > 0) profile.setRate(next)
-      pushToast(`Updated reference exchange rate: 1 USD = ${saved.lrd_per_usd} LRD.`, 'success')
+      pushToast(`Updated FX & exam clearance settings (1 USD = ${saved.lrd_per_usd} LRD).`, 'success')
     } catch (caught) {
-      setError(fieldText(caught, 'lrd_per_usd') || (isApiError(caught) ? caught.detail : 'The exchange rate could not be saved.'))
+      setError(
+        fieldText(caught, 'lrd_per_usd') ||
+          fieldText(caught, 'sem1_clearance_threshold_pct') ||
+          fieldText(caught, 'sem2_clearance_threshold_pct') ||
+          fieldText(caught, 'conditional_clearance_threshold_pct') ||
+          (isApiError(caught) ? caught.detail : 'The FX and clearance settings could not be saved.'),
+      )
     } finally {
       setBusy(false)
     }
@@ -914,8 +934,10 @@ function CurrencySection({
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="text-sm font-semibold text-main">Currency and FX rate</h2>
-        <p className="mt-0.5 text-xs text-sub">Tuition stays in Liberian dollars. USD is a reference only.</p>
+        <h2 className="text-sm font-semibold text-main">Currency, FX &amp; Exam Clearance</h2>
+        <p className="mt-0.5 text-xs text-sub">
+          Tuition stays in Liberian dollars. Configure the reference USD rate and automatic exam clearance thresholds.
+        </p>
       </div>
       <label className="block text-xs">
         <span className="mb-1 block font-medium text-body">Reference exchange rate (LRD per 1 USD)</span>
@@ -944,10 +966,45 @@ function CurrencySection({
         </span>
       </label>
       {preview ? <p className="num-tabular text-xs text-sub">LRD 192,000.00 {preview}</p> : null}
+
+      <div className="border-t crm-border pt-4 space-y-3">
+        <div>
+          <h3 className="text-xs font-semibold text-main">Exam Clearance Rules</h3>
+          <p className="mt-0.5 text-[11px] text-sub">
+            Minimum payment progress required for automatic exam clearance and portal report card access.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <NumberField label="Sem 1 Cleared %" value={sem1Pct} disabled={!canEdit} onChange={setSem1Pct} />
+          <NumberField label="Sem 2 / Final %" value={sem2Pct} disabled={!canEdit} onChange={setSem2Pct} />
+          <NumberField label="Conditional %" value={condPct} disabled={!canEdit} onChange={setCondPct} />
+        </div>
+        <label className="crm-switch justify-between p-2.5 text-xs">
+          <span>
+            <span className="block font-medium text-main">Hold blocks portal report card downloads</span>
+            <span className="block text-[11px] text-sub">
+              Withholds self-service Parent/Student PDF report cards while Exam Clearance is Hold.
+            </span>
+          </span>
+          <span className="relative inline-flex items-center">
+            <input
+              type="checkbox"
+              className="crm-switch-input"
+              checked={holdBlocks}
+              disabled={!canEdit}
+              onChange={(event) => setHoldBlocks(event.target.checked)}
+            />
+            <span aria-hidden="true" className="crm-switch-track">
+              <span className="crm-switch-thumb" />
+            </span>
+          </span>
+        </label>
+      </div>
+
       {error ? <FieldErrors messages={[error]} /> : null}
       {canEdit ? (
         <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
-          Save rate
+          Save FX &amp; clearance
         </Button>
       ) : null}
     </Card>

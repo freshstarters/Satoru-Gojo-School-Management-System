@@ -12,6 +12,10 @@ export type SchoolSettings = {
   academic_year_id: string | null
   active_marking_period_id: string | null
   absence_alert_trigger: 'auto' | 'manual'
+  hold_blocks_portal_report_card: boolean
+  sem1_clearance_threshold_pct: string
+  sem2_clearance_threshold_pct: string
+  conditional_clearance_threshold_pct: string
   updated_at: string
 }
 

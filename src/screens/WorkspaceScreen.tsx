@@ -12,6 +12,7 @@ const AdmissionsScreen = lazy(() => import('./AdmissionsScreen.tsx').then((m) =>
 const AttendanceScreen = lazy(() => import('./AttendanceScreen.tsx').then((m) => ({ default: m.AttendanceScreen })))
 const ClassesScreen = lazy(() => import('./ClassesScreen.tsx').then((m) => ({ default: m.ClassesScreen })))
 const DashboardScreen = lazy(() => import('./DashboardScreen.tsx').then((m) => ({ default: m.DashboardScreen })))
+const FeesScreen = lazy(() => import('./FeesScreen.tsx').then((m) => ({ default: m.FeesScreen })))
 const GradesScreen = lazy(() => import('./GradesScreen.tsx').then((m) => ({ default: m.GradesScreen })))
 const ParentsScreen = lazy(() => import('./ParentsScreen.tsx').then((m) => ({ default: m.ParentsScreen })))
 const SettingsScreen = lazy(() => import('./SettingsScreen.tsx').then((m) => ({ default: m.SettingsScreen })))
@@ -55,7 +56,8 @@ export function WorkspaceScreen() {
     pane.id === 'teachers' ||
     pane.id === 'parents' ||
     pane.id === 'attendance' ||
-    pane.id === 'grades'
+    pane.id === 'grades' ||
+    pane.id === 'fees'
 
   return (
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
@@ -92,6 +94,8 @@ export function WorkspaceScreen() {
           <AttendanceScreen />
         ) : pane.id === 'grades' ? (
           <GradesScreen />
+        ) : pane.id === 'fees' ? (
+          <FeesScreen />
         ) : (
           <p className="text-xs text-sub">This workspace is not available yet.</p>
         )}
