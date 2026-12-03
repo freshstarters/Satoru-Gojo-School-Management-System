@@ -17,7 +17,13 @@ import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
 import { downloadStudentReportCard, downloadStudentTranscript } from '../service/grades.ts'
+import {
+  fetchLibraryLoans,
+  returnLibraryLoan,
+  type LibraryLoanRecord,
+} from '../service/library.ts'
 import { fetchParents, type GuardianRecord } from '../service/parents.ts'
+import { formatIsoDate, formatMonroviaDate } from '../utils/datetime.ts'
 import {
   fetchClassrooms,
   type ClassroomRecord,
@@ -53,6 +59,7 @@ const INSPECTOR_TABS = [
   { id: 'profile', label: 'Profile & Academics' },
   { id: 'welfare', label: 'Welfare & Pickup' },
   { id: 'conduct', label: 'Conduct & Notes' },
+  { id: 'library', label: 'Library' },
   { id: 'account', label: 'Account' },
 ]
 
@@ -850,6 +857,8 @@ function StudentInspectorDrawer({
   const [welfare, setWelfare] = useState<WelfareRecord | null>(null)
   const [pickups, setPickups] = useState<PickupRecord[]>([])
   const [notes, setNotes] = useState<ConductRecord[]>([])
+  const [studentLoans, setStudentLoans] = useState<LibraryLoanRecord[]>([])
+  const [returningLoanId, setReturningLoanId] = useState<string | null>(null)
   const [pickupName, setPickupName] = useState('')
   const [pickupRelationship, setPickupRelationship] = useState('')
   const [pickupPhone, setPickupPhone] = useState('')
@@ -920,19 +929,33 @@ function StudentInspectorDrawer({
     }
   }, [])
 
+  const canReadLibrary = [
+    'principal',
+    'registrar',
+    'vice_principal_instruction',
+    'vice_principal_student_affairs',
+    'teacher',
+    'support_staff',
+  ].includes(user?.role ?? '')
+  const canReturnLibrary = user?.role === 'principal' || user?.role === 'support_staff'
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       try {
-        const [welfareRow, pickupRows, noteRows] = await Promise.all([
+        const [welfareRow, pickupRows, noteRows, loansRes] = await Promise.all([
           fetchWelfare(student.id),
           fetchPickups(student.id),
           fetchConduct(student.id),
+          canReadLibrary
+            ? fetchLibraryLoans({ student: student.id, page_size: 50 }).catch(() => null)
+            : Promise.resolve(null),
         ])
         if (cancelled) return
         setWelfare(welfareRow)
         setPickups(pickupRows)
         setNotes(noteRows)
+        setStudentLoans(loansRes?.results ?? [])
       } catch {
         if (!cancelled) setError('Could not load inspector details.')
       }
@@ -940,7 +963,23 @@ function StudentInspectorDrawer({
     return () => {
       cancelled = true
     }
-  }, [student.id])
+  }, [student.id, canReadLibrary])
+
+  async function handleReturnStudentLoan(loan: LibraryLoanRecord) {
+    setReturningLoanId(loan.id)
+    try {
+      const updated = await returnLibraryLoan(loan.id)
+      setStudentLoans((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      pushToast(`Returned ${loan.book_title}.`, 'success')
+      onSaved()
+    } catch (caught) {
+      pushToast(isApiError(caught) ? caught.detail : 'Could not return book copy.', 'danger')
+    } finally {
+      setReturningLoanId(null)
+    }
+  }
 
   const classroomChoices = classrooms
     .filter((row) => !campusId || row.campus_id === campusId)
@@ -1048,10 +1087,24 @@ function StudentInspectorDrawer({
   return (
     <Drawer open={open} title={student.full_name} onClose={onClose}>
       <div className="space-y-4 text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-sub">{student.student_code}</span>
           {student.division ? <Badge tone="info">{student.division}</Badge> : null}
           <Badge tone={statusTone(student.status)}>{student.status_label}</Badge>
+          {(student.overdue_loans_count ?? 0) > 0 ||
+          studentLoans.some((loan) => loan.status === 'OVERDUE') ? (
+            <button type="button" onClick={() => onTab('library')}>
+              <Badge tone="danger">
+                {student.overdue_loans_count ||
+                  studentLoans.filter((loan) => loan.status === 'OVERDUE').length}{' '}
+                Overdue Book
+                {(student.overdue_loans_count ||
+                  studentLoans.filter((loan) => loan.status === 'OVERDUE').length) > 1
+                  ? 's'
+                  : ''}
+              </Badge>
+            </button>
+          ) : null}
         </div>
         <p className="text-xs text-sub">
           {dash(student.classroom_name)}
@@ -1408,6 +1461,78 @@ function StudentInspectorDrawer({
                 Add Pickup
               </Button>
             </div>
+          </div>
+        ) : null}
+
+        {tab === 'library' ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-sub">
+                Active and past textbook loans for {student.full_name}.
+              </div>
+              {canReadLibrary ? (
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-xs"
+                  onClick={() => {
+                    onClose()
+                    navigate(`/library?tab=loans&student=${encodeURIComponent(student.id)}`)
+                  }}
+                >
+                  Open Library
+                </Button>
+              ) : null}
+            </div>
+            {!canReadLibrary ? (
+              <EmptyState>Library loan records are visible to library and academic staff.</EmptyState>
+            ) : studentLoans.length === 0 ? (
+              <EmptyState>No library loans recorded for this student.</EmptyState>
+            ) : (
+              <div className="space-y-2">
+                {studentLoans.map((loan) => (
+                  <div
+                    key={loan.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-2.5 crm-subtle"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-main">{loan.book_title}</div>
+                      <div className="mt-0.5 text-[11px] text-sub">
+                        <span className="num-tabular">{loan.book_code}</span> · Due{' '}
+                        <span className="num-tabular">{formatIsoDate(loan.due_date)}</span>
+                        {loan.returned_at
+                          ? ` · Returned ${formatMonroviaDate(loan.returned_at)}`
+                          : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={
+                          loan.status === 'OVERDUE'
+                            ? 'danger'
+                            : loan.status === 'RETURNED'
+                              ? 'success'
+                              : 'info'
+                        }
+                      >
+                        {loan.status === 'OVERDUE' && loan.days_overdue > 0
+                          ? `Overdue (${loan.days_overdue}d)`
+                          : loan.status_label}
+                      </Badge>
+                      {canReturnLibrary && loan.status !== 'RETURNED' ? (
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-xs"
+                          disabled={returningLoanId === loan.id}
+                          onClick={() => void handleReturnStudentLoan(loan)}
+                        >
+                          {returningLoanId === loan.id ? 'Returning...' : 'Return'}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : null}
 

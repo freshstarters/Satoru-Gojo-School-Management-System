@@ -47,6 +47,8 @@ export type StudentRecord = {
   academic_yearly_avg_pct?: number | null
   exam_clearance: string | null
   lrd_balance_lrd: number | null
+  active_loans_count?: number
+  overdue_loans_count?: number
   updated_at: string
 }
 
