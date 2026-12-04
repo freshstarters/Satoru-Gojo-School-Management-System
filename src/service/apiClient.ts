@@ -5,14 +5,22 @@ export class ApiError extends Error {
   code: string
   detail: string
   fields: FieldErrors
+  serverRecord?: unknown
 
-  constructor(status: number, code: string, detail: string, fields: FieldErrors) {
+  constructor(
+    status: number,
+    code: string,
+    detail: string,
+    fields: FieldErrors,
+    serverRecord?: unknown,
+  ) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.detail = detail
     this.fields = fields
+    this.serverRecord = serverRecord
   }
 }
 
@@ -107,12 +115,14 @@ async function readError(response: Response) {
       code?: unknown
       detail?: unknown
       fields?: unknown
+      server_record?: unknown
     }
     return new ApiError(
       response.status,
       String(data.code ?? 'error'),
       String(data.detail ?? 'Request failed.'),
       normalizeFields(data.fields),
+      data.server_record,
     )
   } catch {
     return new ApiError(response.status, 'error', 'Request failed.', {})
