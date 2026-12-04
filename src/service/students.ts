@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient.ts'
+import type { StudentBusSummary } from './transport.ts'
 
 export type StudentSummary = {
   total: number
@@ -49,6 +50,7 @@ export type StudentRecord = {
   lrd_balance_lrd: number | null
   active_loans_count?: number
   overdue_loans_count?: number
+  bus_assignment?: StudentBusSummary | null
   updated_at: string
 }
 

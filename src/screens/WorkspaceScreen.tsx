@@ -19,6 +19,7 @@ const ParentsScreen = lazy(() => import('./ParentsScreen.tsx').then((m) => ({ de
 const SettingsScreen = lazy(() => import('./SettingsScreen.tsx').then((m) => ({ default: m.SettingsScreen })))
 const StudentsScreen = lazy(() => import('./StudentsScreen.tsx').then((m) => ({ default: m.StudentsScreen })))
 const TeachersScreen = lazy(() => import('./TeachersScreen.tsx').then((m) => ({ default: m.TeachersScreen })))
+const TransportScreen = lazy(() => import('./TransportScreen.tsx').then((m) => ({ default: m.TransportScreen })))
 
 export function HomeRedirect() {
   const { user } = useAuth()
@@ -59,7 +60,8 @@ export function WorkspaceScreen() {
     pane.id === 'attendance' ||
     pane.id === 'grades' ||
     pane.id === 'fees' ||
-    pane.id === 'library'
+    pane.id === 'library' ||
+    pane.id === 'transport'
 
   return (
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
@@ -100,6 +102,8 @@ export function WorkspaceScreen() {
           <FeesScreen />
         ) : pane.id === 'library' ? (
           <LibraryScreen />
+        ) : pane.id === 'transport' ? (
+          <TransportScreen />
         ) : (
           <p className="text-xs text-sub">This workspace is not available yet.</p>
         )}

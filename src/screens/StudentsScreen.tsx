@@ -22,6 +22,12 @@ import {
   returnLibraryLoan,
   type LibraryLoanRecord,
 } from '../service/library.ts'
+import { AssignStudentModal } from '../components/transport/AssignStudentModal.tsx'
+import {
+  fetchBusRoutes,
+  removeBusAssignment,
+  type BusRouteRecord,
+} from '../service/transport.ts'
 import { fetchParents, type GuardianRecord } from '../service/parents.ts'
 import { formatIsoDate, formatMonroviaDate } from '../utils/datetime.ts'
 import {
@@ -859,6 +865,9 @@ function StudentInspectorDrawer({
   const [notes, setNotes] = useState<ConductRecord[]>([])
   const [studentLoans, setStudentLoans] = useState<LibraryLoanRecord[]>([])
   const [returningLoanId, setReturningLoanId] = useState<string | null>(null)
+  const [busRoutes, setBusRoutes] = useState<BusRouteRecord[]>([])
+  const [busModalOpen, setBusModalOpen] = useState(false)
+  const [busBusy, setBusBusy] = useState(false)
   const [pickupName, setPickupName] = useState('')
   const [pickupRelationship, setPickupRelationship] = useState('')
   const [pickupPhone, setPickupPhone] = useState('')
@@ -938,6 +947,44 @@ function StudentInspectorDrawer({
     'support_staff',
   ].includes(user?.role ?? '')
   const canReturnLibrary = user?.role === 'principal' || user?.role === 'support_staff'
+  const canViewTransport = [
+    'principal',
+    'registrar',
+    'teacher',
+    'support_staff',
+    'parent',
+    'student',
+  ].includes(user?.role ?? '')
+  const canManageTransport = user?.role === 'principal' || user?.role === 'support_staff'
+  const isEnrolledStatus = ['active', 'honor_roll', 'at_risk'].includes(student.status)
+
+  async function openBusAssignModal() {
+    setBusModalOpen(true)
+    try {
+      const res = await fetchBusRoutes({
+        campus: student.campus_id,
+        status: 'active',
+        page_size: 100,
+      })
+      setBusRoutes(res.results)
+    } catch {
+      setBusRoutes([])
+    }
+  }
+
+  async function handleRemoveBusAssignment() {
+    if (!student.bus_assignment) return
+    setBusBusy(true)
+    try {
+      await removeBusAssignment(student.bus_assignment.id)
+      pushToast('Removed student from bus route.', 'success')
+      onSaved()
+    } catch (err) {
+      pushToast(isApiError(err) ? err.detail : 'Could not remove bus assignment.', 'danger')
+    } finally {
+      setBusBusy(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -1461,8 +1508,112 @@ function StudentInspectorDrawer({
                 Add Pickup
               </Button>
             </div>
+
+            <div className="border-t crm-border pt-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-main">School Bus Route</div>
+                <div className="flex items-center gap-1.5">
+                  {canViewTransport ? (
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-[11px]"
+                      onClick={() => {
+                        onClose()
+                        navigate('/transport')
+                      }}
+                    >
+                      Bus Routes
+                    </Button>
+                  ) : null}
+                  {canManageTransport && isEnrolledStatus ? (
+                    student.bus_assignment ? (
+                      <>
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-[11px]"
+                          onClick={openBusAssignModal}
+                          disabled={busBusy}
+                        >
+                          Change Route / Stop
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-[11px]"
+                          onClick={handleRemoveBusAssignment}
+                          disabled={busBusy}
+                        >
+                          Remove
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        className="px-2.5 py-1 text-[11px]"
+                        onClick={openBusAssignModal}
+                      >
+                        Assign Bus Route
+                      </Button>
+                    )
+                  ) : null}
+                </div>
+              </div>
+
+              {student.bus_assignment ? (
+                <div className="space-y-1.5 rounded-lg p-3 crm-subtle text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone="info">{student.bus_assignment.route_code}</Badge>
+                      <span className="font-semibold text-main">
+                        {student.bus_assignment.route_name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge tone="neutral">{student.bus_assignment.vehicle_plate}</Badge>
+                      {student.bus_assignment.over_capacity_approved ? (
+                        <Badge tone="warn">Principal Override</Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="text-body">
+                    Stop #{student.bus_assignment.stop_order}: {student.bus_assignment.stop_name}
+                    {' · '}
+                    <span className="num-tabular text-sub">
+                      Pickup {student.bus_assignment.pickup_time ?? '—'} / Drop-off{' '}
+                      {student.bus_assignment.dropoff_time ?? '—'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-sub">
+                    Driver: {student.bus_assignment.driver_name} (
+                    {student.bus_assignment.driver_phone})
+                    {student.bus_assignment.conductor_name
+                      ? ` · Conductor: ${student.bus_assignment.conductor_name}${
+                          student.bus_assignment.conductor_phone
+                            ? ` (${student.bus_assignment.conductor_phone})`
+                            : ''
+                        }`
+                      : ''}
+                  </div>
+                </div>
+              ) : (
+                <EmptyState>No school bus route assigned.</EmptyState>
+              )}
+            </div>
           </div>
         ) : null}
+
+        <AssignStudentModal
+          open={busModalOpen}
+          routes={busRoutes}
+          preselectedStudent={{
+            id: student.id,
+            full_name: student.full_name,
+            student_code: student.student_code,
+            campus_id: student.campus_id,
+          }}
+          existingAssignment={student.bus_assignment ?? null}
+          canOverrideCapacity={user?.role === 'principal'}
+          onClose={() => setBusModalOpen(false)}
+          onSaved={onSaved}
+        />
 
         {tab === 'library' ? (
           <div className="space-y-3">
