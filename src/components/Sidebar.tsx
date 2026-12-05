@@ -3,10 +3,11 @@ import { NavLink, useNavigate } from 'react-router'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
-import { canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
+import { canSeeSmsWallet, canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fetchAdmissions } from '../service/admissions.ts'
 import { fetchClassrooms } from '../service/classes.ts'
+import { fetchAnnouncements, fetchSmsWallet, subscribeSmsWallet, type SmsWalletResponse } from '../service/communications.ts'
 import { fetchParents } from '../service/parents.ts'
 import { fetchStudents } from '../service/students.ts'
 import { fetchTeachers } from '../service/teachers.ts'
@@ -31,14 +32,18 @@ export function Sidebar({
     classes?: number
     teachers?: number
     parents?: number
+    announcements?: number
   }>({})
+  const [wallet, setWallet] = useState<SmsWalletResponse | null>(null)
   const panes = panesForRole(user.role, {
     students: liveCounts.students,
     admissions: liveCounts.admissions,
     classes: liveCounts.classes,
     teachers: liveCounts.teachers,
     parents: liveCounts.parents,
+    announcements: liveCounts.announcements,
   })
+  const showWallet = canSeeSmsWallet(user.role)
   const sections = ['Campus Core', 'Academics', 'People & Welfare', 'Operations'] as const
   const school = sampleWorkspace
   const schoolName = profile.schoolName.trim() || school.schoolName
@@ -72,13 +77,39 @@ export function Sidebar({
             .then((body) => body.count)
             .catch(() => undefined)
         : Promise.resolve(undefined),
-    ]).then(([students, admissions, classes, teachers, parents]) => {
-      if (!cancelled) setLiveCounts({ students, admissions, classes, teachers, parents })
+      allowed.has('announcements')
+        ? fetchAnnouncements({ page: 1, page_size: 1 })
+            .then((body) => body.count)
+            .catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]).then(([students, admissions, classes, teachers, parents, announcements]) => {
+      if (!cancelled) setLiveCounts({ students, admissions, classes, teachers, parents, announcements })
     })
     return () => {
       cancelled = true
     }
   }, [user.role])
+
+  useEffect(() => {
+    if (!showWallet) {
+      setWallet(null)
+      return
+    }
+    let cancelled = false
+    const loadWallet = () => {
+      void fetchSmsWallet()
+        .then((data) => {
+          if (!cancelled) setWallet(data)
+        })
+        .catch(() => undefined)
+    }
+    loadWallet()
+    const unsubscribe = subscribeSmsWallet(loadWallet)
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [showWallet])
 
   return (
     <aside
@@ -123,12 +154,18 @@ export function Sidebar({
       </div>
       <div className="border-t crm-border p-2.5">
         <div className="sb-compact-only flex-col items-center space-y-2.5 py-1">
-          <div
-            className="crm-card flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-emerald-600 dark:text-emerald-400"
-            data-tooltip={school.walletTooltip}
-          >
-            L$
-          </div>
+          {showWallet ? (
+            <div
+              className="crm-card flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-emerald-600 dark:text-emerald-400"
+              data-tooltip={
+                wallet
+                  ? `SMS Wallet: ${formatLrd(wallet.balance_lrd)}`
+                  : 'Parent SMS Wallet'
+              }
+            >
+              L$
+            </div>
+          ) : null}
           {user.avatar_url ? (
             <img
               src={user.avatar_url}
@@ -146,23 +183,39 @@ export function Sidebar({
           )}
         </div>
         <div className="sb-collapse-hide space-y-3">
-          <div className="crm-card space-y-1.5 rounded-lg p-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-body">Parent SMS Wallet</span>
-              <span className="badge badge-success px-1.5 py-0 text-[10px]">{school.walletSender}</span>
+          {showWallet ? (
+            <div className="crm-card space-y-1.5 rounded-lg p-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-body">Parent SMS Wallet</span>
+                <span className={`badge ${wallet?.sms_configured ? 'badge-success' : 'badge-warn'} px-1.5 py-0 text-[10px]`}>
+                  {wallet?.sender_id || 'Unset'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span
+                  className="num-tabular text-sm font-semibold text-main"
+                  data-tooltip={
+                    wallet?.sms_configured
+                      ? `Gateway: ${wallet.sms_provider ?? 'SMS'}`
+                      : 'SMS gateway unconfigured'
+                  }
+                >
+                  {wallet ? formatLrd(wallet.balance_lrd) : 'LRD —'}
+                </span>
+                {canTopUp(user.role) ? (
+                  <button
+                    type="button"
+                    className="text-xs font-medium hover:underline"
+                    style={{ color: 'var(--brand-text)' }}
+                    onClick={onTopUp}
+                  >
+                    + Top up
+                  </button>
+                ) : null}
+              </div>
+              <div className="text-[11px] text-sub">Lonestar MTN MoMo / Orange Money</div>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="num-tabular text-sm font-semibold text-main" data-tooltip={school.walletTooltip}>
-                {formatLrd(school.walletBalance)}
-              </span>
-              {canTopUp(user.role) ? (
-                <button type="button" className="text-xs font-medium hover:underline" style={{ color: 'var(--brand-text)' }} onClick={onTopUp}>
-                  + Top up
-                </button>
-              ) : null}
-            </div>
-            <div className="text-[11px] text-sub">Lonestar MTN MoMo / Orange Money</div>
-          </div>
+          ) : null}
           <div>
             <p className="text-[11px] font-medium text-sub">Signed in</p>
             <p className="truncate text-xs font-medium text-main">{user.display_name}</p>

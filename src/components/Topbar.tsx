@@ -18,6 +18,7 @@ import { ArrowRightIcon } from './Icons.tsx'
 import { Modal } from './Modal.tsx'
 import { Select } from './Select.tsx'
 import { MenuButton } from './Sidebar.tsx'
+import { SmsWalletTopUpModal } from './announcements/SmsWalletTopUpModal.tsx'
 
 export function Topbar({
   pane,
@@ -417,9 +418,7 @@ export function Topbar({
       <Modal open={aiOpen} title="School AI" onClose={() => setAiOpen(false)} footer={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAiOpen(false)}>Close</Button>}>
         <p className="text-xs text-sub">School AI is not available yet.</p>
       </Modal>
-      <Modal open={topUpOpen} title="SMS top up" onClose={onTopUpClose} footer={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onTopUpClose}>Close</Button>}>
-        <p className="text-xs text-sub">SMS top up is not available yet.</p>
-      </Modal>
+      <SmsWalletTopUpModal open={topUpOpen} onClose={onTopUpClose} />
       <Drawer open={auditOpen} title="Campus Log" width="36rem" onClose={() => setAuditOpen(false)}>
         <EmptyState>No activities yet.</EmptyState>
       </Drawer>

@@ -148,7 +148,7 @@ export const PANES: Pane[] = [
     tooltip: 'Announcements & Parent SMS',
     breadcrumb: 'Announcements & SMS',
     section: 'Operations',
-    count: counts.announcements,
+    count: null,
     money: null,
     subtitle: 'Notices to parents and staff.',
   },
@@ -258,6 +258,17 @@ export function canSeeAudit(role: string) {
 
 export function canTopUp(role: string) {
   return role === 'principal' || role === 'business_manager'
+}
+
+export function canSeeSmsWallet(role: string) {
+  return (
+    role === 'principal' ||
+    role === 'business_manager' ||
+    role === 'registrar' ||
+    role === 'vice_principal_instruction' ||
+    role === 'vice_principal_student_affairs' ||
+    role === 'vice_principal_administration'
+  )
 }
 
 export function roleLabel(role: string) {

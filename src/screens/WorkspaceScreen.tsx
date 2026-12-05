@@ -9,6 +9,7 @@ import { useSchoolProfile } from '../school/school-profile.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
 
 const AdmissionsScreen = lazy(() => import('./AdmissionsScreen.tsx').then((m) => ({ default: m.AdmissionsScreen })))
+const AnnouncementsScreen = lazy(() => import('./AnnouncementsScreen.tsx').then((m) => ({ default: m.AnnouncementsScreen })))
 const AttendanceScreen = lazy(() => import('./AttendanceScreen.tsx').then((m) => ({ default: m.AttendanceScreen })))
 const ClassesScreen = lazy(() => import('./ClassesScreen.tsx').then((m) => ({ default: m.ClassesScreen })))
 const DashboardScreen = lazy(() => import('./DashboardScreen.tsx').then((m) => ({ default: m.DashboardScreen })))
@@ -61,7 +62,8 @@ export function WorkspaceScreen() {
     pane.id === 'grades' ||
     pane.id === 'fees' ||
     pane.id === 'library' ||
-    pane.id === 'transport'
+    pane.id === 'transport' ||
+    pane.id === 'announcements'
 
   return (
     <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
@@ -104,6 +106,8 @@ export function WorkspaceScreen() {
           <LibraryScreen />
         ) : pane.id === 'transport' ? (
           <TransportScreen />
+        ) : pane.id === 'announcements' ? (
+          <AnnouncementsScreen />
         ) : (
           <p className="text-xs text-sub">This workspace is not available yet.</p>
         )}
