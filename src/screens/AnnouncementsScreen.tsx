@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Badge, type BadgeTone } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
@@ -80,6 +81,8 @@ function txTone(type: string): BadgeTone {
 
 export function AnnouncementsScreen() {
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const role = user?.role ?? ''
@@ -118,6 +121,8 @@ export function AnnouncementsScreen() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AnnouncementRecord | null>(null)
+  const [draftInitialBody, setDraftInitialBody] = useState('')
+  const [draftInitialSmsMode, setDraftInitialSmsMode] = useState(true)
   const [inspecting, setInspecting] = useState<AnnouncementRecord | null>(null)
   const [publishingTarget, setPublishingTarget] = useState<AnnouncementRecord | null>(null)
   const [publishingBusy, setPublishingBusy] = useState(false)
@@ -172,6 +177,16 @@ export function AnnouncementsScreen() {
         .catch(() => undefined)
     }
   }, [canSeeInquiries])
+
+  useEffect(() => {
+    const state = location.state as { draftBody?: string; draftSmsMode?: boolean } | null
+    if (!canWriteNotice || !state?.draftBody) return
+    setEditing(null)
+    setDraftInitialBody(state.draftBody)
+    setDraftInitialSmsMode(state.draftSmsMode ?? true)
+    setFormOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [canWriteNotice, location.pathname, location.state, navigate])
 
   useEffect(() => {
     if (!canWriteNotice) return
@@ -581,10 +596,15 @@ export function AnnouncementsScreen() {
       <AnnouncementFormModal
         open={formOpen}
         editing={editing}
+        initialBody={draftInitialBody}
+        initialSmsMode={draftInitialSmsMode}
         campuses={campuses}
         gradeLevels={gradeLevels}
         whatsappConfigured={whatsappConfigured}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false)
+          setDraftInitialBody('')
+        }}
         onSaved={() => void loadAnnouncements()}
       />
 

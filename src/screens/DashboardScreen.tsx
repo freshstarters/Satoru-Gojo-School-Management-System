@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/useAuth.ts'
+import { openAiModalWithSeed } from '../components/ai/aiModalBus.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
@@ -7,6 +9,8 @@ import { ErrorState } from '../components/EmptyState.tsx'
 import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
+import { canSeeAi, roleLabel } from '../navigation.ts'
+import { runAiAssist, type AiActionType } from '../service/ai.ts'
 import { isApiError } from '../service/apiClient.ts'
 import {
   fetchDashboard,
@@ -31,11 +35,21 @@ const CASH_TABS = [
 const ZONE_COLORS = ['#6366f1', '#34d399', '#fbbf24', '#93c5fd']
 
 export function DashboardScreen() {
+  const { user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const preferences = usePreferences()
   const [data, setData] = useState<DashboardPayload | null>(null)
   const [error, setError] = useState('')
+  const [aiQuery, setAiQuery] = useState('')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiAnswer, setAiAnswer] = useState('')
+  const [aiLastAction, setAiLastAction] = useState<AiActionType>('custom_query')
+  const [aiLastPrompt, setAiLastPrompt] = useState('')
+  const [aiUnconfigured, setAiUnconfigured] = useState('')
+  const [aiError, setAiError] = useState('')
+  const role = user?.role ?? ''
+  const showAiBar = canSeeAi(role)
   const rawCombo = searchParams.get('combo') || 'all'
   const comboTab = COMBO_TABS.some((t) => t.id === rawCombo) ? rawCombo : 'all'
   const rawCash = searchParams.get('cashflow') || 'month'
@@ -106,6 +120,39 @@ export function DashboardScreen() {
   ]
     .filter(Boolean)
     .join(' · ')
+
+  async function submitDashboardAi(actionType: AiActionType) {
+    if (aiBusy) return
+    const trimmed = aiQuery.trim()
+    if (actionType === 'custom_query' && !trimmed) {
+      setAiError('Enter a question for School AI.')
+      return
+    }
+    setAiBusy(true)
+    setAiError('')
+    setAiUnconfigured('')
+    try {
+      const response = await runAiAssist({
+        action_type: actionType,
+        prompt: trimmed || undefined,
+      })
+      setAiAnswer(response.answer)
+      setAiLastAction(actionType)
+      setAiLastPrompt(
+        trimmed || (actionType === 'daily_briefing' ? 'Daily School Briefing' : 'School AI Query'),
+      )
+      setAiQuery('')
+    } catch (err) {
+      setAiAnswer('')
+      if (isApiError(err) && (err.status === 503 || err.code === 'ai_not_configured')) {
+        setAiUnconfigured(err.detail || 'AI Assist is not configured.')
+      } else {
+        setAiError(isApiError(err) ? err.detail : 'School AI could not run right now.')
+      }
+    } finally {
+      setAiBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -291,6 +338,79 @@ export function DashboardScreen() {
               ) : null}
             </div>
           </div>
+          {showAiBar ? (
+            <div className="border-t crm-border pt-3">
+              <form
+                className="flex gap-1.5"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void submitDashboardAi('custom_query')
+                }}
+              >
+                <input
+                  type="text"
+                  value={aiQuery}
+                  onChange={(event) => setAiQuery(event.target.value)}
+                  maxLength={1000}
+                  placeholder="Ask AI about grades, arrears, or attendance..."
+                  className="crm-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className="shrink-0 px-2.5 py-1.5 text-xs"
+                  disabled={aiBusy}
+                >
+                  {aiBusy ? 'Asking…' : 'Ask'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="shrink-0 px-2.5 py-1.5 text-xs"
+                  disabled={aiBusy}
+                  onClick={() => void submitDashboardAi('daily_briefing')}
+                >
+                  Briefing
+                </Button>
+              </form>
+              {aiUnconfigured ? (
+                <div className="mt-2 rounded border border-amber-300/70 bg-amber-50/60 p-2.5 text-[11px] text-main dark:border-amber-800 dark:bg-amber-950/30">
+                  <span className="font-semibold">AI Assist is not configured:</span> {aiUnconfigured}
+                </div>
+              ) : aiError ? (
+                <div className="mt-2 rounded crm-subtle p-2.5 text-[11px] text-rose-600 dark:text-rose-400">
+                  {aiError}
+                </div>
+              ) : aiAnswer ? (
+                <div className="mt-2 space-y-2 rounded crm-subtle p-2.5 text-[11px] leading-relaxed text-body">
+                  <div className="max-h-36 overflow-y-auto whitespace-pre-wrap">{aiAnswer}</div>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="plain"
+                      className="text-[11px] font-medium"
+                      onClick={() =>
+                        openAiModalWithSeed({
+                          actionType: aiLastAction,
+                          prompt: aiLastPrompt,
+                          answer: aiAnswer,
+                        })
+                      }
+                    >
+                      Continue in Modal
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-2 rounded crm-subtle p-2.5 text-[11px] leading-relaxed text-body">
+                  Scoped to{' '}
+                  <strong className="text-main">
+                    {user ? `${user.display_name} (${roleLabel(role)})` : roleLabel(role)}
+                  </strong>
+                  .
+                </div>
+              )}
+            </div>
+          ) : null}
         </Card>
 
         <Card className="flex flex-col p-5 lg:col-span-3">

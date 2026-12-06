@@ -15,9 +15,10 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Drawer } from './Drawer.tsx'
 import { EmptyState, ErrorState } from './EmptyState.tsx'
 import { ArrowRightIcon } from './Icons.tsx'
-import { Modal } from './Modal.tsx'
 import { Select } from './Select.tsx'
 import { MenuButton } from './Sidebar.tsx'
+import { AiAssistModal } from './ai/AiAssistModal.tsx'
+import { subscribeAiModalOpen, type AiModalSeed } from './ai/aiModalBus.ts'
 import { SmsWalletTopUpModal } from './announcements/SmsWalletTopUpModal.tsx'
 
 export function Topbar({
@@ -50,6 +51,7 @@ export function Topbar({
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuBox, setMenuBox] = useState<{ top: number; right: number } | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
+  const [aiSeed, setAiSeed] = useState<AiModalSeed | null>(null)
   const [auditOpen, setAuditOpen] = useState(false)
   const [sessions, setSessions] = useState<BrowserSession[]>([])
   const [sessionsReady, setSessionsReady] = useState(false)
@@ -150,6 +152,13 @@ export function Topbar({
       cancelled = true
     }
   }, [menuOpen])
+
+  useEffect(() => {
+    return subscribeAiModalOpen((seed) => {
+      setAiSeed(seed)
+      setAiOpen(true)
+    })
+  }, [])
 
   async function signOut() {
     await logout()
@@ -332,7 +341,14 @@ export function Topbar({
           ) : null}
         </div>
         {canSeeAi(role) ? (
-          <Button variant="secondary" className="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs" onClick={() => setAiOpen(true)}>
+          <Button
+            variant="secondary"
+            className="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs"
+            onClick={() => {
+              setAiSeed(null)
+              setAiOpen(true)
+            }}
+          >
             <span className="hidden sm:inline">School AI</span>
             <span className="sm:hidden">AI</span>
           </Button>
@@ -415,9 +431,14 @@ export function Topbar({
             : null}
         </div>
       </div>
-      <Modal open={aiOpen} title="School AI" onClose={() => setAiOpen(false)} footer={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAiOpen(false)}>Close</Button>}>
-        <p className="text-xs text-sub">School AI is not available yet.</p>
-      </Modal>
+      <AiAssistModal
+        open={aiOpen}
+        seed={aiSeed}
+        onClose={() => {
+          setAiOpen(false)
+          setAiSeed(null)
+        }}
+      />
       <SmsWalletTopUpModal open={topUpOpen} onClose={onTopUpClose} />
       <Drawer open={auditOpen} title="Campus Log" width="36rem" onClose={() => setAuditOpen(false)}>
         <EmptyState>No activities yet.</EmptyState>

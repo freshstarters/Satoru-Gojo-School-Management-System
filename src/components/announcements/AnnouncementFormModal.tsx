@@ -39,6 +39,8 @@ function toLocalWall(iso: string | null) {
 export function AnnouncementFormModal({
   open,
   editing,
+  initialBody,
+  initialSmsMode,
   campuses,
   gradeLevels,
   whatsappConfigured,
@@ -47,6 +49,8 @@ export function AnnouncementFormModal({
 }: {
   open: boolean
   editing: AnnouncementRecord | null
+  initialBody?: string
+  initialSmsMode?: boolean
   campuses: CampusRecord[]
   gradeLevels: GradeLevel[]
   whatsappConfigured: boolean
@@ -92,17 +96,17 @@ export function AnnouncementFormModal({
       setScheduledFor(toLocalWall(editing.scheduled_for))
     } else {
       setTitle('')
-      setBody('')
+      setBody(initialBody ?? '')
       setAudienceType('parents_only')
       setTargetCampusId(campuses[0]?.id ?? '')
       setTargetDivisionId(divisions[0]?.value ?? '')
       setTargetGradeId(gradeLevels[0]?.id ?? '')
-      setChannels(['IN_APP', 'SMS'])
+      setChannels(initialSmsMode === false ? ['IN_APP'] : ['IN_APP', 'SMS'])
       setWhatsappTemplateName('')
       setScheduleEnabled(false)
       setScheduledFor('')
     }
-  }, [open, editing, campuses, divisions, gradeLevels])
+  }, [open, editing, initialBody, initialSmsMode, campuses, divisions, gradeLevels])
 
   const combinedSms = `${title.trim()}: ${body.trim()}`.trim()
   const segments = smsSegments(combinedSms)
