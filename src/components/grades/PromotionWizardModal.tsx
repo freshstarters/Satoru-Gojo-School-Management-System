@@ -18,6 +18,7 @@ import {
   type PromotionOutcome,
   type PromotionPreviewResponse,
   type PromotionPreviewRow,
+  type PromotionStatusFilter,
 } from '../../service/promotions.ts'
 import {
   fetchCampuses,
@@ -71,9 +72,11 @@ export function PromotionWizardModal({
   const [passThreshold, setPassThreshold] = useState('70')
   const [campusId, setCampusId] = useState('')
   const [gradeLevelId, setGradeLevelId] = useState('')
+  const [statusFilter, setStatusFilter] = useState<PromotionStatusFilter>('all')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [preview, setPreview] = useState<PromotionPreviewResponse | null>(null)
+  const [rowCache, setRowCache] = useState<Record<string, PromotionPreviewRow>>({})
   const [drafts, setDrafts] = useState<Record<string, DraftDecision>>({})
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState('')
@@ -105,7 +108,7 @@ export function PromotionWizardModal({
     }
   }, [open, years, defaultFromYearId, fromYearId, toYearId])
 
-  async function loadPreview(nextPage = page) {
+  async function loadPreview(nextPage = page, resetDrafts = false) {
     if (!fromYearId || !toYearId || fromYearId === toYearId) {
       setPreview(null)
       return
@@ -119,21 +122,33 @@ export function PromotionWizardModal({
         pass_threshold: passThreshold,
         campus_id: campusId || undefined,
         grade_level_id: gradeLevelId || undefined,
+        status: statusFilter,
         q: search.trim() || undefined,
         page: nextPage,
         page_size: 50,
       })
       setPreview(next)
-      const nextDrafts: Record<string, DraftDecision> = {}
-      for (const row of next.rows) {
-        nextDrafts[row.student_id] = {
-          selected: !row.already_decided,
-          final_outcome: row.final_outcome,
-          to_classroom_id: row.default_to_classroom_id ?? '',
-          override_reason: row.override_reason ?? '',
+      setRowCache((prev) => {
+        const base = resetDrafts ? {} : { ...prev }
+        for (const row of next.rows) {
+          base[row.student_id] = row
         }
-      }
-      setDrafts(nextDrafts)
+        return base
+      })
+      setDrafts((prev) => {
+        const nextDrafts = resetDrafts ? {} : { ...prev }
+        for (const row of next.rows) {
+          if (!nextDrafts[row.student_id] || row.already_decided) {
+            nextDrafts[row.student_id] = {
+              selected: !row.already_decided,
+              final_outcome: row.final_outcome,
+              to_classroom_id: row.default_to_classroom_id ?? '',
+              override_reason: row.override_reason ?? '',
+            }
+          }
+        }
+        return nextDrafts
+      })
       setIdempotencyKey(crypto.randomUUID())
     } catch (err) {
       setFailed(isApiError(err) ? err.detail : 'Could not load promotion preview.')
@@ -150,7 +165,7 @@ export function PromotionWizardModal({
     }, search ? 200 : 0)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, fromYearId, toYearId, campusId, gradeLevelId, search, page])
+  }, [open, fromYearId, toYearId, campusId, gradeLevelId, statusFilter, search, page])
 
   const classroomsById = useMemo(() => {
     const map = new Map<string, PromotionPreviewResponse['target_year_classrooms'][number]>()
@@ -198,9 +213,13 @@ export function PromotionWizardModal({
     () => (preview?.rows ?? []).filter((row) => !row.already_decided),
     [preview],
   )
-  const selectedRows = useMemo(
+  const pageSelectedRows = useMemo(
     () => pendingRows.filter((row) => drafts[row.student_id]?.selected),
     [pendingRows, drafts],
+  )
+  const selectedRows = useMemo(
+    () => Object.values(rowCache).filter((row) => !row.already_decided && drafts[row.student_id]?.selected),
+    [rowCache, drafts],
   )
 
   const summaryCounts = useMemo(() => {
@@ -278,7 +297,7 @@ export function PromotionWizardModal({
       setConfirmOpen(false)
       setSetAsCurrentYear(false)
       onCompleted?.()
-      await loadPreview()
+      await loadPreview(page, true)
     } catch (err) {
       pushToast(isApiError(err) ? err.detail : 'Could not execute promotions.', 'danger')
       setIdempotencyKey(crypto.randomUUID())
@@ -298,7 +317,7 @@ export function PromotionWizardModal({
     ...gradeLevels.map((g) => ({ value: g.id, label: g.name })),
   ]
 
-  const allPendingSelected = pendingRows.length > 0 && selectedRows.length === pendingRows.length
+  const allPendingSelected = pendingRows.length > 0 && pageSelectedRows.length === pendingRows.length
 
   return (
     <>
@@ -327,11 +346,31 @@ export function PromotionWizardModal({
           <div className="grid gap-2 sm:grid-cols-5">
             <label className="text-xs">
               <span className="mb-1 block font-medium text-body">From Year</span>
-              <Select ariaLabel="From academic year" value={fromYearId} onChange={setFromYearId} options={fromYearOptions} />
+              <Select
+                ariaLabel="From academic year"
+                value={fromYearId}
+                onChange={(val) => {
+                  setFromYearId(val)
+                  setRowCache({})
+                  setDrafts({})
+                  setPage(1)
+                }}
+                options={fromYearOptions}
+              />
             </label>
             <label className="text-xs">
               <span className="mb-1 block font-medium text-body">To Year</span>
-              <Select ariaLabel="To academic year" value={toYearId} onChange={setToYearId} options={toYearOptions} />
+              <Select
+                ariaLabel="To academic year"
+                value={toYearId}
+                onChange={(val) => {
+                  setToYearId(val)
+                  setRowCache({})
+                  setDrafts({})
+                  setPage(1)
+                }}
+                options={toYearOptions}
+              />
             </label>
             <label className="text-xs">
               <span className="mb-1 block font-medium text-body">Pass Threshold (%)</span>
@@ -345,7 +384,7 @@ export function PromotionWizardModal({
                   value={passThreshold}
                   onChange={(e) => setPassThreshold(e.target.value)}
                 />
-                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => void loadPreview()}>
+                <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => void loadPreview(1, true)}>
                   Apply
                 </Button>
               </div>
@@ -377,24 +416,44 @@ export function PromotionWizardModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <input
-              type="search"
-              className="crm-input w-64 px-3 py-1.5 text-xs"
-              placeholder="Search student name, ID, or class…"
-              aria-label="Search promotion candidates"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                className="crm-input w-64 px-3 py-1.5 text-xs"
+                placeholder="Search student name, ID, or class…"
+                aria-label="Search promotion candidates"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+              />
+              <div className="w-40">
+                <Select
+                  ariaLabel="Decision status"
+                  value={statusFilter}
+                  onChange={(val) => {
+                    setStatusFilter(val as PromotionStatusFilter)
+                    setPage(1)
+                  }}
+                  options={[
+                    { value: 'all', label: 'Status: All' },
+                    { value: 'pending', label: 'Status: Pending' },
+                    { value: 'decided', label: 'Status: Decided' },
+                  ]}
+                />
+              </div>
+            </div>
             <ClearFiltersButton
-              visible={Boolean(search || campusId || gradeLevelId || passThreshold !== '70')}
+              visible={Boolean(search || campusId || gradeLevelId || statusFilter !== 'all' || passThreshold !== '70')}
               onClick={() => {
                 setSearch('')
                 setCampusId('')
                 setGradeLevelId('')
+                setStatusFilter('all')
                 setPassThreshold('70')
+                setRowCache({})
+                setDrafts({})
                 setPage(1)
               }}
             />
@@ -651,8 +710,14 @@ export function PromotionWizardModal({
           <div className="space-y-3">
             <p>
               You are about to process <strong className="num-tabular">{selectedRows.length}</strong> student
-              {selectedRows.length === 1 ? '' : 's'} from{' '}
-              <strong>{preview?.from_academic_year.label}</strong> into{' '}
+              {selectedRows.length === 1 ? '' : 's'}
+              {selectedRows.length !== pageSelectedRows.length ? (
+                <span className="text-sub">
+                  {' '}
+                  ({pageSelectedRows.length} on current page, {selectedRows.length} across visited pages)
+                </span>
+              ) : null}{' '}
+              from <strong>{preview?.from_academic_year.label}</strong> into{' '}
               <strong>{preview?.to_academic_year.label}</strong>:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-xs num-tabular">

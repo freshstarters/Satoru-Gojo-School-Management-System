@@ -4,6 +4,7 @@ import { Button } from '../Button.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { Drawer } from '../Drawer.tsx'
 import { EmptyState, FieldErrors } from '../EmptyState.tsx'
+import { ArrowRightIcon } from '../Icons.tsx'
 import { Select } from '../Select.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
@@ -284,9 +285,14 @@ export function InvoiceInspectorDrawer({
                             {rcp.status_label}
                           </Badge>
                         </div>
-                        <div className="num-tabular text-body">
-                          {rcp.tendered_currency} {Number(rcp.tendered_amount ?? 0).toFixed(2)} →{' '}
-                          {formatLrd(rcp.settled_amount_lrd ?? 0)} ({rcp.method_label})
+                        <div className="num-tabular flex items-center gap-1 text-body">
+                          <span>
+                            {rcp.tendered_currency} {Number(rcp.tendered_amount ?? 0).toFixed(2)}
+                          </span>
+                          <ArrowRightIcon className="inline h-3 w-3 shrink-0 text-sub" />
+                          <span>
+                            {formatLrd(rcp.settled_amount_lrd ?? 0)} ({rcp.method_label})
+                          </span>
                         </div>
                         {rcp.status === 'voided' && rcp.void_reason ? (
                           <div className="text-[11px] text-sub">Void reason: {rcp.void_reason}</div>

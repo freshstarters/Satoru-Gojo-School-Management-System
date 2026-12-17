@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
+import { Avatar } from '../components/Avatar.tsx'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
@@ -16,7 +17,7 @@ import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
-import { downloadStudentReportCard, downloadStudentTranscript } from '../service/grades.ts'
+import { downloadStudentReportCard, downloadStudentTranscript, type ReportScope } from '../service/grades.ts'
 import {
   fetchLibraryLoans,
   returnLibraryLoan,
@@ -35,10 +36,12 @@ import {
   type ClassroomRecord,
 } from '../service/classes.ts'
 import {
+  fetchAcademicYears,
   fetchCampuses,
   fetchGradeLevels,
   type CampusRecord,
   type GradeLevel,
+  type MarkingPeriod,
 } from '../service/settings.ts'
 import {
   addConduct,
@@ -474,8 +477,13 @@ export function StudentsScreen() {
                     }}
                   >
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-main">{row.full_name}</div>
-                      <div className="text-[11px] text-sub">{row.student_code}</div>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar src={row.photo_url} name={row.full_name} size="sm" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-main">{row.full_name}</div>
+                          <div className="text-[11px] text-sub">{row.student_code}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-main">{dash(row.classroom_name || row.grade)}</div>
@@ -876,6 +884,9 @@ function StudentInspectorDrawer({
   const [noteSeverity, setNoteSeverity] = useState('medium')
   const [noteText, setNoteText] = useState('')
   const [error, setError] = useState('')
+  const [reportScope, setReportScope] = useState<ReportScope>('annual')
+  const [reportPeriodId, setReportPeriodId] = useState('')
+  const [markingPeriods, setMarkingPeriods] = useState<MarkingPeriod[]>([])
   const [portalOverride, setPortalOverride] = useState<{ id: string; value: string } | null>(null)
   const portalStatus =
     portalOverride?.id === student.id ? portalOverride.value : student.portal_status ?? 'not_invited'
@@ -897,7 +908,10 @@ function StudentInspectorDrawer({
     setReportBusy(true)
     setReportNotice('')
     try {
-      await downloadStudentReportCard(student.id)
+      await downloadStudentReportCard(student.id, {
+        scope: reportScope,
+        marking_period_id: reportScope === 'period' ? reportPeriodId || undefined : undefined,
+      })
       pushToast('Report card PDF downloaded.', 'success')
     } catch (err) {
       const msg = isApiError(err) ? err.detail : 'Could not download report card.'
@@ -931,6 +945,22 @@ function StudentInspectorDrawer({
       },
       () => {
         if (!cancelled) setGuardians([])
+      },
+    )
+    void fetchAcademicYears().then(
+      (yearRows) => {
+        if (cancelled) return
+        const current = yearRows.find((row) => row.is_current) ?? yearRows[0]
+        const periods = current?.marking_periods ?? []
+        setMarkingPeriods(periods)
+        const active =
+          periods.find((p) => p.is_active || p.id === current?.active_marking_period_id) ??
+          periods.find((p) => !p.is_locked) ??
+          periods[0]
+        if (active) setReportPeriodId((prev) => prev || active.id)
+      },
+      () => {
+        if (!cancelled) setMarkingPeriods([])
       },
     )
     return () => {
@@ -1251,6 +1281,35 @@ function StudentInspectorDrawer({
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <div className="w-36">
+                <Select
+                  ariaLabel="Report card scope"
+                  value={reportScope}
+                  onChange={(value) => setReportScope(value as ReportScope)}
+                  options={[
+                    { value: 'annual', label: 'Annual' },
+                    { value: 'semester_1', label: 'Semester 1' },
+                    { value: 'semester_2', label: 'Semester 2' },
+                    { value: 'period', label: 'Period' },
+                  ]}
+                />
+              </div>
+              {reportScope === 'period' && markingPeriods.length > 0 ? (
+                <div className="w-40">
+                  <Select
+                    ariaLabel="Report card marking period"
+                    value={reportPeriodId}
+                    onChange={setReportPeriodId}
+                    options={markingPeriods.map((p) => {
+                      const tags = [p.is_active ? 'Active' : '', p.is_locked ? 'Locked' : ''].filter(Boolean)
+                      return {
+                        value: p.id,
+                        label: tags.length ? `${p.label} (${tags.join(' · ')})` : p.label,
+                      }
+                    })}
+                  />
+                </div>
+              ) : null}
               <Button
                 variant="secondary"
                 className="px-3 py-1.5 text-xs"
@@ -1276,17 +1335,7 @@ function StudentInspectorDrawer({
               </div>
             ) : null}
             <div className="flex items-center gap-3">
-              {student.photo_url ? (
-                <img
-                  src={student.photo_url}
-                  alt=""
-                  className="h-14 w-14 rounded-full object-cover crm-border border"
-                />
-              ) : (
-                <div className="flex h-14 w-14 items-center justify-center rounded-full text-[11px] text-sub crm-subtle">
-                  No photo
-                </div>
-              )}
+              <Avatar src={student.photo_url} name={student.full_name} size="lg" />
               {canEditProfile ? (
                 <label className="block flex-1 space-y-1">
                   <span className="font-medium text-body">Photo</span>
