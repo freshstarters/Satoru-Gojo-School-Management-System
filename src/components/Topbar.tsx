@@ -5,11 +5,12 @@ import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
-import { canSeeAi, canSeeAudit, dashboardTitle, initials, roleLabel, type Pane } from '../navigation.ts'
+import { canSeeAi, canSeeAudit, dashboardTitle, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
 import { fetchSessions, isApiError, refreshSession, revokeSession, type BrowserSession } from '../service/apiClient.ts'
 import { fetchSearch, type SearchHit } from '../service/search.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
+import { Avatar } from './Avatar.tsx'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { Drawer } from './Drawer.tsx'
@@ -362,7 +363,7 @@ export function Topbar({
           <Button
             ref={accountRef}
             variant="secondary"
-            className={user?.avatar_url ? 'h-8 w-8 rounded-full p-0 overflow-hidden' : 'rounded-full px-2.5 py-1.5 text-xs'}
+            className={user ? 'h-8 w-8 rounded-full p-0 overflow-hidden' : 'rounded-full px-2.5 py-1.5 text-xs'}
             aria-label="Account"
             aria-expanded={menuOpen}
             onClick={() => {
@@ -374,10 +375,8 @@ export function Topbar({
               setMenuOpen((open) => !open)
             }}
           >
-            {user?.avatar_url ? (
-              <img src={user.avatar_url} alt={user.display_name} className="h-full w-full rounded-full object-cover" />
-            ) : user ? (
-              initials(user.display_name)
+            {user ? (
+              <Avatar src={user.avatar_url} name={user.display_name} size="sm" className="border-0" />
             ) : (
               'Account'
             )}
@@ -389,10 +388,13 @@ export function Topbar({
                   className="crm-card fixed z-50 w-72 space-y-3 p-4"
                   style={{ top: menuBox.top, right: menuBox.right }}
                 >
-                  <div className="space-y-1">
-                    <p className="block text-xs font-semibold leading-snug text-main">{user.display_name}</p>
-                    <p className="block truncate text-[11px] leading-snug text-sub">{user.email}</p>
-                    <p className="block text-[11px] leading-snug text-sub">{roleLabel(user.role)}</p>
+                  <div className="flex items-center gap-2.5">
+                    <Avatar src={user.avatar_url} name={user.display_name} size="md" />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="block truncate text-xs font-semibold leading-snug text-main">{user.display_name}</p>
+                      <p className="block truncate text-[11px] leading-snug text-sub">{user.email}</p>
+                      <p className="block text-[11px] leading-snug text-sub">{roleLabel(user.role)}</p>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <p className="text-[11px] font-medium uppercase text-sub">This browser</p>

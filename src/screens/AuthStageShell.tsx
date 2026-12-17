@@ -146,7 +146,7 @@ function AuthCredentialColumn({
 
         <div className="relative z-10 flex items-center space-x-4 py-1">
           <div
-            className="flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-extrabold shadow-md"
+            className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-extrabold shadow-md"
             style={{ background: 'var(--brand-primary)', color: 'var(--brand-text)' }}
           >
             {loading ? '·' : initials || 'GI'}

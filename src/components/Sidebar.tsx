@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
-import { canSeeSmsWallet, canTopUp, dashboardTitle, initials, panesForRole, roleLabel, type Pane } from '../navigation.ts'
+import { canSeeSmsWallet, canTopUp, dashboardTitle, panesForRole, roleLabel, type Pane } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fetchAdmissions } from '../service/admissions.ts'
 import { fetchClassrooms } from '../service/classes.ts'
@@ -12,6 +12,7 @@ import { fetchParents } from '../service/parents.ts'
 import { fetchStudents } from '../service/students.ts'
 import { fetchTeachers } from '../service/teachers.ts'
 import { formatLrd } from '../utils/money.ts'
+import { Avatar } from './Avatar.tsx'
 import { Button } from './Button.tsx'
 
 export function Sidebar({
@@ -166,21 +167,12 @@ export function Sidebar({
               L$
             </div>
           ) : null}
-          {user.avatar_url ? (
-            <img
-              src={user.avatar_url}
-              alt={user.display_name}
-              className="h-8 w-8 rounded-full object-cover crm-border border"
-              data-tooltip={`Role: ${roleLabel(user.role)}`}
-            />
-          ) : (
-            <div
-              className="crm-subtle flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-main"
-              data-tooltip={`Role: ${roleLabel(user.role)}`}
-            >
-              {initials(user.display_name)}
-            </div>
-          )}
+          <Avatar
+            src={user.avatar_url}
+            name={user.display_name}
+            size="sm"
+            tooltip={`Role: ${roleLabel(user.role)}`}
+          />
         </div>
         <div className="sb-collapse-hide space-y-3">
           {showWallet ? (
@@ -216,10 +208,13 @@ export function Sidebar({
               <div className="text-[11px] text-sub">Lonestar MTN MoMo / Orange Money</div>
             </div>
           ) : null}
-          <div>
-            <p className="text-[11px] font-medium text-sub">Signed in</p>
-            <p className="truncate text-xs font-medium text-main">{user.display_name}</p>
-            <p className="text-[11px] text-sub">{roleLabel(user.role)}</p>
+          <div className="flex items-center gap-2.5">
+            <Avatar src={user.avatar_url} name={user.display_name} size="sm" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-sub">Signed in</p>
+              <p className="truncate text-xs font-medium text-main">{user.display_name}</p>
+              <p className="text-[11px] text-sub">{roleLabel(user.role)}</p>
+            </div>
           </div>
         </div>
       </div>

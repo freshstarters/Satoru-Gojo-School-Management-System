@@ -2267,6 +2267,7 @@
                 <button type="button" data-subtab="table" class="subtab" onclick="setAdmissionsView('table')">Table</button>
               </div>
               <input id="admissionSearch" type="search" oninput="renderAdmissionsAll()" placeholder="Search applicants..." class="crm-input px-3 py-1.5 text-xs w-44" />
+              <button type="button" onclick="const el=document.getElementById('admissionSearch');if(el)el.value='';renderAdmissionsAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button onclick="openNewApplicantModal()" class="btn-primary px-3 py-1.5 text-xs">+ New Applicant</button>
             </div>
           </div>
@@ -2452,6 +2453,7 @@
                 <button type="button" data-subtab="ledger" class="subtab" onclick="setFeesSubtab('ledger')">Payment Ledger</button>
               </div>
               <input id="feeSearch" type="search" oninput="renderFeesAll()" placeholder="Search student or receipt..." class="crm-input px-3 py-1.5 text-xs w-44" />
+              <button type="button" onclick="const el=document.getElementById('feeSearch');if(el)el.value='';renderFeesAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
             </div>
           </div>
           <div id="feesSummaryRow" class="grid grid-cols-1 sm:grid-cols-4 gap-4"></div>
@@ -2527,6 +2529,7 @@
                 <option value="Junior High">Junior High</option>
                 <option value="Senior High">Senior High</option>
               </select>
+              <button type="button" onclick="const s=document.getElementById('teacherSearch');const d=document.getElementById('teacherDeptFilter');if(s)s.value='';if(d)d.value='ALL';renderTeachersAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button onclick="openNewStaffModal()" class="btn-primary px-3 py-1.5 text-xs">+ Add Staff</button>
             </div>
           </div>
@@ -2558,6 +2561,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="parentSearch" type="search" oninput="renderParentsAll()" placeholder="Search guardians..." class="crm-input px-3 py-1.5 text-xs w-44" />
+              <button type="button" onclick="const el=document.getElementById('parentSearch');if(el)el.value='';renderParentsAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button onclick="openNewParentModal()" class="btn-primary px-3 py-1.5 text-xs">+ Add Guardian</button>
             </div>
           </div>
@@ -2589,6 +2593,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="librarySearch" type="search" oninput="renderLibraryAll()" placeholder="Search ISBN or title..." class="crm-input px-3 py-1.5 text-xs w-44" />
+              <button type="button" onclick="const el=document.getElementById('librarySearch');if(el)el.value='';renderLibraryAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button onclick="openNewBookModal()" class="btn-primary px-3 py-1.5 text-xs">+ Add Title</button>
             </div>
           </div>
@@ -2630,6 +2635,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="announcementSearch" type="search" oninput="renderAnnouncementsAll()" placeholder="Search notices..." class="crm-input px-3 py-1.5 text-xs w-44" />
+              <button type="button" onclick="const el=document.getElementById('announcementSearch');if(el)el.value='';renderAnnouncementsAll();" class="btn-secondary px-2.5 py-1.5 text-xs">Clear filters</button>
               <button onclick="openNewAnnouncementModal()" class="btn-primary px-3 py-1.5 text-xs">+ New Notice</button>
             </div>
           </div>
@@ -3261,7 +3267,7 @@
 
             <!-- Card Body: Live Dynamic Profile -->
             <div class="flex items-center space-x-4 py-1 relative z-10">
-              <div id="authCardAvatar" class="w-14 h-14 rounded-2xl flex items-center justify-center font-extrabold text-lg shadow-md transition-all duration-300" style="background: var(--brand-primary); color: var(--brand-text);">
+              <div id="authCardAvatar" class="w-14 h-14 rounded-full flex items-center justify-center font-extrabold text-lg shadow-md transition-all duration-300" style="background: var(--brand-primary); color: var(--brand-text);">
                 SK
               </div>
               <div class="space-y-0.5 min-w-0 flex-1">
@@ -4099,7 +4105,7 @@
       <div class="flex items-center justify-between pb-3 border-b crm-border">
         <div>
           <h3 class="text-base font-semibold text-main">Convert Applicant to Student</h3>
-          <p class="text-xs text-sub mt-0.5">Admissions Pipeline → Student Directory &amp; Class Roster.</p>
+          <p class="text-xs text-sub mt-0.5 inline-flex items-center gap-1">Admissions Pipeline <svg class="inline h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg> Student Directory &amp; Class Roster.</p>
         </div>
         <button onclick="closeConvertApplicantModal()" class="text-sub hover:text-main">✕</button>
       </div>
@@ -6925,7 +6931,7 @@
         const l = state.auditLog[0];
         document.getElementById('latestAuditInlineText').textContent = l.actor + ' · ' + l.record + ' (' + l.newVal + ')';
       }
-      document.getElementById('fullAuditDrawerList').innerHTML = state.auditLog.map(l => '<div class="p-3 rounded-lg crm-subtle text-xs space-y-1"><div class="flex justify-between"><span class="font-semibold text-main">' + escapeHtml(l.actor) + ' <span class="badge badge-neutral text-[10px] py-0 ml-1">' + escapeHtml(l.role) + '</span></span><span class="text-sub num-tabular">' + escapeHtml(l.time) + '</span></div><div class="text-body">' + escapeHtml(l.record) + ' · ' + escapeHtml(l.field) + ': ' + escapeHtml(l.oldVal) + ' → <strong>' + escapeHtml(l.newVal) + '</strong></div></div>').join('');
+      document.getElementById('fullAuditDrawerList').innerHTML = state.auditLog.map(l => '<div class="p-3 rounded-lg crm-subtle text-xs space-y-1"><div class="flex justify-between"><span class="font-semibold text-main">' + escapeHtml(l.actor) + ' <span class="badge badge-neutral text-[10px] py-0 ml-1">' + escapeHtml(l.role) + '</span></span><span class="text-sub num-tabular">' + escapeHtml(l.time) + '</span></div><div class="text-body">' + escapeHtml(l.record) + ' · ' + escapeHtml(l.field) + ': ' + escapeHtml(l.oldVal) + ' <svg class="inline h-3 w-3 shrink-0 align-middle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9"/><path d="M8.75 4.25L12.5 8l-3.75 3.75"/></svg> <strong>' + escapeHtml(l.newVal) + '</strong></div></div>').join('');
     }
     function closeEveryInspector() {
       closeStudentInspector(); closeApplicantInspector(); closeFeeInspector(); closeTeacherInspector(); closeParentInspector(); closeAnnouncementInspector();
