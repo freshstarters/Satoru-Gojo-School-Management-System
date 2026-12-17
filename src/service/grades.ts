@@ -265,3 +265,11 @@ export function startBulkReportCards(
 export function fetchReportExportJob(jobId: string) {
   return apiRequest<ReportExportJob>(`/reports/jobs/${jobId}/`)
 }
+
+export function fetchReportExportJobs(classroomId?: string, limit = 5) {
+  const query = new URLSearchParams()
+  if (classroomId) query.set('classroom_id', classroomId)
+  if (limit) query.set('limit', String(limit))
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return apiRequest<ReportExportJob[]>(`/reports/jobs/${suffix}`)
+}

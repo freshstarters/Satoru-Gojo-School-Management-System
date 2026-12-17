@@ -98,7 +98,7 @@ export async function fetchWaecCandidates(params: {
   if (params.exam_level) qs.set('exam_level', params.exam_level)
   if (params.readiness) qs.set('readiness', params.readiness)
   if (params.exam_fee_status) qs.set('exam_fee_status', params.exam_fee_status)
-  if (params.search) qs.set('search', params.search)
+  if (params.search) qs.set('q', params.search)
   if (params.page) qs.set('page', String(params.page))
   if (params.page_size) qs.set('page_size', String(params.page_size))
   const suffix = qs.toString() ? `?${qs.toString()}` : ''

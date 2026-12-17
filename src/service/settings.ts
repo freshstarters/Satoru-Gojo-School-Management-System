@@ -47,12 +47,14 @@ export type MarkingPeriod = {
   start_date: string | null
   end_date: string | null
   is_locked: boolean
+  is_active?: boolean
 }
 
 export type AcademicYear = {
   id: string
   label: string
   is_current: boolean
+  active_marking_period_id?: string | null
   marking_periods: MarkingPeriod[]
   updated_at: string
 }
