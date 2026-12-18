@@ -8,12 +8,12 @@ import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type Acc
 import { canSeeAudit, dashboardTitle, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
 import { fetchSessions, isApiError, refreshSession, revokeSession, type BrowserSession } from '../service/apiClient.ts'
+import { fetchAuditLogs } from '../service/audit.ts'
 import { fetchSearch, type SearchHit } from '../service/search.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { Avatar } from './Avatar.tsx'
 import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { Drawer } from './Drawer.tsx'
 import { EmptyState, ErrorState } from './EmptyState.tsx'
 import { ArrowRightIcon } from './Icons.tsx'
 import { Select } from './Select.tsx'
@@ -21,6 +21,8 @@ import { MenuButton } from './Sidebar.tsx'
 import { AiAssistModal } from './ai/AiAssistModal.tsx'
 import { GojoAiButton } from './ai/GojoAiButton.tsx'
 import { subscribeAiModalOpen, type AiModalSeed } from './ai/aiModalBus.ts'
+import { AuditDrawer } from './audit/AuditDrawer.tsx'
+import { subscribeAuditChanged, subscribeAuditDrawerOpen, type AuditDrawerTab } from './audit/auditDrawerBus.ts'
 import { SmsWalletTopUpModal } from './announcements/SmsWalletTopUpModal.tsx'
 
 export function Topbar({
@@ -57,6 +59,9 @@ export function Topbar({
   const [aiOpen, setAiOpen] = useState(false)
   const [aiSeed, setAiSeed] = useState<AiModalSeed | null>(null)
   const [auditOpen, setAuditOpen] = useState(false)
+  const [auditTab, setAuditTab] = useState<AuditDrawerTab>('log')
+  const [auditCount, setAuditCount] = useState<number | null>(null)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [sessions, setSessions] = useState<BrowserSession[]>([])
   const [sessionsReady, setSessionsReady] = useState(false)
   const [sessionError, setSessionError] = useState('')
@@ -169,6 +174,39 @@ export function Topbar({
     })
   }, [])
 
+  useEffect(() => {
+    return subscribeAuditDrawerOpen((options) => {
+      if (!canSeeAudit(role)) return
+      setAuditTab(options.tab ?? 'log')
+      setAuditOpen(true)
+    })
+  }, [role])
+
+  useEffect(() => {
+    if (!user || !canSeeAudit(role)) {
+      return
+    }
+    let cancelled = false
+    function refreshCount() {
+      fetchAuditLogs({ page_size: 1 })
+        .then((res) => {
+          if (!cancelled) setAuditCount(res.count)
+        })
+        .catch(() => {})
+    }
+    refreshCount()
+    const unsubscribe = subscribeAuditChanged(refreshCount)
+    function onFocus() {
+      refreshCount()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      cancelled = true
+      unsubscribe()
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [user, role])
+
   async function signOut() {
     await logout()
     navigate('/login', { replace: true })
@@ -196,18 +234,25 @@ export function Topbar({
   }
 
   return (
-    <header className="floating-topbar sticky top-3 z-30 mx-3 flex shrink-0 items-center justify-between px-4 sm:mx-4 sm:px-5">
-      <div className="flex items-center space-x-3">
+    <header className="floating-topbar sticky top-3 z-30 mx-3 flex shrink-0 items-center justify-between px-3 sm:mx-4 sm:px-5">
+      <div className="flex min-w-0 items-center space-x-2 sm:space-x-3">
         <MenuButton onClick={onMenu} />
-        <div className="flex items-center space-x-2 text-sm">
+        <div className="flex min-w-0 items-center space-x-2 text-sm">
           {profile.schoolName ? <span className="hidden text-sub sm:inline">{profile.schoolName}</span> : null}
           {profile.schoolName ? <span className="hidden text-sub sm:inline">/</span> : null}
-          <span className="font-semibold text-main">
+          <span className="truncate font-semibold text-main">
             {pane?.id === 'dashboard' ? dashboardTitle(role) : pane?.breadcrumb ?? 'Campus'}
           </span>
         </div>
       </div>
-      <div ref={searchWrapRef} className="relative mx-4 max-w-md flex-1">
+      <div
+        ref={searchWrapRef}
+        className={
+          mobileSearchOpen
+            ? 'fixed left-3 right-3 top-20 z-50 md:relative md:left-auto md:right-auto md:top-auto md:mx-4 md:block md:max-w-md md:flex-1'
+            : 'relative mx-4 hidden max-w-md flex-1 md:block'
+        }
+      >
         <div className="relative flex items-center">
           <svg className="pointer-events-none absolute left-3 h-4 w-4 text-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="8" />
@@ -232,6 +277,18 @@ export function Topbar({
             className="crm-input w-full py-1.5 pl-9 pr-12 text-xs"
           />
           <span className="crm-subtle absolute right-2.5 hidden rounded px-1.5 py-0.5 text-[11px] text-sub sm:inline">Ctrl K</span>
+          {mobileSearchOpen ? (
+            <button
+              type="button"
+              className="absolute right-2.5 text-xs text-sub hover:text-main md:hidden"
+              onClick={() => {
+                setMobileSearchOpen(false)
+                setSearchOpen(false)
+              }}
+            >
+              Close
+            </button>
+          ) : null}
         </div>
         {searchOpen ? (
           <div className="crm-card absolute left-0 right-0 top-full z-40 mt-2 max-h-80 overflow-y-auto p-1.5 shadow-xl">
@@ -245,6 +302,7 @@ export function Topbar({
                     className="crm-hover flex w-full items-center justify-between p-3 text-left text-xs"
                       onClick={() => {
                         setSearchOpen(false)
+                        setMobileSearchOpen(false)
                         setSearch('')
                         confirmNavigation(() => navigate(hit.href))
                       }}
@@ -264,10 +322,32 @@ export function Topbar({
           </div>
         ) : null}
       </div>
-      <div className="flex items-center space-x-2">
+      <div className="flex shrink-0 items-center space-x-1.5 sm:space-x-2">
+        <Button
+          variant="plain"
+          className="icon-plain md:hidden"
+          aria-label="Search campus"
+          data-tooltip="Search campus"
+          onClick={() => {
+            setMobileSearchOpen((open) => {
+              const next = !open
+              if (next) {
+                setSearchOpen(true)
+                setTimeout(() => searchRef.current?.focus(), 0)
+              }
+              return next
+            })
+          }}
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        </Button>
         <Button
           variant="secondary"
-          className="hidden items-center space-x-1.5 px-2.5 py-1.5 text-xs md:inline-flex"
+          className="inline-flex items-center space-x-1 px-2 py-1.5 text-xs sm:space-x-1.5 sm:px-2.5"
+          aria-label="Toggle USD reference alongside LRD"
           data-tooltip="Show optional USD reference alongside LRD"
           onClick={() => {
             const next = !preferences.showUsd
@@ -280,7 +360,7 @@ export function Topbar({
         </Button>
         <Button
           variant="plain"
-          className="icon-plain"
+          className="icon-plain hidden sm:inline-flex"
           data-tooltip={preferences.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-label="Switch theme"
           onClick={() => {
@@ -291,7 +371,7 @@ export function Topbar({
         >
           {preferences.theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </Button>
-        <div className="relative">
+        <div className="relative hidden sm:block">
           <Button
             ref={appearanceBtnRef}
             variant="plain"
@@ -389,8 +469,27 @@ export function Topbar({
           }}
         />
         {canSeeAudit(role) ? (
-          <Button variant="secondary" className="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs" onClick={() => setAuditOpen(true)}>
+          <Button
+            variant="secondary"
+            className="inline-flex items-center space-x-1.5 px-2 py-1.5 text-xs sm:px-2.5"
+            aria-label="Campus Audit Log"
+            data-tooltip="Campus Audit Log"
+            onClick={() => {
+              setAuditTab('log')
+              setAuditOpen(true)
+            }}
+          >
+            <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3 2" />
+            </svg>
             <span className="hidden sm:inline">Campus Log</span>
+            {auditCount !== null ? (
+              <span className="badge badge-neutral py-0 px-1.5 text-[11px] num-tabular">
+                {auditCount}
+              </span>
+            ) : null}
           </Button>
         ) : null}
         <div className="relative">
@@ -454,6 +553,19 @@ export function Topbar({
                       </div>
                     ))}
                   </div>
+                  <div className="flex items-center justify-between gap-2 sm:hidden">
+                    <span className="text-xs text-sub">Theme</span>
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-xs"
+                      onClick={() => {
+                        const next = preferences.theme === 'dark' ? 'light' : 'dark'
+                        setTheme(next)
+                      }}
+                    >
+                      {preferences.theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
+                    </Button>
+                  </div>
                   <Button
                     variant="secondary"
                     className="w-full px-3 py-1.5 text-xs"
@@ -476,9 +588,7 @@ export function Topbar({
         }}
       />
       <SmsWalletTopUpModal open={topUpOpen} onClose={onTopUpClose} />
-      <Drawer open={auditOpen} title="Campus Log" width="36rem" onClose={() => setAuditOpen(false)}>
-        <EmptyState>No activities yet.</EmptyState>
-      </Drawer>
+      <AuditDrawer open={auditOpen} initialTab={auditTab} onClose={() => setAuditOpen(false)} />
       <ConfirmDialog
         open={pending != null}
         title="Revoke session"

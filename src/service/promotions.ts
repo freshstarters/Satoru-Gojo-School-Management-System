@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient.ts'
+import { apiDownloadBlob, apiRequest, triggerBrowserDownload } from './apiClient.ts'
 
 export type PromotionOutcome = 'promoted' | 'probation' | 'retained' | 'graduated'
 
@@ -134,6 +134,76 @@ export function executePromotions(
     body,
     idempotencyKey,
   })
+}
+
+export type PromotionDecisionRecord = {
+  id: string
+  student_id: string
+  student_code: string
+  student_name: string
+  from_academic_year_id: string
+  from_academic_year_label: string
+  to_academic_year_id: string
+  to_academic_year_label: string
+  from_classroom_id: string | null
+  from_classroom: string | null
+  to_classroom_id: string | null
+  to_classroom: string | null
+  yearly_avg: string | null
+  recommended_outcome: PromotionOutcome
+  recommended_label: string
+  final_outcome: PromotionOutcome
+  final_label: string
+  is_overridden: boolean
+  override_reason: string
+  decided_by_id: string | null
+  decided_by_name: string
+  created_at: string
+}
+
+export type PromotionDecisionListResponse = {
+  count: number
+  next: string | null
+  previous: string | null
+  results: PromotionDecisionRecord[]
+}
+
+export type PromotionDecisionFilters = {
+  from_academic_year?: string
+  to_academic_year?: string
+  outcome?: PromotionOutcome | ''
+  overridden_only?: boolean
+  q?: string
+  page?: number
+  page_size?: number
+}
+
+function decisionQuery(filters: PromotionDecisionFilters) {
+  const query = new URLSearchParams()
+  if (filters.from_academic_year) query.set('from_academic_year', filters.from_academic_year)
+  if (filters.to_academic_year) query.set('to_academic_year', filters.to_academic_year)
+  if (filters.outcome) query.set('outcome', filters.outcome)
+  if (filters.overridden_only) query.set('overridden_only', 'true')
+  if (filters.q) query.set('q', filters.q)
+  if (filters.page) query.set('page', String(filters.page))
+  if (filters.page_size) query.set('page_size', String(filters.page_size))
+  return query.toString()
+}
+
+export function fetchPromotionDecisions(filters: PromotionDecisionFilters = {}) {
+  const qs = decisionQuery(filters)
+  return apiRequest<PromotionDecisionListResponse>(
+    qs ? `/promotions/decisions/?${qs}` : '/promotions/decisions/',
+  )
+}
+
+export async function exportPromotionDecisionsCsv(filters: PromotionDecisionFilters = {}) {
+  const qs = decisionQuery({ ...filters, page: undefined, page_size: undefined })
+  const { blob, filename } = await apiDownloadBlob(
+    qs ? `/promotions/decisions/export.csv?${qs}` : '/promotions/decisions/export.csv',
+    'promotion-decisions.csv',
+  )
+  triggerBrowserDownload(blob, filename)
 }
 
 export function cloneAcademicYearStructure(

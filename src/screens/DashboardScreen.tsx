@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { openAiModalWithSeed } from '../components/ai/aiModalBus.ts'
+import { openAuditDrawer, subscribeAuditChanged } from '../components/audit/auditDrawerBus.ts'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
@@ -9,7 +10,7 @@ import { ErrorState } from '../components/EmptyState.tsx'
 import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
-import { canSeeAi, roleLabel } from '../navigation.ts'
+import { canSeeAi, canSeeAudit, roleLabel } from '../navigation.ts'
 import { runAiAssist, type AiActionType } from '../service/ai.ts'
 import { isApiError } from '../service/apiClient.ts'
 import {
@@ -99,6 +100,22 @@ export function DashboardScreen() {
       })
     return () => {
       cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    function refreshQuietly() {
+      void fetchDashboard()
+        .then((payload) => {
+          setData(payload)
+        })
+        .catch(() => {})
+    }
+    const unsubscribe = subscribeAuditChanged(refreshQuietly)
+    window.addEventListener('focus', refreshQuietly)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('focus', refreshQuietly)
     }
   }, [])
 
@@ -519,6 +536,17 @@ export function DashboardScreen() {
                 {data.audit_headline?.headline || 'No recent audit activity.'}
               </span>
             </div>
+            {canSeeAudit(role) ? (
+              <button
+                type="button"
+                className="ml-2 inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
+                style={{ color: 'var(--brand-text)' }}
+                onClick={() => openAuditDrawer({ tab: 'log' })}
+              >
+                <span>Campus Log</span>
+                <ArrowRightIcon />
+              </button>
+            ) : null}
           </div>
         </Card>
 

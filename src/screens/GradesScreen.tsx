@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
+import { PromotionHistoryPanel } from '../components/grades/PromotionHistoryPanel.tsx'
 import { PromotionWizardModal } from '../components/grades/PromotionWizardModal.tsx'
 import { WaecTrackerPanel } from '../components/waec/WaecTrackerPanel.tsx'
 import { Select } from '../components/Select.tsx'
@@ -729,10 +730,16 @@ export function GradesScreen() {
             tabs={
               isBusinessManager
                 ? [{ id: 'waec', label: 'WAEC / WASSCE Tracker' }]
-                : [
-                    { id: 'gradebook', label: '6-Period Gradebook' },
-                    { id: 'waec', label: 'WAEC / WASSCE Tracker' },
-                  ]
+                : PROMOTION_ROLES.has(role)
+                  ? [
+                      { id: 'gradebook', label: '6-Period Gradebook' },
+                      { id: 'waec', label: 'WAEC / WASSCE Tracker' },
+                      { id: 'promotions', label: 'Promotion History' },
+                    ]
+                  : [
+                      { id: 'gradebook', label: '6-Period Gradebook' },
+                      { id: 'waec', label: 'WAEC / WASSCE Tracker' },
+                    ]
             }
             value={effectiveSubtab}
             onChange={(next) => confirmNavigation(() => setSubtab(next))}
@@ -741,6 +748,10 @@ export function GradesScreen() {
       </div>
 
       {failed ? <ErrorState onRetry={boot}>The gradebook could not be loaded.</ErrorState> : null}
+
+      {!failed && effectiveSubtab === 'promotions' && PROMOTION_ROLES.has(role) ? (
+        <PromotionHistoryPanel years={years} />
+      ) : null}
 
       {!failed && effectiveSubtab === 'waec' ? (
         <WaecTrackerPanel
