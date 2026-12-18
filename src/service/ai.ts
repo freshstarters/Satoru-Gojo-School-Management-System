@@ -12,6 +12,7 @@ export type AiChatMessage = {
 }
 
 export type AiAssistStatus = {
+  assistant_name?: string
   configured: boolean
   provider: string | null
   model: string | null
@@ -22,6 +23,7 @@ export type AiAssistStatus = {
 export type AiAssistRequest = {
   action_type: AiActionType
   prompt?: string
+  pane?: string
   history?: AiChatMessage[]
   sms_mode?: boolean
 }

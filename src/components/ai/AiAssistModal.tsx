@@ -22,7 +22,58 @@ const ACTION_LABELS: Record<AiActionType, string> = {
   daily_briefing: 'Daily School Briefing (Attendance, Timetable, WAEC & Fees)',
   draft_parent_notice: 'Draft Parent Notice / SMS',
   at_risk_summary: 'Grade & At-Risk Student Summary',
-  custom_query: 'Custom School Question',
+  custom_query: 'Ask Gojo Anything',
+}
+
+const PANE_SUGGESTIONS: Record<string, string[]> = {
+  dashboard: [
+    'Who is the Principal and leadership team?',
+    'Give me today’s school-wide briefing.',
+  ],
+  students: [
+    'How many students are currently enrolled and at risk?',
+    'Summarize student distribution across campuses.',
+  ],
+  admissions: [
+    'Summarize the open admissions pipeline by stage.',
+    'How many applicants are awaiting acceptance or enrollment?',
+  ],
+  fees: [
+    'Summarize overdue LRD balances and exam clearance holds.',
+    'Draft a polite fee reminder SMS for parents.',
+  ],
+  classes: [
+    'Which bell slots are currently uncovered?',
+    'Summarize active campuses and divisions.',
+  ],
+  attendance: [
+    'What is today’s locked attendance rate and absence count?',
+    'List students flagged for high absenteeism.',
+  ],
+  grades: [
+    'Summarize Grade & At-Risk students below the pass mark.',
+    'What is our Grade 9 & Grade 12 WAEC readiness status?',
+  ],
+  teachers: [
+    'Who are the Principal, Vice Principals, Registrar, and Business Manager?',
+    'How many active staff and teachers are currently on roster?',
+  ],
+  parents: [
+    'Draft a concise parent notice for upcoming school events.',
+    'How many open parent inquiries need a reply?',
+  ],
+  library: [
+    'Summarize library book availability and overdue loans.',
+    'How many PDF study materials are published?',
+  ],
+  transport: [
+    'Summarize active bus routes, seat capacity, and rider counts.',
+    'Draft a bus route schedule reminder for parents.',
+  ],
+  announcements: [
+    'Summarize published announcements and open parent inquiries.',
+    'What is our current SMS wallet balance?',
+  ],
 }
 
 const MAX_FOLLOW_UPS = 3
@@ -36,56 +87,52 @@ export function AiAssistModal({
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
+  if (!open) return null
+  const modalKey = seed ? `${seed.pane ?? 'global'}-${seed.actionType}-${seed.prompt}` : 'default'
+  return <AiAssistModalContent key={modalKey} seed={seed} onClose={onClose} />
+}
+
+function AiAssistModalContent({
+  seed,
+  onClose,
+}: {
+  seed?: AiModalSeed | null
+  onClose: () => void
+}) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const role = user?.role ?? ''
   const canOpenAnnouncements = role === 'principal' || role === 'registrar'
 
   const [status, setStatus] = useState<AiAssistStatus | null>(null)
-  const [actionType, setActionType] = useState<AiActionType>('daily_briefing')
-  const [prompt, setPrompt] = useState('')
+  const [actionType, setActionType] = useState<AiActionType>(seed?.actionType ?? 'daily_briefing')
+  const [prompt, setPrompt] = useState(seed?.answer ? '' : (seed?.prompt ?? ''))
   const [smsMode, setSmsMode] = useState(true)
-  const [thread, setThread] = useState<AiChatMessage[]>([])
-  const [draftText, setDraftText] = useState('')
+  const [thread, setThread] = useState<AiChatMessage[]>(() =>
+    seed?.answer
+      ? [
+          { role: 'user', content: seed.prompt },
+          { role: 'assistant', content: seed.answer },
+        ]
+      : [],
+  )
+  const [draftText, setDraftText] = useState(
+    seed?.actionType === 'draft_parent_notice' && seed.answer ? seed.answer : '',
+  )
   const [busy, setBusy] = useState(false)
   const [unconfiguredDetail, setUnconfiguredDetail] = useState('')
   const [errorDetail, setErrorDetail] = useState('')
   const [lastMeta, setLastMeta] = useState<{ tokens: number; latencyMs: number; provider: string } | null>(null)
 
   useEffect(() => {
-    if (!open) {
-      setThread([])
-      setPrompt('')
-      setDraftText('')
-      setErrorDetail('')
-      setUnconfiguredDetail('')
-      setLastMeta(null)
-      return
-    }
-
     let cancelled = false
-    setErrorDetail('')
-    setUnconfiguredDetail('')
-
-    if (seed) {
-      setActionType(seed.actionType)
-      setThread([
-        { role: 'user', content: seed.prompt },
-        { role: 'assistant', content: seed.answer },
-      ])
-      if (seed.actionType === 'draft_parent_notice') {
-        setDraftText(seed.answer)
-      }
-      setPrompt('')
-    }
-
     void fetchAiAssistStatus()
       .then((payload) => {
         if (cancelled) return
         setStatus(payload)
         if (!payload.configured) {
           setUnconfiguredDetail(
-            'AI Assist is not configured. Set AI_PROVIDER, AI_API_KEY, and AI_MODEL in the server environment.',
+            'Gojo is not configured. Set AI_PROVIDER, AI_API_KEY, and AI_MODEL in the server environment.',
           )
         }
         if (!seed && payload.allowed_actions.length && !payload.allowed_actions.includes(actionType)) {
@@ -99,7 +146,7 @@ export function AiAssistModal({
     return () => {
       cancelled = true
     }
-  }, [open, seed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seed, actionType])
 
   const allowedActions: AiActionType[] = status?.allowed_actions.length
     ? status.allowed_actions
@@ -108,6 +155,7 @@ export function AiAssistModal({
   const followUpsUsed = Math.max(0, Math.floor(thread.length / 2) - 1)
   const hasConversation = thread.length > 0
   const followUpCapReached = hasConversation && followUpsUsed >= MAX_FOLLOW_UPS
+  const suggestions = PANE_SUGGESTIONS[seed?.pane ?? 'dashboard'] ?? PANE_SUGGESTIONS.dashboard
 
   function handleActionChange(nextAction: AiActionType) {
     setActionType(nextAction)
@@ -126,11 +174,11 @@ export function AiAssistModal({
     setLastMeta(null)
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(overridePrompt?: string) {
     if (busy || followUpCapReached) return
-    const trimmed = prompt.trim()
+    const trimmed = (overridePrompt ?? prompt).trim()
     if (actionType === 'custom_query' && !trimmed) {
-      setErrorDetail('Enter a question for School AI.')
+      setErrorDetail('Enter a question for Gojo.')
       return
     }
     if (hasConversation && !trimmed) {
@@ -144,6 +192,7 @@ export function AiAssistModal({
       const response = await runAiAssist({
         action_type: actionType,
         prompt: trimmed || undefined,
+        pane: seed?.pane,
         history: hasConversation ? thread.slice(-6) : undefined,
         sms_mode: actionType === 'draft_parent_notice' ? smsMode : undefined,
       })
@@ -171,9 +220,9 @@ export function AiAssistModal({
       setPrompt('')
     } catch (err) {
       if (isApiError(err) && (err.status === 503 || err.code === 'ai_not_configured')) {
-        setUnconfiguredDetail(err.detail || 'AI Assist is not configured.')
+        setUnconfiguredDetail(err.detail || 'Gojo is not configured.')
       } else {
-        setErrorDetail(isApiError(err) ? err.detail : 'AI Assist request failed.')
+        setErrorDetail(isApiError(err) ? err.detail : 'Gojo request failed.')
       }
     } finally {
       setBusy(false)
@@ -203,12 +252,13 @@ export function AiAssistModal({
 
   const draftChars = draftText.length
   const draftSegments = countSmsSegments(draftText)
-  const scopeDisplay = user ? `${user.display_name} (${roleLabel(role)})` : roleLabel(role)
+  const scopeRoleName = user?.is_dev ? 'Dev' : roleLabel(role)
+  const scopeDisplay = user ? `${user.display_name} (${scopeRoleName})` : scopeRoleName
 
   return (
     <Modal
-      open={open}
-      title="Gojo School AI Assistant"
+      open
+      title="Gojo"
       onClose={onClose}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
@@ -236,7 +286,7 @@ export function AiAssistModal({
               disabled={busy || followUpCapReached}
               onClick={() => void handleSubmit()}
             >
-              {busy ? 'Thinking…' : hasConversation ? 'Send Follow-up' : 'Run Assistant'}
+              {busy ? 'Thinking…' : hasConversation ? 'Send Follow-up' : 'Ask Gojo'}
             </Button>
           </div>
         </div>
@@ -256,17 +306,35 @@ export function AiAssistModal({
 
         {unconfiguredDetail ? (
           <div className="rounded-lg border border-amber-300/70 bg-amber-50/60 p-3 text-xs text-main dark:border-amber-800 dark:bg-amber-950/30">
-            <div className="font-semibold">AI Assist is not configured</div>
+            <div className="font-semibold">Gojo is not configured</div>
             <p className="mt-1 text-sub">{unconfiguredDetail}</p>
           </div>
         ) : null}
 
         <Select
-          ariaLabel="AI Assist action"
+          ariaLabel="Gojo action"
           value={actionType}
           options={allowedActions.map((item) => ({ value: item, label: ACTION_LABELS[item] }))}
           onChange={(value) => handleActionChange(value as AiActionType)}
         />
+
+        {!hasConversation && actionType === 'custom_query' ? (
+          <div className="flex flex-wrap gap-1.5">
+            {suggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                className="btn-secondary px-2.5 py-1 text-[11px]"
+                onClick={() => {
+                  setPrompt(suggestion)
+                  void handleSubmit(suggestion)
+                }}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {actionType === 'draft_parent_notice' ? (
           <label className="crm-checkbox w-full justify-between p-2.5 crm-subtle">
@@ -292,7 +360,7 @@ export function AiAssistModal({
                 }
               >
                 <span className="mb-0.5 block text-[10px] font-semibold uppercase text-sub">
-                  {item.role === 'user' ? 'Request' : 'School AI'}
+                  {item.role === 'user' ? 'Request' : 'Gojo'}
                 </span>
                 {item.content}
               </div>
@@ -342,7 +410,7 @@ export function AiAssistModal({
                 : hasConversation
                   ? 'Ask a follow-up question or refine the response...'
                   : actionType === 'custom_query'
-                    ? 'Ask a question about your scoped school metrics...'
+                    ? 'Ask Gojo about your school, leadership, fees, attendance, or operations...'
                     : actionType === 'draft_parent_notice'
                       ? 'Optional topic (e.g., Period 2 fee clearance deadline on Friday)...'
                       : 'Optional focus note (leave blank for full summary)...'
