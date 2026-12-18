@@ -273,6 +273,8 @@ export function canSeeSmsWallet(role: string) {
 
 export function roleLabel(role: string) {
   switch (role) {
+    case 'platform_super_admin':
+      return 'Dev'
     case 'principal':
       return 'Principal'
     case 'vice_principal_instruction':

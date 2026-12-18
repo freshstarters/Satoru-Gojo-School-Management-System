@@ -5,7 +5,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
-import { canSeeAi, canSeeAudit, dashboardTitle, roleLabel, type Pane } from '../navigation.ts'
+import { canSeeAudit, dashboardTitle, roleLabel, type Pane } from '../navigation.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
 import { fetchSessions, isApiError, refreshSession, revokeSession, type BrowserSession } from '../service/apiClient.ts'
 import { fetchSearch, type SearchHit } from '../service/search.ts'
@@ -19,6 +19,7 @@ import { ArrowRightIcon } from './Icons.tsx'
 import { Select } from './Select.tsx'
 import { MenuButton } from './Sidebar.tsx'
 import { AiAssistModal } from './ai/AiAssistModal.tsx'
+import { GojoAiButton } from './ai/GojoAiButton.tsx'
 import { subscribeAiModalOpen, type AiModalSeed } from './ai/aiModalBus.ts'
 import { SmsWalletTopUpModal } from './announcements/SmsWalletTopUpModal.tsx'
 
@@ -40,7 +41,8 @@ export function Topbar({
   const { confirmNavigation } = useUnsavedGuard()
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const appearanceWrapRef = useRef<HTMLDivElement>(null)
+  const appearanceBtnRef = useRef<HTMLButtonElement>(null)
+  const appearancePopoverRef = useRef<HTMLDivElement>(null)
   const accountRef = useRef<HTMLButtonElement>(null)
   const accountMenuRef = useRef<HTMLDivElement>(null)
   const [search, setSearch] = useState('')
@@ -49,6 +51,7 @@ export function Topbar({
   const [searchStatus, setSearchStatus] = useState('')
   const [searchBusy, setSearchBusy] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [appearanceBox, setAppearanceBox] = useState<{ top: number; right: number } | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuBox, setMenuBox] = useState<{ top: number; right: number } | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
@@ -89,7 +92,12 @@ export function Topbar({
       if (searchOpen && searchWrapRef.current && !searchWrapRef.current.contains(target)) {
         setSearchOpen(false)
       }
-      if (appearanceOpen && appearanceWrapRef.current && !appearanceWrapRef.current.contains(target)) {
+      if (
+        appearanceOpen &&
+        appearanceBtnRef.current &&
+        !appearanceBtnRef.current.contains(target) &&
+        (!appearancePopoverRef.current || !appearancePopoverRef.current.contains(target))
+      ) {
         setAppearanceOpen(false)
       }
       if (
@@ -283,83 +291,109 @@ export function Topbar({
         >
           {preferences.theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </Button>
-        <div ref={appearanceWrapRef} className="relative">
-          <Button variant="plain" aria-label="Appearance" data-tooltip="Appearance" onClick={() => setAppearanceOpen((open) => !open)}>
-            <PaletteIcon />
-          </Button>
-          {appearanceOpen ? (
-            <div className="crm-card absolute right-0 z-40 mt-2 w-72 space-y-4 p-4 shadow-xl">
-              <div className="flex items-center justify-between border-b crm-border pb-2.5">
-                <span className="text-xs font-semibold text-main">Campus Theme Tokens</span>
-                <button type="button" className="text-xs text-sub" onClick={() => setAppearanceOpen(false)} aria-label="Close appearance">
-                  Close
-                </button>
-              </div>
-              <div>
-                <p className="mb-1.5 text-[11px] font-medium text-sub">Surface Mode</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="secondary" className={`py-1.5 text-xs font-medium ${preferences.theme === 'light' ? 'border-blue-500' : ''}`} onClick={() => setTheme('light')}>
-                    Light
-                  </Button>
-                  <Button variant="secondary" className={`py-1.5 text-xs font-medium ${preferences.theme === 'dark' ? 'border-blue-500' : ''}`} onClick={() => setTheme('dark')}>
-                    Dark
-                  </Button>
-                </div>
-              </div>
-              <div>
-                <p className="mb-1.5 text-[11px] font-medium text-sub">Brand Accent</p>
-                <div className="grid grid-cols-4 gap-2">
-                  {(['blue', 'slate', 'emerald', 'indigo'] as AccentName[]).map((accent) => (
-                    <button
-                      key={accent}
-                      type="button"
-                      className="flex items-center justify-center space-x-1 rounded border crm-border px-2 py-1.5 text-xs font-medium text-main"
-                      onClick={() => {
-                        setAccent(accent)
-                        pushToast(`Updated brand accent to ${accent}.`, 'info')
-                      }}
-                    >
-                      <span className={`h-2.5 w-2.5 rounded-full ${accentDot[accent]}`} />
-                      <span className="capitalize">{accent === 'emerald' ? 'Green' : accent}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <Select
-                ariaLabel="Typography"
-                value={preferences.font}
-                options={[
-                  { value: 'inter', label: 'Inter (Standard Sans)' },
-                  { value: 'jakarta', label: 'Plus Jakarta Sans' },
-                  { value: 'system', label: 'System UI' },
-                ]}
-                onChange={(value) => {
-                  setFont(value as FontName)
-                  pushToast('Updated campus typography.', 'info')
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
-        {canSeeAi(role) ? (
+        <div className="relative">
           <Button
-            variant="secondary"
-            className="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs"
+            ref={appearanceBtnRef}
+            variant="plain"
+            className="icon-plain"
+            aria-label="Appearance"
+            aria-expanded={appearanceOpen}
+            data-tooltip="Appearance"
             onClick={() => {
-              setAiSeed(null)
-              setAiOpen(true)
+              const rect = appearanceBtnRef.current?.getBoundingClientRect()
+              if (rect) {
+                setAppearanceBox({ top: rect.bottom + 8, right: Math.max(12, window.innerWidth - rect.right) })
+              }
+              setAppearanceOpen((open) => !open)
             }}
           >
-            <span className="hidden sm:inline">School AI</span>
-            <span className="sm:hidden">AI</span>
+            <PaletteIcon />
           </Button>
-        ) : null}
+          {appearanceOpen && appearanceBox
+            ? createPortal(
+                <div
+                  ref={appearancePopoverRef}
+                  className="crm-card fixed z-50 w-72 space-y-4 p-4 shadow-xl"
+                  style={{ top: appearanceBox.top, right: appearanceBox.right }}
+                >
+                  <div className="flex items-center justify-between border-b crm-border pb-2.5">
+                    <span className="text-xs font-semibold text-main">Campus Theme Tokens</span>
+                    <button type="button" className="text-xs text-sub hover:text-main" onClick={() => setAppearanceOpen(false)} aria-label="Close appearance">
+                      Close
+                    </button>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-medium text-sub">Surface Mode</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        variant="secondary"
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium ${preferences.theme === 'light' ? 'border-blue-500' : ''}`}
+                        onClick={() => setTheme('light')}
+                      >
+                        <SunIcon className="h-3.5 w-3.5" />
+                        <span>Light</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        className={`inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium ${preferences.theme === 'dark' ? 'border-blue-500' : ''}`}
+                        onClick={() => setTheme('dark')}
+                      >
+                        <MoonIcon className="h-3.5 w-3.5" />
+                        <span>Dark</span>
+                      </Button>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-medium text-sub">Brand Accent</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {(['blue', 'slate', 'emerald', 'indigo'] as AccentName[]).map((accent) => (
+                        <button
+                          key={accent}
+                          type="button"
+                          className="flex items-center justify-center space-x-1 rounded border crm-border px-2 py-1.5 text-xs font-medium text-main"
+                          onClick={() => {
+                            setAccent(accent)
+                            pushToast(`Updated brand accent to ${accent}.`, 'info')
+                          }}
+                        >
+                          <span className={`h-2.5 w-2.5 rounded-full ${accentDot[accent]}`} />
+                          <span className="capitalize">{accent === 'emerald' ? 'Green' : accent}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Select
+                    ariaLabel="Typography"
+                    value={preferences.font}
+                    options={[
+                      { value: 'inter', label: 'Inter (Standard Sans)' },
+                      { value: 'jakarta', label: 'Plus Jakarta Sans' },
+                      { value: 'system', label: 'System UI' },
+                    ]}
+                    onChange={(value) => {
+                      setFont(value as FontName)
+                      pushToast('Updated campus typography.', 'info')
+                    }}
+                  />
+                </div>,
+                document.body,
+              )
+            : null}
+        </div>
+        <GojoAiButton
+          pane={pane?.id ?? 'dashboard'}
+          tooltip="Ask Gojo"
+          onOpen={() => {
+            setAiSeed(null)
+            setAiOpen(true)
+          }}
+        />
         {canSeeAudit(role) ? (
           <Button variant="secondary" className="flex items-center space-x-1.5 px-2.5 py-1.5 text-xs" onClick={() => setAuditOpen(true)}>
             <span className="hidden sm:inline">Campus Log</span>
           </Button>
         ) : null}
-        <div ref={appearanceWrapRef} className="relative">
+        <div className="relative">
           <Button
             ref={accountRef}
             variant="secondary"
@@ -393,7 +427,7 @@ export function Topbar({
                     <div className="min-w-0 space-y-0.5">
                       <p className="block truncate text-xs font-semibold leading-snug text-main">{user.display_name}</p>
                       <p className="block truncate text-[11px] leading-snug text-sub">{user.email}</p>
-                      <p className="block text-[11px] leading-snug text-sub">{roleLabel(user.role)}</p>
+                      <p className="block text-[11px] leading-snug text-sub">{user.is_dev ? 'Dev' : roleLabel(user.role)}</p>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -465,20 +499,26 @@ const accentDot: Record<AccentName, string> = {
   indigo: 'bg-indigo-600',
 }
 
-function MoonIcon() {
+function MoonIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
     </svg>
   )
 }
 
-function SunIcon() {
+function SunIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <circle cx="12" cy="12" r="5" />
       <line x1="12" y1="1" x2="12" y2="3" />
       <line x1="12" y1="21" x2="12" y2="23" />
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+      <line x1="1" y1="12" x2="3" y2="12" />
+      <line x1="21" y1="12" x2="23" y2="12" />
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
     </svg>
   )
 }

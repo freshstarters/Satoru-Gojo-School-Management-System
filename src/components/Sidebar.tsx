@@ -92,10 +92,7 @@ export function Sidebar({
   }, [user.role])
 
   useEffect(() => {
-    if (!showWallet) {
-      setWallet(null)
-      return
-    }
+    if (!showWallet) return
     let cancelled = false
     const loadWallet = () => {
       void fetchSmsWallet()

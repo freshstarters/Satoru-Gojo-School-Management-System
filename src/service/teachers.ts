@@ -31,6 +31,7 @@ export type StaffRecord = {
   employment_status_label: string
   portal_status: string
   user_id: string | null
+  avatar_url?: string | null
   homerooms: StaffHomeroom[]
   subjects: StaffSubject[]
   updated_at: string

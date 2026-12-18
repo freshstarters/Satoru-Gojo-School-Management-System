@@ -32,6 +32,7 @@ export type GuardianRecord = {
   portal_status: string
   portal_username: string
   user_id: string | null
+  avatar_url?: string | null
   children: GuardianChild[]
   linked_children_count: number
   family_balance_lrd?: number | null

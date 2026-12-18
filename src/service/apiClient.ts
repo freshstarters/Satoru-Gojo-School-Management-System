@@ -42,6 +42,7 @@ export type PublicUser = {
   app_scope: string
   tenant_slug: string
   role: string
+  is_dev?: boolean
   display_name: string
   avatar_url?: string | null
   account: string
