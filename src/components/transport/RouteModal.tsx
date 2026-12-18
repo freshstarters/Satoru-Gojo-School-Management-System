@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
@@ -24,7 +24,19 @@ function emptyStop(): StopDraft {
   return { stop_name: '', pickup_time: '', dropoff_time: '' }
 }
 
-export function RouteModal({
+export function RouteModal(props: {
+  open: boolean
+  route: BusRouteRecord | BusRouteDetailRecord | null
+  campuses: CampusRecord[]
+  defaultCampusId?: string
+  onClose: () => void
+  onSaved: (saved: BusRouteDetailRecord) => void
+}) {
+  if (!props.open) return null
+  return <RouteModalContent key={props.route?.id ?? 'new'} {...props} />
+}
+
+function RouteModalContent({
   open,
   route,
   campuses,
@@ -40,58 +52,30 @@ export function RouteModal({
   onSaved: (saved: BusRouteDetailRecord) => void
 }) {
   const isEdit = Boolean(route)
-  const [campusId, setCampusId] = useState('')
-  const [code, setCode] = useState('')
-  const [name, setName] = useState('')
-  const [vehiclePlate, setVehiclePlate] = useState('')
-  const [seatCapacity, setSeatCapacity] = useState('30')
-  const [driverName, setDriverName] = useState('')
-  const [driverPhone, setDriverPhone] = useState('')
-  const [conductorName, setConductorName] = useState('')
-  const [conductorPhone, setConductorPhone] = useState('')
-  const [isActive, setIsActive] = useState(true)
-  const [stops, setStops] = useState<StopDraft[]>([emptyStop()])
+  const [campusId, setCampusId] = useState(
+    route ? route.campus_id : (defaultCampusId || campuses[0]?.id || ''),
+  )
+  const [code, setCode] = useState(route?.code ?? '')
+  const [name, setName] = useState(route?.name ?? '')
+  const [vehiclePlate, setVehiclePlate] = useState(route?.vehicle_plate ?? '')
+  const [seatCapacity, setSeatCapacity] = useState(route ? String(route.seat_capacity) : '30')
+  const [driverName, setDriverName] = useState(route?.driver_name ?? '')
+  const [driverPhone, setDriverPhone] = useState(route?.driver_phone ?? '')
+  const [conductorName, setConductorName] = useState(route?.conductor_name || '')
+  const [conductorPhone, setConductorPhone] = useState(route?.conductor_phone || '')
+  const [isActive, setIsActive] = useState(route ? route.is_active : true)
+  const [stops, setStops] = useState<StopDraft[]>(() =>
+    route?.stops && route.stops.length > 0
+      ? route.stops.map((s) => ({
+          id: s.id,
+          stop_name: s.stop_name,
+          pickup_time: s.pickup_time ?? '',
+          dropoff_time: s.dropoff_time ?? '',
+        }))
+      : [emptyStop()],
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setError('')
-    if (route) {
-      setCampusId(route.campus_id)
-      setCode(route.code)
-      setName(route.name)
-      setVehiclePlate(route.vehicle_plate)
-      setSeatCapacity(String(route.seat_capacity))
-      setDriverName(route.driver_name)
-      setDriverPhone(route.driver_phone)
-      setConductorName(route.conductor_name || '')
-      setConductorPhone(route.conductor_phone || '')
-      setIsActive(route.is_active)
-      const initialStops =
-        route.stops && route.stops.length > 0
-          ? route.stops.map((s) => ({
-              id: s.id,
-              stop_name: s.stop_name,
-              pickup_time: s.pickup_time ?? '',
-              dropoff_time: s.dropoff_time ?? '',
-            }))
-          : [emptyStop()]
-      setStops(initialStops)
-    } else {
-      setCampusId(defaultCampusId || campuses[0]?.id || '')
-      setCode('')
-      setName('')
-      setVehiclePlate('')
-      setSeatCapacity('30')
-      setDriverName('')
-      setDriverPhone('')
-      setConductorName('')
-      setConductorPhone('')
-      setIsActive(true)
-      setStops([emptyStop()])
-    }
-  }, [open, route, campuses, defaultCampusId])
 
   function updateStop(index: number, patch: Partial<StopDraft>) {
     setStops((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)))

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
@@ -18,40 +18,50 @@ const RELATIONSHIPS = [
   { value: 'other', label: 'Other' },
 ]
 
-export function EnrollApplicantModal({
+export function EnrollApplicantModal(props: {
+  open: boolean
+  applicant: AdmissionApplicantDetail | null
+  onClose: () => void
+  onEnrolled: (updated: AdmissionApplicantDetail) => void
+}) {
+  if (!props.open || !props.applicant) return null
+  return (
+    <EnrollApplicantModalContent
+      key={props.applicant.id}
+      open={props.open}
+      applicant={props.applicant}
+      onClose={props.onClose}
+      onEnrolled={props.onEnrolled}
+    />
+  )
+}
+
+function EnrollApplicantModalContent({
   open,
   applicant,
   onClose,
   onEnrolled,
 }: {
   open: boolean
-  applicant: AdmissionApplicantDetail | null
+  applicant: AdmissionApplicantDetail
   onClose: () => void
   onEnrolled: (updated: AdmissionApplicantDetail) => void
 }) {
   const preferences = usePreferences()
   const profile = useSchoolProfile()
-  const [classroomId, setClassroomId] = useState('')
+  const firstAvailable =
+    applicant.classrooms.find((c) => !c.is_full) ?? applicant.classrooms[0]
+  const [classroomId, setClassroomId] = useState(firstAvailable?.id ?? '')
   const [relationship, setRelationship] = useState('guardian')
-  const [guardianMode, setGuardianMode] = useState<'link' | 'create'>('link')
-  const [tuitionLrd, setTuitionLrd] = useState('0')
-  const [registrationLrd, setRegistrationLrd] = useState('0')
+  const [guardianMode, setGuardianMode] = useState<'link' | 'create'>(
+    applicant.matched_guardian ? 'link' : 'create',
+  )
+  const [tuitionLrd, setTuitionLrd] = useState(String(applicant.default_fees.tuition_lrd))
+  const [registrationLrd, setRegistrationLrd] = useState(
+    String(applicant.default_fees.registration_id_lrd),
+  )
   const [submitting, setSubmitting] = useState(false)
   const [errorText, setErrorText] = useState('')
-
-  useEffect(() => {
-    if (!open || !applicant) return
-    const firstAvailable =
-      applicant.classrooms.find((c) => !c.is_full) ?? applicant.classrooms[0]
-    setClassroomId(firstAvailable?.id ?? '')
-    setRelationship('guardian')
-    setGuardianMode(applicant.matched_guardian ? 'link' : 'create')
-    setTuitionLrd(String(applicant.default_fees.tuition_lrd))
-    setRegistrationLrd(String(applicant.default_fees.registration_id_lrd))
-    setErrorText('')
-  }, [open, applicant])
-
-  if (!applicant) return null
 
   const needsAcceptShortcut = applicant.stage !== 'accepted'
   const selectedClassroom = applicant.classrooms.find((c) => c.id === classroomId)

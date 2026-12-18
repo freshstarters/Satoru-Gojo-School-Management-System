@@ -21,7 +21,18 @@ function defaultDueDate() {
   return isoDate(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate())
 }
 
-export function IssueLoanModal({
+export function IssueLoanModal(props: {
+  open: boolean
+  books: LibraryBookRecord[]
+  initialBook: LibraryBookRecord | null
+  onClose: () => void
+  onIssued: () => void
+}) {
+  if (!props.open) return null
+  return <IssueLoanModalContent key={props.initialBook?.id ?? 'default'} {...props} />
+}
+
+function IssueLoanModalContent({
   open,
   books,
   initialBook,
@@ -34,22 +45,22 @@ export function IssueLoanModal({
   onClose: () => void
   onIssued: () => void
 }) {
-  const [bookId, setBookId] = useState('')
-  const [borrowerType, setBorrowerType] = useState<'student' | 'staff'>('student')
-  const [borrowerId, setBorrowerId] = useState('')
-  const [dueDate, setDueDate] = useState('')
-  const [notes, setNotes] = useState('')
-  const [students, setStudents] = useState<StudentRecord[]>([])
-  const [staff, setStaff] = useState<StaffRecord[]>([])
-  const [overdueBorrowerIds, setOverdueBorrowerIds] = useState<Map<string, number>>(new Map())
-  const [loadingBorrowers, setLoadingBorrowers] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
   const availableBooks = useMemo(
     () => books.filter((b) => b.available_copies > 0),
     [books],
   )
+
+  const [bookId, setBookId] = useState(initialBook?.id ?? availableBooks[0]?.id ?? '')
+  const [borrowerType, setBorrowerType] = useState<'student' | 'staff'>('student')
+  const [borrowerId, setBorrowerId] = useState('')
+  const [dueDate, setDueDate] = useState(defaultDueDate)
+  const [notes, setNotes] = useState('')
+  const [students, setStudents] = useState<StudentRecord[]>([])
+  const [staff, setStaff] = useState<StaffRecord[]>([])
+  const [overdueBorrowerIds, setOverdueBorrowerIds] = useState<Map<string, number>>(new Map())
+  const [loadingBorrowers, setLoadingBorrowers] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   const selectedBook = useMemo(
     () => books.find((b) => b.id === bookId) ?? initialBook ?? null,
@@ -57,16 +68,7 @@ export function IssueLoanModal({
   )
 
   useEffect(() => {
-    if (!open) return
-    setError('')
-    setBookId(initialBook?.id ?? availableBooks[0]?.id ?? '')
-    setBorrowerType('student')
-    setBorrowerId('')
-    setDueDate(defaultDueDate())
-    setNotes('')
-
     let cancelled = false
-    setLoadingBorrowers(true)
     Promise.all([
       fetchStudents({ page: 1, page_size: 100 }),
       fetchTeachers({ page: 1, page_size: 100 }),

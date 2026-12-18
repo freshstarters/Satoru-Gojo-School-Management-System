@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { isApiError } from '../../service/apiClient.ts'
 import {
@@ -36,8 +36,23 @@ function toLocalWall(iso: string | null) {
   return match ? match[1] : ''
 }
 
-export function AnnouncementFormModal({
-  open,
+export function AnnouncementFormModal(props: {
+  open: boolean
+  editing: AnnouncementRecord | null
+  initialBody?: string
+  initialSmsMode?: boolean
+  campuses: CampusRecord[]
+  gradeLevels: GradeLevel[]
+  whatsappConfigured: boolean
+  onClose: () => void
+  onSaved: (record: AnnouncementRecord) => void
+}) {
+  if (!props.open) return null
+  const key = `${props.editing?.id ?? 'new'}-${props.initialSmsMode ? 'sms' : 'std'}`
+  return <AnnouncementFormModalContent key={key} {...props} />
+}
+
+function AnnouncementFormModalContent({
   editing,
   initialBody,
   initialSmsMode,
@@ -57,19 +72,6 @@ export function AnnouncementFormModal({
   onClose: () => void
   onSaved: (record: AnnouncementRecord) => void
 }) {
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [audienceType, setAudienceType] = useState<AnnouncementAudienceType>('parents_only')
-  const [targetCampusId, setTargetCampusId] = useState('')
-  const [targetDivisionId, setTargetDivisionId] = useState('')
-  const [targetGradeId, setTargetGradeId] = useState('')
-  const [channels, setChannels] = useState<AnnouncementChannel[]>(['IN_APP', 'SMS'])
-  const [whatsappTemplateName, setWhatsappTemplateName] = useState('')
-  const [scheduleEnabled, setScheduleEnabled] = useState(false)
-  const [scheduledFor, setScheduledFor] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
   const divisions = useMemo(() => {
     const map = new Map<string, string>()
     for (const grade of gradeLevels) {
@@ -80,33 +82,38 @@ export function AnnouncementFormModal({
     return Array.from(map.entries()).map(([id, name]) => ({ value: id, label: name }))
   }, [gradeLevels])
 
-  useEffect(() => {
-    if (!open) return
-    setError('')
-    if (editing) {
-      setTitle(editing.title)
-      setBody(editing.body)
-      setAudienceType(editing.audience_type)
-      setTargetCampusId(editing.target_campus_id ?? campuses[0]?.id ?? '')
-      setTargetDivisionId(editing.target_division_id ?? divisions[0]?.value ?? '')
-      setTargetGradeId(editing.target_grade_id ?? gradeLevels[0]?.id ?? '')
-      setChannels(editing.channels.length ? editing.channels : ['IN_APP'])
-      setWhatsappTemplateName(editing.whatsapp_template_name ?? '')
-      setScheduleEnabled(Boolean(editing.scheduled_for))
-      setScheduledFor(toLocalWall(editing.scheduled_for))
-    } else {
-      setTitle('')
-      setBody(initialBody ?? '')
-      setAudienceType('parents_only')
-      setTargetCampusId(campuses[0]?.id ?? '')
-      setTargetDivisionId(divisions[0]?.value ?? '')
-      setTargetGradeId(gradeLevels[0]?.id ?? '')
-      setChannels(initialSmsMode === false ? ['IN_APP'] : ['IN_APP', 'SMS'])
-      setWhatsappTemplateName('')
-      setScheduleEnabled(false)
-      setScheduledFor('')
-    }
-  }, [open, editing, initialBody, initialSmsMode, campuses, divisions, gradeLevels])
+  const [title, setTitle] = useState(editing?.title ?? '')
+  const [body, setBody] = useState(editing ? editing.body : (initialBody ?? ''))
+  const [audienceType, setAudienceType] = useState<AnnouncementAudienceType>(
+    editing?.audience_type ?? 'parents_only',
+  )
+  const [targetCampusId, setTargetCampusId] = useState(
+    editing?.target_campus_id ?? campuses[0]?.id ?? '',
+  )
+  const [targetDivisionId, setTargetDivisionId] = useState(
+    editing?.target_division_id ?? divisions[0]?.value ?? '',
+  )
+  const [targetGradeId, setTargetGradeId] = useState(
+    editing?.target_grade_id ?? gradeLevels[0]?.id ?? '',
+  )
+  const [channels, setChannels] = useState<AnnouncementChannel[]>(
+    editing
+      ? editing.channels.length
+        ? editing.channels
+        : ['IN_APP']
+      : initialSmsMode === false
+        ? ['IN_APP']
+        : ['IN_APP', 'SMS'],
+  )
+  const [whatsappTemplateName, setWhatsappTemplateName] = useState(
+    editing?.whatsapp_template_name ?? '',
+  )
+  const [scheduleEnabled, setScheduleEnabled] = useState(Boolean(editing?.scheduled_for))
+  const [scheduledFor, setScheduledFor] = useState(
+    editing ? toLocalWall(editing.scheduled_for) : '',
+  )
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   const combinedSms = `${title.trim()}: ${body.trim()}`.trim()
   const segments = smsSegments(combinedSms)
@@ -169,7 +176,7 @@ export function AnnouncementFormModal({
 
   return (
     <Modal
-      open={open}
+      open
       title={editing ? 'Edit Announcement' : 'New Announcement'}
       subtitle="Draft, target, and optionally schedule a multi-channel notice."
       maxWidthClass="max-w-lg"

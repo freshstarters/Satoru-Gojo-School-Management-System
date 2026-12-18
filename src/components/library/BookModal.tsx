@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -11,7 +11,20 @@ import { Button } from '../Button.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
 
-export function BookModal({
+export function BookModal(props: {
+  open: boolean
+  book: LibraryBookRecord | null
+  campuses: CampusRecord[]
+  gradeLevels: GradeLevel[]
+  defaultCampusId?: string
+  onClose: () => void
+  onSaved: () => void
+}) {
+  if (!props.open) return null
+  return <BookModalContent key={props.book?.id ?? 'new'} {...props} />
+}
+
+function BookModalContent({
   open,
   book,
   campuses,
@@ -29,40 +42,18 @@ export function BookModal({
   onSaved: () => void
 }) {
   const isEdit = book !== null
-  const [campusId, setCampusId] = useState('')
-  const [code, setCode] = useState('')
-  const [title, setTitle] = useState('')
-  const [author, setAuthor] = useState('')
-  const [subject, setSubject] = useState('')
-  const [gradeLevelId, setGradeLevelId] = useState('')
-  const [totalCopies, setTotalCopies] = useState('10')
-  const [shelfLocation, setShelfLocation] = useState('')
+  const [campusId, setCampusId] = useState(
+    book ? book.campus_id : (defaultCampusId || campuses[0]?.id || ''),
+  )
+  const [code, setCode] = useState(book?.code ?? '')
+  const [title, setTitle] = useState(book?.title ?? '')
+  const [author, setAuthor] = useState(book?.author ?? '')
+  const [subject, setSubject] = useState(book?.subject ?? '')
+  const [gradeLevelId, setGradeLevelId] = useState(book?.grade_level_id ?? '')
+  const [totalCopies, setTotalCopies] = useState(book ? String(book.total_copies) : '10')
+  const [shelfLocation, setShelfLocation] = useState(book?.shelf_location ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setError('')
-    if (book) {
-      setCampusId(book.campus_id)
-      setCode(book.code)
-      setTitle(book.title)
-      setAuthor(book.author)
-      setSubject(book.subject)
-      setGradeLevelId(book.grade_level_id ?? '')
-      setTotalCopies(String(book.total_copies))
-      setShelfLocation(book.shelf_location)
-    } else {
-      setCampusId(defaultCampusId || campuses[0]?.id || '')
-      setCode('')
-      setTitle('')
-      setAuthor('')
-      setSubject('')
-      setGradeLevelId('')
-      setTotalCopies('10')
-      setShelfLocation('')
-    }
-  }, [open, book, campuses, defaultCampusId])
 
   async function submit() {
     setBusy(true)

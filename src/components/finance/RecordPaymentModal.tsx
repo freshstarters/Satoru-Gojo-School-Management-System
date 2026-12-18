@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
@@ -20,7 +20,27 @@ const METHOD_OPTIONS = [
   { value: 'cash', label: 'Campus Cash Desk' },
 ]
 
-export function RecordPaymentModal({
+export function RecordPaymentModal(props: {
+  open: boolean
+  invoice: StudentInvoiceRecord | null
+  activeFxRate: number
+  onClose: () => void
+  onRecorded: (receipt: PaymentReceiptRecord) => void
+}) {
+  if (!props.open || !props.invoice) return null
+  return (
+    <RecordPaymentModalContent
+      key={props.invoice.id}
+      open={props.open}
+      invoice={props.invoice}
+      activeFxRate={props.activeFxRate}
+      onClose={props.onClose}
+      onRecorded={props.onRecorded}
+    />
+  )
+}
+
+function RecordPaymentModalContent({
   open,
   invoice,
   activeFxRate,
@@ -28,14 +48,16 @@ export function RecordPaymentModal({
   onRecorded,
 }: {
   open: boolean
-  invoice: StudentInvoiceRecord | null
+  invoice: StudentInvoiceRecord
   activeFxRate: number
   onClose: () => void
   onRecorded: (receipt: PaymentReceiptRecord) => void
 }) {
   const [currency, setCurrency] = useState<'LRD' | 'USD'>('LRD')
-  const [amount, setAmount] = useState('')
-  const [fxOverride, setFxOverride] = useState('')
+  const [amount, setAmount] = useState(
+    invoice.balance_lrd != null && invoice.balance_lrd > 0 ? String(invoice.balance_lrd) : '',
+  )
+  const [fxOverride, setFxOverride] = useState(String(activeFxRate || 192))
   const [method, setMethod] = useState<'cash' | 'bank_deposit' | 'lonestar_mtn_momo' | 'orange_money'>('lonestar_mtn_momo')
   const [bankName, setBankName] = useState('')
   const [reference, setReference] = useState('')
@@ -44,22 +66,6 @@ export function RecordPaymentModal({
   const [allowOverpayment, setAllowOverpayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open || !invoice) return
-    setCurrency('LRD')
-    setAmount(invoice.balance_lrd != null && invoice.balance_lrd > 0 ? String(invoice.balance_lrd) : '')
-    setFxOverride(String(activeFxRate || 192))
-    setMethod('lonestar_mtn_momo')
-    setBankName('')
-    setReference('')
-    setPaidDate(new Date().toISOString().slice(0, 10))
-    setNotes('')
-    setAllowOverpayment(false)
-    setError('')
-  }, [open, invoice, activeFxRate])
-
-  if (!invoice) return null
 
   const numericAmount = Number(amount)
   const effectiveFx = Number(fxOverride) > 0 ? Number(fxOverride) : activeFxRate || 192

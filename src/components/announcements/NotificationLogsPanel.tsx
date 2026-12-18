@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { isApiError } from '../../service/apiClient.ts'
 import {
   fetchNotificationLogs,
@@ -50,22 +50,25 @@ export function NotificationLogsPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const payload = await fetchNotificationLogs({ channel, status, search })
-      setLogs(payload.results)
-    } catch (err) {
-      setError(isApiError(err) ? err.detail : 'Unable to load notification logs.')
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    void fetchNotificationLogs({ channel, status, search })
+      .then((payload) => {
+        if (cancelled) return
+        setLogs(payload.results)
+        setError('')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setError(isApiError(err) ? err.detail : 'Unable to load notification logs.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
   }, [channel, status, search])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   const hasFilters = Boolean(channel || status || search)
 

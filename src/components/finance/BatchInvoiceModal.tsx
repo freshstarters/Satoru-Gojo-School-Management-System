@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
@@ -9,7 +9,19 @@ import { isApiError } from '../../service/apiClient.ts'
 import { generateBatchInvoices } from '../../service/finance.ts'
 import type { CampusRecord } from '../../service/settings.ts'
 
-export function BatchInvoiceModal({
+export function BatchInvoiceModal(props: {
+  open: boolean
+  academicYearId: string
+  academicYearLabel: string
+  campuses: CampusRecord[]
+  onClose: () => void
+  onCompleted: () => void
+}) {
+  if (!props.open) return null
+  return <BatchInvoiceModalContent {...props} />
+}
+
+function BatchInvoiceModalContent({
   open,
   academicYearId,
   academicYearLabel,
@@ -29,14 +41,6 @@ export function BatchInvoiceModal({
   const [dueDate, setDueDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setCampusId('')
-    setSession('')
-    setDueDate('')
-    setError('')
-  }, [open])
 
   async function submit() {
     setBusy(true)

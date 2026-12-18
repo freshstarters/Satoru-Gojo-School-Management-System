@@ -71,27 +71,37 @@ export function ParentInquiriesPanel({
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
 
-  const load = useCallback(async () => {
+  const [reloadKey, setReloadKey] = useState(0)
+  const load = useCallback(() => {
     setLoading(true)
     setError('')
-    try {
-      const payload = await fetchInquiries({
-        search,
-        status: statusFilter,
-        category: categoryFilter,
-      })
-      setItems(payload.results)
-      onUnreadChange(payload.unread_count)
-    } catch (err) {
-      setError(isApiError(err) ? err.detail : 'Unable to load parent inquiries.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, statusFilter, categoryFilter, onUnreadChange])
+    setReloadKey((k) => k + 1)
+  }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    let cancelled = false
+    void fetchInquiries({
+      search,
+      status: statusFilter,
+      category: categoryFilter,
+    })
+      .then((payload) => {
+        if (cancelled) return
+        setItems(payload.results)
+        onUnreadChange(payload.unread_count)
+        setError('')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setError(isApiError(err) ? err.detail : 'Unable to load parent inquiries.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [search, statusFilter, categoryFilter, onUnreadChange, reloadKey])
 
   async function openInquiry(row: ParentInquiryRecord) {
     try {

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Badge, type BadgeTone } from '../Badge.tsx'
+import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { Drawer } from '../Drawer.tsx'
@@ -15,6 +15,7 @@ import {
 } from '../../service/admissions.ts'
 import { isApiError } from '../../service/apiClient.ts'
 import { formatLrd } from '../../utils/money.ts'
+import { stageTone } from './admissionsBadges.ts'
 
 const STAGE_OPTIONS: { value: AdmissionStage; label: string }[] = [
   { value: 'inquiry', label: 'Inquiry' },
@@ -25,26 +26,21 @@ const STAGE_OPTIONS: { value: AdmissionStage; label: string }[] = [
   { value: 'declined', label: 'Declined' },
 ]
 
-export function stageTone(stage: AdmissionStage): BadgeTone {
-  switch (stage) {
-    case 'inquiry':
-      return 'neutral'
-    case 'application':
-      return 'info'
-    case 'placement_test':
-      return 'indigo'
-    case 'accepted':
-      return 'teal'
-    case 'enrolled':
-      return 'success'
-    case 'waitlisted':
-      return 'warn'
-    case 'declined':
-      return 'danger'
-  }
+export function ApplicantInspectorDrawer(props: {
+  open: boolean
+  loading: boolean
+  applicant: AdmissionApplicantDetail | null
+  canWrite: boolean
+  onClose: () => void
+  onUpdated: (updated: AdmissionApplicantDetail) => void
+  onDeleted: () => void
+  onRequestEnroll: (applicant: AdmissionApplicantDetail) => void
+}) {
+  if (!props.open) return null
+  return <ApplicantInspectorDrawerContent key={props.applicant?.id ?? 'loading'} {...props} />
 }
 
-export function ApplicantInspectorDrawer({
+function ApplicantInspectorDrawerContent({
   open,
   loading,
   applicant,
@@ -64,17 +60,13 @@ export function ApplicantInspectorDrawer({
   onRequestEnroll: (applicant: AdmissionApplicantDetail) => void
 }) {
   const navigate = useNavigate()
-  const [score, setScore] = useState('')
-  const [notes, setNotes] = useState('')
+  const [score, setScore] = useState(
+    applicant?.placement_test_score != null ? String(applicant.placement_test_score) : '',
+  )
+  const [notes, setNotes] = useState(applicant?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [removing, setRemoving] = useState(false)
-
-  useEffect(() => {
-    if (!applicant) return
-    setScore(applicant.placement_test_score != null ? String(applicant.placement_test_score) : '')
-    setNotes(applicant.notes ?? '')
-  }, [applicant])
 
   async function handleStageChange(nextStage: string) {
     if (!applicant || !canWrite) return

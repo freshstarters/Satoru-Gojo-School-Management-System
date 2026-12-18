@@ -14,7 +14,23 @@ import {
   type StudentBusSummary,
 } from '../../service/transport.ts'
 
-export function AssignStudentModal({
+export function AssignStudentModal(props: {
+  open: boolean
+  routes: BusRouteRecord[]
+  initialRoute?: BusRouteRecord | null
+  preselectedStudent?: { id: string; full_name: string; student_code: string; campus_id: string } | null
+  existingAssignment?: BusAssignmentRecord | StudentBusSummary | null
+  academicYearId?: string
+  canOverrideCapacity: boolean
+  onClose: () => void
+  onSaved: () => void
+}) {
+  if (!props.open) return null
+  const key = `${props.initialRoute?.id ?? 'none'}-${props.preselectedStudent?.id ?? 'pick'}-${props.existingAssignment?.id ?? 'new'}`
+  return <AssignStudentModalContent key={key} {...props} />
+}
+
+function AssignStudentModalContent({
   open,
   routes,
   initialRoute,
@@ -36,11 +52,28 @@ export function AssignStudentModal({
   onSaved: () => void
 }) {
   const activeRoutes = useMemo(() => routes.filter((r) => r.is_active), [routes])
-  const [routeId, setRouteId] = useState('')
-  const [stopId, setStopId] = useState('')
-  const [studentId, setStudentId] = useState('')
+  const campusRoutes = useMemo(() => {
+    if (!preselectedStudent) return activeRoutes
+    return activeRoutes.filter((r) => r.campus_id === preselectedStudent.campus_id)
+  }, [activeRoutes, preselectedStudent])
+
+  const defaultRoute =
+    initialRoute ??
+    (existingAssignment
+      ? campusRoutes.find((r) => r.id === existingAssignment.route_id)
+      : null) ??
+    campusRoutes[0] ??
+    null
+
+  const [routeId, setRouteId] = useState(defaultRoute?.id ?? '')
+  const [stopId, setStopId] = useState(
+    existingAssignment && existingAssignment.route_id === (defaultRoute?.id ?? '')
+      ? existingAssignment.stop_id
+      : (defaultRoute?.stops?.[0]?.id ?? ''),
+  )
+  const [studentId, setStudentId] = useState(preselectedStudent?.id ?? '')
   const [students, setStudents] = useState<StudentRecord[]>([])
-  const [loadingStudents, setLoadingStudents] = useState(false)
+  const [loadedCampusId, setLoadedCampusId] = useState<string | null>(null)
   const [confirmOverCapacity, setConfirmOverCapacity] = useState(false)
   const [capacityWarning, setCapacityWarning] = useState('')
   const [conflictAssignment, setConflictAssignment] = useState<BusAssignmentRecord | null>(null)
@@ -51,68 +84,31 @@ export function AssignStudentModal({
     () => routes.find((r) => r.id === routeId) ?? null,
     [routes, routeId],
   )
-
-  const campusRoutes = useMemo(() => {
-    if (!preselectedStudent) return activeRoutes
-    return activeRoutes.filter((r) => r.campus_id === preselectedStudent.campus_id)
-  }, [activeRoutes, preselectedStudent])
+  const loadingStudents = Boolean(!preselectedStudent && selectedRoute && loadedCampusId !== selectedRoute.campus_id)
 
   useEffect(() => {
-    if (!open) return
-    setError('')
-    setCapacityWarning('')
-    setConflictAssignment(null)
-    setConfirmOverCapacity(false)
-
-    const defaultRoute =
-      initialRoute ??
-      (existingAssignment
-        ? campusRoutes.find((r) => r.id === existingAssignment.route_id)
-        : null) ??
-      campusRoutes[0] ??
-      null
-
-    const nextRouteId = defaultRoute?.id ?? ''
-    setRouteId(nextRouteId)
-
-    if (existingAssignment && existingAssignment.route_id === nextRouteId) {
-      setStopId(existingAssignment.stop_id)
-    } else {
-      setStopId(defaultRoute?.stops?.[0]?.id ?? '')
-    }
-    setStudentId(preselectedStudent?.id ?? '')
-  }, [open, initialRoute, existingAssignment, preselectedStudent, campusRoutes])
-
-  useEffect(() => {
-    if (!open || preselectedStudent || !selectedRoute) return
+    if (preselectedStudent || !selectedRoute) return
     let active = true
-    setLoadingStudents(true)
-    fetchStudents({ campus: selectedRoute.campus_id, page_size: 100 })
+    const targetCampus = selectedRoute.campus_id
+    fetchStudents({ campus: targetCampus, page_size: 100 })
       .then((res) => {
         if (!active) return
         setStudents(res.results)
         setStudentId((prev) =>
           res.results.some((s) => s.id === prev) ? prev : (res.results[0]?.id ?? ''),
         )
+        setLoadedCampusId(targetCampus)
       })
       .catch(() => {
-        if (active) setStudents([])
-      })
-      .finally(() => {
-        if (active) setLoadingStudents(false)
+        if (active) {
+          setStudents([])
+          setLoadedCampusId(targetCampus)
+        }
       })
     return () => {
       active = false
     }
-  }, [open, preselectedStudent, selectedRoute])
-
-  useEffect(() => {
-    if (!selectedRoute) return
-    const stops = selectedRoute.stops ?? []
-    if (!stops.some((s) => s.id === stopId)) {
-      setStopId(stops[0]?.id ?? '')
-    }
-  }, [selectedRoute, stopId])
+  }, [preselectedStudent, selectedRoute])
 
   const isSameRouteStopChange = Boolean(
     existingAssignment && selectedRoute && existingAssignment.route_id === selectedRoute.id,
@@ -238,6 +234,11 @@ export function AssignStudentModal({
                 value={routeId}
                 onChange={(next) => {
                   setRouteId(next)
+                  const nextRoute = routes.find((r) => r.id === next)
+                  const nextStops = nextRoute?.stops ?? []
+                  if (!nextStops.some((s) => s.id === stopId)) {
+                    setStopId(nextStops[0]?.id ?? '')
+                  }
                   setCapacityWarning('')
                   setConflictAssignment(null)
                 }}

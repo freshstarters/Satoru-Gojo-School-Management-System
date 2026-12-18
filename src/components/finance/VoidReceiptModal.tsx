@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { Modal } from '../Modal.tsx'
@@ -7,28 +7,38 @@ import { fieldText, isApiError } from '../../service/apiClient.ts'
 import { voidPaymentReceipt, type PaymentReceiptRecord } from '../../service/finance.ts'
 import { formatLrd } from '../../utils/money.ts'
 
-export function VoidReceiptModal({
+export function VoidReceiptModal(props: {
+  open: boolean
+  receipt: PaymentReceiptRecord | null
+  onClose: () => void
+  onVoided: (receipt: PaymentReceiptRecord) => void
+}) {
+  if (!props.open || !props.receipt) return null
+  return (
+    <VoidReceiptModalContent
+      key={props.receipt.id}
+      open={props.open}
+      receipt={props.receipt}
+      onClose={props.onClose}
+      onVoided={props.onVoided}
+    />
+  )
+}
+
+function VoidReceiptModalContent({
   open,
   receipt,
   onClose,
   onVoided,
 }: {
   open: boolean
-  receipt: PaymentReceiptRecord | null
+  receipt: PaymentReceiptRecord
   onClose: () => void
   onVoided: (receipt: PaymentReceiptRecord) => void
 }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    setReason('')
-    setError('')
-  }, [open, receipt?.id])
-
-  if (!receipt) return null
 
   async function submit() {
     if (!receipt) return

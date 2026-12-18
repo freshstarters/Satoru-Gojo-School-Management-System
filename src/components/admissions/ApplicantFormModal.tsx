@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { Modal } from '../Modal.tsx'
@@ -15,7 +15,18 @@ const INITIAL_STAGES: { value: AdmissionStage; label: string }[] = [
   { value: 'accepted', label: 'Accepted' },
 ]
 
-export function ApplicantFormModal({
+export function ApplicantFormModal(props: {
+  open: boolean
+  campuses: CampusRecord[]
+  grades: GradeLevel[]
+  onClose: () => void
+  onCreated: () => void
+}) {
+  if (!props.open) return null
+  return <ApplicantFormModalContent {...props} />
+}
+
+function ApplicantFormModalContent({
   open,
   campuses,
   grades,
@@ -28,11 +39,15 @@ export function ApplicantFormModal({
   onClose: () => void
   onCreated: () => void
 }) {
+  const defaultCampus = campuses[0]?.id ?? ''
+  const defaultServed = campuses.find((c) => c.id === defaultCampus)?.grades_served
+  const defaultGrade = (defaultServed && defaultServed.length > 0 ? defaultServed[0]?.id : grades[0]?.id) ?? ''
+
   const [fullName, setFullName] = useState('')
   const [dob, setDob] = useState('2015-05-15')
   const [gender, setGender] = useState<AdmissionGender>('female')
-  const [campusId, setCampusId] = useState('')
-  const [gradeId, setGradeId] = useState('')
+  const [campusId, setCampusId] = useState(defaultCampus)
+  const [gradeId, setGradeId] = useState(defaultGrade)
   const [stage, setStage] = useState<AdmissionStage>('inquiry')
   const [guardianName, setGuardianName] = useState('')
   const [guardianPhone, setGuardianPhone] = useState('')
@@ -41,24 +56,6 @@ export function ApplicantFormModal({
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-
-  useEffect(() => {
-    if (!open) return
-    setFullName('')
-    setDob('2015-05-15')
-    setGender('female')
-    const defaultCampus = campuses[0]?.id ?? ''
-    setCampusId(defaultCampus)
-    const served = campuses.find((c) => c.id === defaultCampus)?.grades_served
-    setGradeId((served && served.length > 0 ? served[0]?.id : grades[0]?.id) ?? '')
-    setStage('inquiry')
-    setGuardianName('')
-    setGuardianPhone('')
-    setPreviousSchool('')
-    setScore('')
-    setNotes('')
-    setError(null)
-  }, [open, campuses, grades])
 
   const activeCampus = campuses.find((c) => c.id === campusId)
   const gradeOptions =

@@ -42,7 +42,33 @@ function invoiceTone(status: string) {
   return 'neutral'
 }
 
-export function InvoiceInspectorDrawer({
+export function InvoiceInspectorDrawer(props: {
+  open: boolean
+  invoiceId: string | null
+  canWrite: boolean
+  activeFxRate: number
+  onClose: () => void
+  onRecordPayment: (invoice: StudentInvoiceRecord) => void
+  onVoidReceipt: (receipt: PaymentReceiptRecord) => void
+  onUpdated: () => void
+}) {
+  if (!props.open || !props.invoiceId) return null
+  return (
+    <InvoiceInspectorDrawerContent
+      key={props.invoiceId}
+      open={props.open}
+      invoiceId={props.invoiceId}
+      canWrite={props.canWrite}
+      activeFxRate={props.activeFxRate}
+      onClose={props.onClose}
+      onRecordPayment={props.onRecordPayment}
+      onVoidReceipt={props.onVoidReceipt}
+      onUpdated={props.onUpdated}
+    />
+  )
+}
+
+function InvoiceInspectorDrawerContent({
   open,
   invoiceId,
   canWrite,
@@ -53,7 +79,7 @@ export function InvoiceInspectorDrawer({
   onUpdated,
 }: {
   open: boolean
-  invoiceId: string | null
+  invoiceId: string
   canWrite: boolean
   activeFxRate: number
   onClose: () => void
@@ -62,7 +88,7 @@ export function InvoiceInspectorDrawer({
   onUpdated: () => void
 }) {
   const [invoice, setInvoice] = useState<StudentInvoiceRecord | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [discount, setDiscount] = useState('0')
   const [discountReason, setDiscountReason] = useState('')
@@ -77,10 +103,7 @@ export function InvoiceInspectorDrawer({
   const [overrideError, setOverrideError] = useState('')
 
   useEffect(() => {
-    if (!open || !invoiceId) return
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchInvoiceDetail(invoiceId)
       .then((row) => {
         if (cancelled) return

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '../Button.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { Modal } from '../Modal.tsx'
@@ -19,7 +19,21 @@ export type DivisionOption = {
   name: string
 }
 
-export function FeeScheduleModal({
+export function FeeScheduleModal(props: {
+  open: boolean
+  schedule: FeeScheduleRecord | null
+  academicYearId: string
+  campuses: CampusRecord[]
+  divisions: DivisionOption[]
+  activeFxRate: number
+  onClose: () => void
+  onSaved: () => void
+}) {
+  if (!props.open) return null
+  return <FeeScheduleModalContent key={props.schedule?.id ?? 'new'} {...props} />
+}
+
+function FeeScheduleModalContent({
   open,
   schedule,
   academicYearId,
@@ -39,52 +53,22 @@ export function FeeScheduleModal({
   onSaved: () => void
 }) {
   const isEdit = schedule !== null
-  const [campusId, setCampusId] = useState('')
-  const [divisionId, setDivisionId] = useState('')
-  const [session, setSession] = useState<'morning' | 'evening'>('morning')
-  const [tuition, setTuition] = useState('0')
-  const [registration, setRegistration] = useState('0')
-  const [uniformBooks, setUniformBooks] = useState('0')
-  const [waecExam, setWaecExam] = useState('0')
-  const [ptaActivity, setPtaActivity] = useState('0')
-  const [labIct, setLabIct] = useState('0')
-  const [medical, setMedical] = useState('0')
-  const [otherFees, setOtherFees] = useState<OtherFeeItem[]>([])
-  const [isActive, setIsActive] = useState(true)
+  const [campusId, setCampusId] = useState(schedule ? schedule.campus_id : (campuses[0]?.id ?? ''))
+  const [divisionId, setDivisionId] = useState(schedule ? schedule.division_id : (divisions[0]?.id ?? ''))
+  const [session, setSession] = useState<'morning' | 'evening'>(schedule ? schedule.session : 'morning')
+  const [tuition, setTuition] = useState(schedule ? String(schedule.tuition_lrd) : '95000')
+  const [registration, setRegistration] = useState(schedule ? String(schedule.registration_id_lrd) : '10000')
+  const [uniformBooks, setUniformBooks] = useState(schedule ? String(schedule.uniform_books_lrd) : '15000')
+  const [waecExam, setWaecExam] = useState(schedule ? String(schedule.waec_exam_lrd) : '0')
+  const [ptaActivity, setPtaActivity] = useState(schedule ? String(schedule.pta_activity_lrd) : '5000')
+  const [labIct, setLabIct] = useState(schedule ? String(schedule.lab_ict_lrd) : '4500')
+  const [medical, setMedical] = useState(schedule ? String(schedule.medical_lrd) : '3000')
+  const [otherFees, setOtherFees] = useState<OtherFeeItem[]>(
+    schedule ? schedule.other_fees.map((o) => ({ ...o })) : [],
+  )
+  const [isActive, setIsActive] = useState(schedule ? schedule.is_active : true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    if (schedule) {
-      setCampusId(schedule.campus_id)
-      setDivisionId(schedule.division_id)
-      setSession(schedule.session)
-      setTuition(String(schedule.tuition_lrd))
-      setRegistration(String(schedule.registration_id_lrd))
-      setUniformBooks(String(schedule.uniform_books_lrd))
-      setWaecExam(String(schedule.waec_exam_lrd))
-      setPtaActivity(String(schedule.pta_activity_lrd))
-      setLabIct(String(schedule.lab_ict_lrd))
-      setMedical(String(schedule.medical_lrd))
-      setOtherFees(schedule.other_fees.map((o) => ({ ...o })))
-      setIsActive(schedule.is_active)
-    } else {
-      setCampusId(campuses[0]?.id ?? '')
-      setDivisionId(divisions[0]?.id ?? '')
-      setSession('morning')
-      setTuition('95000')
-      setRegistration('10000')
-      setUniformBooks('15000')
-      setWaecExam('0')
-      setPtaActivity('5000')
-      setLabIct('4500')
-      setMedical('3000')
-      setOtherFees([])
-      setIsActive(true)
-    }
-    setError('')
-  }, [open, schedule, campuses, divisions])
 
   const totalLrd =
     (Number(tuition) || 0) +

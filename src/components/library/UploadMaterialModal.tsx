@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -9,7 +9,17 @@ import { Button } from '../Button.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
 
-export function UploadMaterialModal({
+export function UploadMaterialModal(props: {
+  open: boolean
+  options: MaterialUploadOptions | null
+  onClose: () => void
+  onUploaded: () => void
+}) {
+  if (!props.open) return null
+  return <UploadMaterialModalContent {...props} />
+}
+
+function UploadMaterialModalContent({
   open,
   options,
   onClose,
@@ -20,10 +30,23 @@ export function UploadMaterialModal({
   onClose: () => void
   onUploaded: () => void
 }) {
+  const firstSubj = options?.subjects[0]?.id ?? ''
+  const initialGrade = options
+    ? options.unrestricted
+      ? (options.grade_levels[0]?.id ?? '')
+      : (options.teacher_scopes.find((s) => s.subject_id === firstSubj)?.grade_level_id ??
+        options.grade_levels[0]?.id ??
+        '')
+    : ''
+  const initialDept =
+    options && !options.unrestricted
+      ? (options.teacher_scopes.find((s) => s.subject_id === firstSubj)?.department_id ?? '')
+      : ''
+
   const [title, setTitle] = useState('')
-  const [subjectId, setSubjectId] = useState('')
-  const [gradeLevelId, setGradeLevelId] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
+  const [subjectId, setSubjectId] = useState(firstSubj)
+  const [gradeLevelId, setGradeLevelId] = useState(initialGrade)
+  const [departmentId, setDepartmentId] = useState(initialDept)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -42,9 +65,13 @@ export function UploadMaterialModal({
     return options.grade_levels.filter((g) => allowedIds.has(g.id))
   }, [options, subjectId])
 
+  const effectiveGradeId = gradeChoices.some((g) => g.id === gradeLevelId)
+    ? gradeLevelId
+    : (gradeChoices[0]?.id ?? '')
+
   const selectedGrade = useMemo(
-    () => options?.grade_levels.find((g) => g.id === gradeLevelId) ?? null,
-    [options, gradeLevelId],
+    () => options?.grade_levels.find((g) => g.id === effectiveGradeId) ?? null,
+    [options, effectiveGradeId],
   )
   const isSeniorHigh = Boolean(selectedGrade?.is_senior_high)
 
@@ -53,56 +80,26 @@ export function UploadMaterialModal({
     if (options.unrestricted) return options.departments
     const allowedIds = new Set(
       options.teacher_scopes
-        .filter((s) => s.subject_id === subjectId && s.grade_level_id === gradeLevelId)
+        .filter((s) => s.subject_id === subjectId && s.grade_level_id === effectiveGradeId)
         .map((s) => s.department_id)
         .filter((id): id is string => Boolean(id)),
     )
     return options.departments.filter((d) => allowedIds.has(d.id))
-  }, [options, isSeniorHigh, subjectId, gradeLevelId])
+  }, [options, isSeniorHigh, subjectId, effectiveGradeId])
 
-  useEffect(() => {
-    if (!open || !options) return
-    setError('')
-    setTitle('')
-    setPdfFile(null)
-    const firstSubj = options.subjects[0]?.id ?? ''
-    setSubjectId(firstSubj)
-    if (options.unrestricted) {
-      setGradeLevelId(options.grade_levels[0]?.id ?? '')
-      setDepartmentId('')
-    } else {
-      const match = options.teacher_scopes.find((s) => s.subject_id === firstSubj)
-      setGradeLevelId(match?.grade_level_id ?? options.grade_levels[0]?.id ?? '')
-      setDepartmentId(match?.department_id ?? '')
-    }
-  }, [open, options])
-
-  useEffect(() => {
-    if (!gradeChoices.some((g) => g.id === gradeLevelId)) {
-      setGradeLevelId(gradeChoices[0]?.id ?? '')
-    }
-  }, [gradeChoices, gradeLevelId])
-
-  useEffect(() => {
-    if (!isSeniorHigh) {
-      setDepartmentId('')
-      return
-    }
-    if (departmentId && !departmentChoices.some((d) => d.id === departmentId)) {
-      setDepartmentId('')
-    }
-  }, [isSeniorHigh, departmentChoices, departmentId])
+  const effectiveDepartmentId =
+    isSeniorHigh && departmentChoices.some((d) => d.id === departmentId) ? departmentId : ''
 
   async function submit() {
-    if (!title.trim() || !subjectId || !gradeLevelId || !pdfFile) return
+    if (!title.trim() || !subjectId || !effectiveGradeId || !pdfFile) return
     setBusy(true)
     setError('')
     try {
       await uploadLibraryMaterial({
         title: title.trim(),
         subject_id: subjectId,
-        grade_level_id: gradeLevelId,
-        department_id: isSeniorHigh && departmentId ? departmentId : null,
+        grade_level_id: effectiveGradeId,
+        department_id: isSeniorHigh && effectiveDepartmentId ? effectiveDepartmentId : null,
         pdf_file: pdfFile,
       })
       pushToast(`Uploaded ${title.trim()}.`, 'success')
@@ -171,7 +168,7 @@ export function UploadMaterialModal({
             <span className="font-medium text-body">Grade Level</span>
             <Select
               ariaLabel="Grade Level"
-              value={gradeLevelId}
+              value={effectiveGradeId}
               options={gradeChoices.map((g) => ({ value: g.id, label: g.name }))}
               onChange={setGradeLevelId}
             />
@@ -183,7 +180,7 @@ export function UploadMaterialModal({
             <span className="font-medium text-body">Department (Senior High)</span>
             <Select
               ariaLabel="Department"
-              value={departmentId}
+              value={effectiveDepartmentId}
               options={[
                 { value: '', label: 'All Departments (Core Subject)' },
                 ...departmentChoices.map((d) => ({ value: d.id, label: d.name })),
