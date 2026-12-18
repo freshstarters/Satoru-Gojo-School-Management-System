@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { BookModal } from '../components/library/BookModal.tsx'
 import { IssueLoanModal } from '../components/library/IssueLoanModal.tsx'
 import { UploadMaterialModal } from '../components/library/UploadMaterialModal.tsx'
@@ -104,13 +105,7 @@ export function LibraryScreen() {
   const [confirmDeleteMaterial, setConfirmDeleteMaterial] =
     useState<LibraryMaterialRecord | null>(null)
 
-  useEffect(() => {
-    setLoanStudentFilter(studentFilterParam)
-  }, [studentFilterParam])
-
-  useEffect(() => {
-    if (overdueParam) setLoanStatusFilter('OVERDUE')
-  }, [overdueParam])
+  const [workspaceReloadKey, setWorkspaceReloadKey] = useState(0)
 
   const switchTab = useCallback(
     (next: string) => {
@@ -144,42 +139,54 @@ export function LibraryScreen() {
     }
   }, [])
 
-  const loadWorkspace = useCallback(async () => {
+  const loadWorkspace = useCallback(() => {
     setError('')
-    try {
-      const [booksRes, loansRes, materialsRes] = await Promise.all([
-        fetchLibraryBooks({
-          search: bookSearch.trim() || undefined,
-          campus: campusFilter || undefined,
-          grade_level: bookGradeFilter || undefined,
-          availability: availabilityFilter || undefined,
-          page_size: 100,
-        }),
-        fetchLibraryLoans({
-          search: loanSearch.trim() || undefined,
-          status: loanStatusFilter || undefined,
-          student: loanStudentFilter || undefined,
-          borrower_type: loanBorrowerFilter || undefined,
-          page_size: 100,
-        }),
-        fetchLibraryMaterials({
-          search: materialSearch.trim() || undefined,
-          subject: materialSubjectFilter || undefined,
-          grade_level: materialGradeFilter || undefined,
-          department: materialDeptFilter || undefined,
-          page_size: 100,
-        }),
-      ])
-      setBooks(booksRes.results)
-      setBooksSummary(booksRes.summary)
-      setLoans(loansRes.results)
-      setLoansSummary(loansRes.summary)
-      setMaterials(materialsRes.results)
-      setUploadOptions(materialsRes.upload_options)
-      setReady(true)
-    } catch (caught) {
-      setError(isApiError(caught) ? caught.detail : 'Could not load library records.')
-      setReady(true)
+    setWorkspaceReloadKey((k) => k + 1)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all([
+      fetchLibraryBooks({
+        search: bookSearch.trim() || undefined,
+        campus: campusFilter || undefined,
+        grade_level: bookGradeFilter || undefined,
+        availability: availabilityFilter || undefined,
+        page_size: 100,
+      }),
+      fetchLibraryLoans({
+        search: loanSearch.trim() || undefined,
+        status: loanStatusFilter || undefined,
+        student: loanStudentFilter || undefined,
+        borrower_type: loanBorrowerFilter || undefined,
+        page_size: 100,
+      }),
+      fetchLibraryMaterials({
+        search: materialSearch.trim() || undefined,
+        subject: materialSubjectFilter || undefined,
+        grade_level: materialGradeFilter || undefined,
+        department: materialDeptFilter || undefined,
+        page_size: 100,
+      }),
+    ])
+      .then(([booksRes, loansRes, materialsRes]) => {
+        if (cancelled) return
+        setError('')
+        setBooks(booksRes.results)
+        setBooksSummary(booksRes.summary)
+        setLoans(loansRes.results)
+        setLoansSummary(loansRes.summary)
+        setMaterials(materialsRes.results)
+        setUploadOptions(materialsRes.upload_options)
+        setReady(true)
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(isApiError(caught) ? caught.detail : 'Could not load library records.')
+        setReady(true)
+      })
+    return () => {
+      cancelled = true
     }
   }, [
     availabilityFilter,
@@ -194,11 +201,8 @@ export function LibraryScreen() {
     materialGradeFilter,
     materialSearch,
     materialSubjectFilter,
+    workspaceReloadKey,
   ])
-
-  useEffect(() => {
-    void loadWorkspace()
-  }, [loadWorkspace])
 
   const tabs = useMemo(() => {
     if (isPortalUser) {
@@ -343,6 +347,7 @@ export function LibraryScreen() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <GojoAiButton pane="library" variant="secondary" tooltip="Ask Gojo about library & loans" />
           {canUploadPdf ? (
             <Button
               variant="secondary"

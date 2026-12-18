@@ -15,6 +15,7 @@ import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
 import { downloadStudentReportCard, downloadStudentTranscript, type ReportScope } from '../service/grades.ts'
@@ -315,11 +316,14 @@ export function StudentsScreen() {
               clearance.
             </p>
           </div>
-          {canEnroll ? (
-            <Button className="shrink-0 px-3 py-1.5 text-xs" onClick={() => setEnrollOpen(true)}>
-              + Enroll Student
-            </Button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            <GojoAiButton pane="students" variant="secondary" tooltip="Ask Gojo about students" />
+            {canEnroll ? (
+              <Button className="shrink-0 px-3 py-1.5 text-xs" onClick={() => setEnrollOpen(true)}>
+                + Enroll Student
+              </Button>
+            ) : null}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input

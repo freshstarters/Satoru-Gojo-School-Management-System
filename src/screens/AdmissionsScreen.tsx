@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApplicantFormModal } from '../components/admissions/ApplicantFormModal.tsx'
-import {
-  ApplicantInspectorDrawer,
-  stageTone,
-} from '../components/admissions/ApplicantInspectorDrawer.tsx'
+import { ApplicantInspectorDrawer } from '../components/admissions/ApplicantInspectorDrawer.tsx'
+import { stageTone } from '../components/admissions/admissionsBadges.ts'
 import { EnrollApplicantModal } from '../components/admissions/EnrollApplicantModal.tsx'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
@@ -12,6 +10,7 @@ import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import {
   fetchAdmissions,
@@ -55,26 +54,36 @@ export function AdmissionsScreen() {
   const [enrollTarget, setEnrollTarget] = useState<AdmissionApplicantDetail | null>(null)
   const [dragOverStage, setDragOverStage] = useState<AdmissionStage | null>(null)
 
-  const loadList = useCallback(async () => {
+  const [listReloadKey, setListReloadKey] = useState(0)
+  const loadList = useCallback(() => {
     setLoading(true)
     setErrorText('')
-    try {
-      const res = await fetchAdmissions({
-        q: search.trim() || undefined,
-        campus_id: campusId || undefined,
-        archive: showArchived ? 'all' : 'active',
-      })
-      setData(res)
-    } catch (err) {
-      setErrorText(isApiError(err) ? err.detail : 'Unable to load admissions pipeline.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, campusId, showArchived])
+    setListReloadKey((k) => k + 1)
+  }, [])
 
   useEffect(() => {
-    void loadList()
-  }, [loadList])
+    let cancelled = false
+    void fetchAdmissions({
+      q: search.trim() || undefined,
+      campus_id: campusId || undefined,
+      archive: showArchived ? 'all' : 'active',
+    })
+      .then((res) => {
+        if (cancelled) return
+        setData(res)
+        setErrorText('')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setErrorText(isApiError(err) ? err.detail : 'Unable to load admissions pipeline.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [search, campusId, showArchived, listReloadKey])
 
   useEffect(() => {
     void Promise.all([fetchCampuses(), fetchGradeLevels()])
@@ -106,10 +115,25 @@ export function AdmissionsScreen() {
   )
 
   useEffect(() => {
-    if (applicantId) {
-      void openInspector(applicantId, false)
+    if (!applicantId) return
+    let cancelled = false
+    void fetchApplicantDetail(applicantId)
+      .then((detail) => {
+        if (cancelled) return
+        setSelectedDetail(detail)
+        setDrawerOpen(true)
+        setDetailLoading(false)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        pushToast(isApiError(err) ? err.detail : 'Unable to load applicant.', 'danger')
+        setDrawerOpen(false)
+        setDetailLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [applicantId, openInspector])
+  }, [applicantId])
 
   function closeInspector() {
     setDrawerOpen(false)
@@ -180,6 +204,7 @@ export function AdmissionsScreen() {
             value={view}
             onChange={(id) => setView(id as 'kanban' | 'table')}
           />
+          <GojoAiButton pane="admissions" variant="secondary" tooltip="Ask Gojo about admissions" />
           <input
             type="search"
             value={search}

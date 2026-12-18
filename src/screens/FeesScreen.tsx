@@ -12,6 +12,7 @@ import { RecordPaymentModal } from '../components/finance/RecordPaymentModal.tsx
 import { VoidReceiptModal } from '../components/finance/VoidReceiptModal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { isApiError } from '../service/apiClient.ts'
@@ -170,8 +171,66 @@ export function FeesScreen() {
   ])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    let cancelled = false
+    void Promise.all([
+      fetchInvoices({
+        student_id: studentDeepLink || undefined,
+        campus_id: campusId || undefined,
+        session: session || undefined,
+        status: statusFilter || undefined,
+        clearance: clearanceFilter || undefined,
+        q: search.trim() || undefined,
+      }),
+      fetchFeeSchedules({
+        campus_id: campusId || undefined,
+        session: session || undefined,
+      }),
+    ])
+      .then(async ([invRes, schRes]) => {
+        if (cancelled) return
+        setError('')
+        setAcademicYearId(invRes.academic_year_id)
+        setAcademicYearLabel(invRes.academic_year_label)
+        setFxRate(invRes.lrd_per_usd)
+        setCanWrite(invRes.can_write)
+        setFinancialMasked(invRes.financial_masked)
+        setSummary(invRes.summary)
+        setInvoices(invRes.results)
+        setSchedules(schRes.results)
+
+        if (studentDeepLink && invRes.results.length > 0 && autoOpenedStudentRef.current !== studentDeepLink) {
+          autoOpenedStudentRef.current = studentDeepLink
+          setInspectedInvoiceId(invRes.results[0].id)
+        }
+
+        if (!invRes.financial_masked) {
+          try {
+            const payRes = await fetchPayments({ q: search.trim() || undefined })
+            if (!cancelled) setPayments(payRes.results)
+          } catch {
+            if (!cancelled) setPayments([])
+          }
+        } else {
+          setPayments([])
+        }
+        if (!cancelled) setReady(true)
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(isApiError(caught) ? caught.detail : 'Could not load tuition and fee data.')
+        setReady(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    studentDeepLink,
+    campusId,
+    session,
+    statusFilter,
+    clearanceFilter,
+    search,
+  ])
 
   const tabs = useMemo(() => {
     const base = [
@@ -216,6 +275,7 @@ export function FeesScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Subtabs tabs={tabs} value={subtab} onChange={setSubtab} />
+          <GojoAiButton pane="fees" variant="secondary" tooltip="Ask Gojo about fees & clearance" />
           <input
             type="search"
             value={search}

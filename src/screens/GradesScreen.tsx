@@ -9,6 +9,7 @@ import { PromotionWizardModal } from '../components/grades/PromotionWizardModal.
 import { WaecTrackerPanel } from '../components/waec/WaecTrackerPanel.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { isApiError } from '../service/apiClient.ts'
@@ -714,6 +715,7 @@ export function GradesScreen() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <GojoAiButton pane="grades" variant="secondary" tooltip="Ask Gojo about grades & WAEC" />
           {PROMOTION_ROLES.has(role) ? (
             <Button
               variant="secondary"

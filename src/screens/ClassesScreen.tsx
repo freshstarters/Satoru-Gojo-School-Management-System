@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, FieldErrors } from '../components/EmptyState.ts
 import { Modal } from '../components/Modal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
 import {
@@ -236,6 +237,7 @@ export function ClassesScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Subtabs tabs={TABS} value={tab} onChange={setTab} />
+          <GojoAiButton pane="classes" variant="secondary" tooltip="Ask Gojo about classes & timetable" />
           {canWrite ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setNewOpen(true)}>
               + New Class

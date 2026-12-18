@@ -8,6 +8,7 @@ import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { isApiError } from '../service/apiClient.ts'
 import {
@@ -354,6 +355,7 @@ export function AttendanceScreen() {
               setClassroomId('')
             }}
           />
+          <GojoAiButton pane="attendance" variant="secondary" tooltip="Ask Gojo about attendance" />
           {editable ? (
             <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={markAllPresent}>
               Mark All Present

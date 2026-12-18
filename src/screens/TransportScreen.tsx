@@ -6,6 +6,7 @@ import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { AssignStudentModal } from '../components/transport/AssignStudentModal.tsx'
 import { RouteDetailDrawer } from '../components/transport/RouteDetailDrawer.tsx'
 import { RouteModal } from '../components/transport/RouteModal.tsx'
@@ -117,8 +118,45 @@ export function TransportScreen() {
   }, [isPortalUser])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    let cancelled = false
+    void Promise.all([
+      fetchBusRoutes({
+        campus: campusFilter || undefined,
+        status: statusFilter || undefined,
+        search: search.trim() || undefined,
+        academic_year: academicYearId || undefined,
+        page_size: 100,
+      }),
+      isPortalUser
+        ? fetchBusAssignments({
+            academic_year: academicYearId || undefined,
+            page_size: 50,
+          })
+        : Promise.resolve(null),
+    ])
+      .then(([routesRes, assignmentsRes]) => {
+        if (cancelled) return
+        setError('')
+        setRoutes(routesRes.results)
+        setSummary(routesRes.summary)
+        setYearMeta(routesRes.academic_year)
+        if (!academicYearId && routesRes.academic_year?.id) {
+          setAcademicYearId(routesRes.academic_year.id)
+        }
+        if (assignmentsRes) {
+          setPortalAssignments(assignmentsRes.results)
+        }
+        setReady(true)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setError(isApiError(err) ? err.detail : 'Could not load school bus routes.')
+        setReady(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [campusFilter, statusFilter, search, academicYearId, isPortalUser])
 
   const openRouteDrawer = useCallback(
     async (routeId: string) => {
@@ -337,6 +375,7 @@ export function TransportScreen() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <GojoAiButton pane="transport" variant="secondary" tooltip="Ask Gojo about bus routes" />
           {academicYears.length > 0 ? (
             <Select
               ariaLabel="Academic Year"

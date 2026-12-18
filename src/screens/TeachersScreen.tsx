@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
+import { Avatar } from '../components/Avatar.tsx'
 import { Badge } from '../components/Badge.tsx'
 import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
@@ -8,6 +9,7 @@ import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { NewStaffModal } from '../components/teachers/NewStaffModal.tsx'
 import { TeacherInspectorDrawer } from '../components/teachers/TeacherInspectorDrawer.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
@@ -220,6 +222,7 @@ export function TeachersScreen() {
               patchFilters({ q: null, division: null, campus: null, page: 1 })
             }}
           />
+          <GojoAiButton pane="teachers" variant="secondary" tooltip="Ask Gojo about staff & leadership" />
           {canCreate ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setAddOpen(true)}>
               + Add Staff
@@ -277,8 +280,13 @@ export function TeachersScreen() {
                     }}
                   >
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-main">{row.full_name}</div>
-                      <div className="text-[11px] text-sub">{row.staff_code}</div>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar src={row.avatar_url} name={row.full_name} size="sm" />
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-main">{row.full_name}</div>
+                          <div className="text-[11px] text-sub">{row.staff_code}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-main">{dash(row.job_title || row.role_label)}</div>

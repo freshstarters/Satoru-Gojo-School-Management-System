@@ -125,7 +125,7 @@ export function DashboardScreen() {
     if (aiBusy) return
     const trimmed = aiQuery.trim()
     if (actionType === 'custom_query' && !trimmed) {
-      setAiError('Enter a question for School AI.')
+      setAiError('Enter a question for Gojo.')
       return
     }
     setAiBusy(true)
@@ -135,19 +135,20 @@ export function DashboardScreen() {
       const response = await runAiAssist({
         action_type: actionType,
         prompt: trimmed || undefined,
+        pane: 'dashboard',
       })
       setAiAnswer(response.answer)
       setAiLastAction(actionType)
       setAiLastPrompt(
-        trimmed || (actionType === 'daily_briefing' ? 'Daily School Briefing' : 'School AI Query'),
+        trimmed || (actionType === 'daily_briefing' ? 'Daily School Briefing' : 'Gojo Query'),
       )
       setAiQuery('')
     } catch (err) {
       setAiAnswer('')
       if (isApiError(err) && (err.status === 503 || err.code === 'ai_not_configured')) {
-        setAiUnconfigured(err.detail || 'AI Assist is not configured.')
+        setAiUnconfigured(err.detail || 'Gojo is not configured.')
       } else {
-        setAiError(isApiError(err) ? err.detail : 'School AI could not run right now.')
+        setAiError(isApiError(err) ? err.detail : 'Gojo could not run right now.')
       }
     } finally {
       setAiBusy(false)
@@ -352,7 +353,7 @@ export function DashboardScreen() {
                   value={aiQuery}
                   onChange={(event) => setAiQuery(event.target.value)}
                   maxLength={1000}
-                  placeholder="Ask AI about grades, arrears, or attendance..."
+                  placeholder="Ask Gojo about grades, arrears, or attendance..."
                   className="crm-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
                 />
                 <Button
@@ -375,7 +376,7 @@ export function DashboardScreen() {
               </form>
               {aiUnconfigured ? (
                 <div className="mt-2 rounded border border-amber-300/70 bg-amber-50/60 p-2.5 text-[11px] text-main dark:border-amber-800 dark:bg-amber-950/30">
-                  <span className="font-semibold">AI Assist is not configured:</span> {aiUnconfigured}
+                  <span className="font-semibold">Gojo is not configured:</span> {aiUnconfigured}
                 </div>
               ) : aiError ? (
                 <div className="mt-2 rounded crm-subtle p-2.5 text-[11px] text-rose-600 dark:text-rose-400">
@@ -393,6 +394,7 @@ export function DashboardScreen() {
                           actionType: aiLastAction,
                           prompt: aiLastPrompt,
                           answer: aiAnswer,
+                          pane: 'dashboard',
                         })
                       }
                     >

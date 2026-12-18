@@ -261,7 +261,7 @@ function SchoolSection({
         ) : null}
       </Card>
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="flex items-center justify-between border-b crm-border px-4 py-3">
           <h2 className="text-sm font-semibold text-main">Campuses</h2>
           {canEdit ? (
             <Button className="px-3 py-1.5 text-xs" onClick={() => setCreating(true)}>
@@ -405,7 +405,7 @@ function SchoolSection({
             ))
           : null}
         {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex flex-wrap items-center gap-2 border-t crm-border pt-3">
             <input
               className="crm-input min-w-[12rem] flex-1 px-3 py-1.5"
               placeholder="New department name"
@@ -715,7 +715,7 @@ function CalendarSection({
       />
       <div className="space-y-3">
         {periods.map((period) => (
-          <div key={period.id} className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-[8rem_1fr_1fr]" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div key={period.id} className="grid grid-cols-1 gap-2 border-t crm-border pt-3 sm:grid-cols-[8rem_1fr_1fr]">
             <div className="text-xs font-medium text-main">{period.label}</div>
             <DatePicker ariaLabel={`${period.label} start`} value={period.start_date ?? ''} disabled={!canEdit} onChange={(value) => editPeriod(period.id, { start_date: value || null })} />
             <DatePicker ariaLabel={`${period.label} end`} value={period.end_date ?? ''} disabled={!canEdit} onChange={(value) => editPeriod(period.id, { end_date: value || null })} />

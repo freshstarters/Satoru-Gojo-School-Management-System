@@ -7,6 +7,7 @@ import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { AnnouncementFormModal } from '../components/announcements/AnnouncementFormModal.tsx'
 import { AnnouncementInspectorDrawer } from '../components/announcements/AnnouncementInspectorDrawer.tsx'
 import { NotificationLogsPanel } from '../components/announcements/NotificationLogsPanel.tsx'
@@ -119,56 +120,69 @@ export function AnnouncementsScreen() {
   const [gradeLevels, setGradeLevels] = useState<GradeLevel[]>([])
   const [whatsappConfigured, setWhatsappConfigured] = useState(false)
 
-  const [formOpen, setFormOpen] = useState(false)
+  const initialNavState = location.state as { draftBody?: string; draftSmsMode?: boolean } | null
+  const initialDraftBody = canWriteNotice && initialNavState?.draftBody ? initialNavState.draftBody : ''
+  const [formOpen, setFormOpen] = useState(Boolean(initialDraftBody))
   const [editing, setEditing] = useState<AnnouncementRecord | null>(null)
-  const [draftInitialBody, setDraftInitialBody] = useState('')
-  const [draftInitialSmsMode, setDraftInitialSmsMode] = useState(true)
+  const [draftInitialBody, setDraftInitialBody] = useState(initialDraftBody)
+  const [draftInitialSmsMode] = useState(initialNavState?.draftSmsMode ?? true)
   const [inspecting, setInspecting] = useState<AnnouncementRecord | null>(null)
   const [publishingTarget, setPublishingTarget] = useState<AnnouncementRecord | null>(null)
   const [publishingBusy, setPublishingBusy] = useState(false)
   const [publishError, setPublishError] = useState('')
   const [topUpOpen, setTopUpOpen] = useState(false)
 
-  const loadAnnouncements = useCallback(async () => {
+  const [announcementsReloadKey, setAnnouncementsReloadKey] = useState(0)
+  const loadAnnouncements = useCallback(() => {
     setLoading(true)
     setError('')
-    try {
-      const payload = await fetchAnnouncements({
-        search,
-        status: statusFilter,
-        audience_type: audienceFilter,
-      })
-      setAnnouncements(payload.results)
-    } catch (err) {
-      setError(isApiError(err) ? err.detail : 'Unable to load announcements.')
-    } finally {
-      setLoading(false)
-    }
-  }, [search, statusFilter, audienceFilter])
+    setAnnouncementsReloadKey((k) => k + 1)
+  }, [])
 
-  const loadWallet = useCallback(async () => {
-    if (!canViewWallet) return
-    try {
-      const data = await fetchSmsWallet()
-      setWallet(data)
-      setUnitCostInput(String(data.unit_cost_lrd))
-      setWhatsappConfigured(data.whatsapp_configured)
-    } catch {
-      // Wallet read failure is surfaced in the wallet tab if needed
+  useEffect(() => {
+    let cancelled = false
+    void fetchAnnouncements({
+      search,
+      status: statusFilter,
+      audience_type: audienceFilter,
+    })
+      .then((payload) => {
+        if (cancelled) return
+        setAnnouncements(payload.results)
+        setError('')
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setError(isApiError(err) ? err.detail : 'Unable to load announcements.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [search, statusFilter, audienceFilter, announcementsReloadKey])
+
+  useEffect(() => {
+    let cancelled = false
+    const syncWallet = () => {
+      if (!canViewWallet) return
+      void fetchSmsWallet()
+        .then((data) => {
+          if (cancelled) return
+          setWallet(data)
+          setUnitCostInput(String(data.unit_cost_lrd))
+          setWhatsappConfigured(data.whatsapp_configured)
+        })
+        .catch(() => undefined)
+    }
+    syncWallet()
+    const unsubscribe = subscribeSmsWallet(syncWallet)
+    return () => {
+      cancelled = true
+      unsubscribe()
     }
   }, [canViewWallet])
-
-  useEffect(() => {
-    void loadAnnouncements()
-  }, [loadAnnouncements])
-
-  useEffect(() => {
-    void loadWallet()
-    const unsubscribe = subscribeSmsWallet(() => {
-      void loadWallet()
-    })
-    return unsubscribe
-  }, [loadWallet])
 
   useEffect(() => {
     if (canSeeInquiries) {
@@ -181,10 +195,6 @@ export function AnnouncementsScreen() {
   useEffect(() => {
     const state = location.state as { draftBody?: string; draftSmsMode?: boolean } | null
     if (!canWriteNotice || !state?.draftBody) return
-    setEditing(null)
-    setDraftInitialBody(state.draftBody)
-    setDraftInitialSmsMode(state.draftSmsMode ?? true)
-    setFormOpen(true)
     navigate(location.pathname, { replace: true, state: null })
   }, [canWriteNotice, location.pathname, location.state, navigate])
 
@@ -304,6 +314,7 @@ export function AnnouncementsScreen() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <GojoAiButton pane="announcements" variant="secondary" tooltip="Ask Gojo about notices & SMS" />
           {canEditWallet && wallet ? (
             <Button
               variant="secondary"
