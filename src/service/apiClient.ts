@@ -1,3 +1,5 @@
+import { notifyAuditChanged } from '../components/audit/auditDrawerBus.ts'
+
 export type FieldErrors = Record<string, string[]>
 
 export class ApiError extends Error {
@@ -182,9 +184,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw error
   }
 
-  if (response.status === 204) return undefined as T
+  if (response.status === 204) {
+    if (unsafe && path !== '/auth/refresh/') notifyAuditChanged()
+    return undefined as T
+  }
   if (!response.ok) throw await readError(response)
-  return (await response.json()) as T
+  const payload = (await response.json()) as T
+  if (unsafe && path !== '/auth/refresh/') notifyAuditChanged()
+  return payload
 }
 
 async function loadCsrf() {
