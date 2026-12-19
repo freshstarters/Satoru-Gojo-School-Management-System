@@ -107,14 +107,13 @@ export type SmsWalletResponse = {
 }
 
 export type ParentInquiryCategory =
-  | 'billing'
-  | 'academics'
+  | 'academic'
+  | 'fees_clearance'
   | 'welfare'
-  | 'attendance'
   | 'transport'
   | 'general'
 
-export type ParentInquiryStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'
+export type ParentInquiryStatus = 'open' | 'in_review' | 'resolved'
 
 export type ParentInquiryReplyRecord = {
   id: string
@@ -133,9 +132,14 @@ export type ParentInquiryRecord = {
   student_id: string | null
   student_name: string | null
   category: ParentInquiryCategory
+  category_label?: string
   subject: string
   body: string
   status: ParentInquiryStatus
+  status_label?: string
+  staff_reply?: string
+  replied_by_id?: string | null
+  replied_by_name?: string | null
   is_unread_by_staff: boolean
   assigned_to_id: string | null
   assigned_to_name: string | null
@@ -152,6 +156,7 @@ export type ParentInquiryListResponse = {
 }
 
 const walletListeners = new Set<() => void>()
+const inquiryListeners = new Set<() => void>()
 
 export function subscribeSmsWallet(listener: () => void) {
   walletListeners.add(listener)
@@ -162,6 +167,19 @@ export function subscribeSmsWallet(listener: () => void) {
 
 export function notifySmsWalletUpdated() {
   for (const listener of walletListeners) {
+    listener()
+  }
+}
+
+export function subscribeInquiries(listener: () => void) {
+  inquiryListeners.add(listener)
+  return () => {
+    inquiryListeners.delete(listener)
+  }
+}
+
+export function notifyInquiriesUpdated() {
+  for (const listener of inquiryListeners) {
     listener()
   }
 }
@@ -311,37 +329,45 @@ export function fetchInquiries(params: {
   return apiRequest<ParentInquiryListResponse>(`/inquiries/${suffix}`)
 }
 
-export function fetchInquiryDetail(id: string) {
-  return apiRequest<ParentInquiryRecord>(`/inquiries/${id}/`)
+export async function fetchInquiryDetail(id: string) {
+  const result = await apiRequest<ParentInquiryRecord>(`/inquiries/${id}/`)
+  notifyInquiriesUpdated()
+  return result
 }
 
-export function createInquiry(body: {
+export async function createInquiry(body: {
   category: ParentInquiryCategory
   subject: string
   body: string
   student_id?: string | null
 }) {
-  return apiRequest<ParentInquiryRecord>('/inquiries/', {
+  const result = await apiRequest<ParentInquiryRecord>('/inquiries/', {
     method: 'POST',
     body,
     idempotencyKey: crypto.randomUUID(),
   })
+  notifyInquiriesUpdated()
+  return result
 }
 
-export function updateInquiry(
+export async function updateInquiry(
   id: string,
-  body: { status?: ParentInquiryStatus; is_unread_by_staff?: boolean },
+  body: { status?: ParentInquiryStatus; is_unread_by_staff?: boolean; staff_reply?: string },
 ) {
-  return apiRequest<ParentInquiryRecord>(`/inquiries/${id}/`, {
+  const result = await apiRequest<ParentInquiryRecord>(`/inquiries/${id}/`, {
     method: 'PATCH',
     body,
   })
+  notifyInquiriesUpdated()
+  return result
 }
 
-export function replyToInquiry(id: string, body: string) {
-  return apiRequest<ParentInquiryRecord>(`/inquiries/${id}/replies/`, {
+export async function replyToInquiry(id: string, body: string) {
+  const result = await apiRequest<ParentInquiryRecord>(`/inquiries/${id}/replies/`, {
     method: 'POST',
     body: { body },
     idempotencyKey: crypto.randomUUID(),
   })
+  notifyInquiriesUpdated()
+  return result
 }
