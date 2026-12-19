@@ -1,6 +1,14 @@
 import { firstPane, paneById, panesForRole } from '../navigation.ts'
 
 export function destinationFor(next: string, role: string) {
+  if (role === 'parent') {
+    if (next.startsWith('/portal/parent')) return next
+    return '/portal/parent'
+  }
+  if (role === 'student') {
+    if (next.startsWith('/portal/student')) return next
+    return '/portal/student'
+  }
   const fallback = firstPane(role)
   const fallbackPath = fallback ? `/${fallback.id}` : '/'
   if (!next.startsWith('/') || next.startsWith('//')) return fallbackPath

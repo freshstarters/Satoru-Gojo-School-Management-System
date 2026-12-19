@@ -19,29 +19,27 @@ import { ParentInquiryDrawer } from './ParentInquiryDrawer.tsx'
 
 const CATEGORY_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'All categories' },
-  { value: 'billing', label: 'Billing' },
-  { value: 'academics', label: 'Academics' },
+  { value: 'academic', label: 'Academic' },
+  { value: 'fees_clearance', label: 'Fees & Clearance' },
   { value: 'welfare', label: 'Welfare' },
-  { value: 'attendance', label: 'Attendance' },
   { value: 'transport', label: 'Transport' },
   { value: 'general', label: 'General' },
 ]
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'All statuses' },
-  { value: 'OPEN', label: 'Open' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'RESOLVED', label: 'Resolved' },
-  { value: 'CLOSED', label: 'Closed' },
+  { value: 'open', label: 'Open' },
+  { value: 'in_review', label: 'In Review' },
+  { value: 'resolved', label: 'Resolved' },
 ]
 
 function statusTone(status: string): BadgeTone {
   switch (status) {
-    case 'OPEN':
+    case 'open':
       return 'warn'
-    case 'IN_PROGRESS':
+    case 'in_review':
       return 'info'
-    case 'RESOLVED':
+    case 'resolved':
       return 'success'
     default:
       return 'neutral'
@@ -231,9 +229,9 @@ export function ParentInquiriesPanel({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-body">{row.guardian_name}</td>
-                    <td className="px-4 py-3 capitalize text-sub">{row.category}</td>
+                    <td className="px-4 py-3 text-sub">{row.category_label || row.category}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={statusTone(row.status)}>{row.status}</Badge>
+                      <Badge tone={statusTone(row.status)}>{row.status_label || row.status}</Badge>
                     </td>
                     <td className="px-4 py-3 text-sub">{formatMonroviaDateTime(row.updated_at)}</td>
                   </tr>

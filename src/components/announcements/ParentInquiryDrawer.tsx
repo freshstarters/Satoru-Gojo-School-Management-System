@@ -14,19 +14,18 @@ import { Drawer } from '../Drawer.tsx'
 import { Select } from '../Select.tsx'
 
 const STATUS_OPTIONS: { value: ParentInquiryStatus; label: string }[] = [
-  { value: 'OPEN', label: 'Open' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'RESOLVED', label: 'Resolved' },
-  { value: 'CLOSED', label: 'Closed' },
+  { value: 'open', label: 'Open' },
+  { value: 'in_review', label: 'In Review' },
+  { value: 'resolved', label: 'Resolved' },
 ]
 
 function statusTone(status: ParentInquiryStatus): BadgeTone {
   switch (status) {
-    case 'OPEN':
+    case 'open':
       return 'warn'
-    case 'IN_PROGRESS':
+    case 'in_review':
       return 'info'
-    case 'RESOLVED':
+    case 'resolved':
       return 'success'
     default:
       return 'neutral'
@@ -95,8 +94,10 @@ export function ParentInquiryDrawer({
       {inquiry ? (
         <div className="space-y-4 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone(inquiry.status)}>{inquiry.status}</Badge>
-            <Badge tone="neutral">{inquiry.category}</Badge>
+            <Badge tone={statusTone(inquiry.status)}>
+              {inquiry.status_label || inquiry.status}
+            </Badge>
+            <Badge tone="neutral">{inquiry.category_label || inquiry.category}</Badge>
             {inquiry.student_name ? <Badge tone="indigo">{inquiry.student_name}</Badge> : null}
           </div>
 

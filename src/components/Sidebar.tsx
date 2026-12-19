@@ -7,7 +7,13 @@ import { canSeeSmsWallet, canTopUp, dashboardTitle, panesForRole, roleLabel, typ
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fetchAdmissions } from '../service/admissions.ts'
 import { fetchClassrooms } from '../service/classes.ts'
-import { fetchAnnouncements, fetchSmsWallet, subscribeSmsWallet, type SmsWalletResponse } from '../service/communications.ts'
+import {
+  fetchInquiries,
+  fetchSmsWallet,
+  subscribeInquiries,
+  subscribeSmsWallet,
+  type SmsWalletResponse,
+} from '../service/communications.ts'
 import { fetchParents } from '../service/parents.ts'
 import { fetchStudents } from '../service/students.ts'
 import { fetchTeachers } from '../service/teachers.ts'
@@ -79,8 +85,8 @@ export function Sidebar({
             .catch(() => undefined)
         : Promise.resolve(undefined),
       allowed.has('announcements')
-        ? fetchAnnouncements({ page: 1, page_size: 1 })
-            .then((body) => body.count)
+        ? fetchInquiries({ page: 1, page_size: 1 })
+            .then((body) => (body.unread_count > 0 ? body.unread_count : undefined))
             .catch(() => undefined)
         : Promise.resolve(undefined),
     ]).then(([students, admissions, classes, teachers, parents, announcements]) => {
@@ -88,6 +94,29 @@ export function Sidebar({
     })
     return () => {
       cancelled = true
+    }
+  }, [user.role])
+
+  useEffect(() => {
+    const allowed = new Set(panesForRole(user.role).map((pane) => pane.id))
+    if (!allowed.has('announcements')) return
+    let cancelled = false
+    const syncInquiries = () => {
+      void fetchInquiries({ page: 1, page_size: 1 })
+        .then((body) => {
+          if (!cancelled) {
+            setLiveCounts((prev) => ({
+              ...prev,
+              announcements: body.unread_count > 0 ? body.unread_count : undefined,
+            }))
+          }
+        })
+        .catch(() => undefined)
+    }
+    const unsubscribe = subscribeInquiries(syncInquiries)
+    return () => {
+      cancelled = true
+      unsubscribe()
     }
   }, [user.role])
 

@@ -24,6 +24,12 @@ const TransportScreen = lazy(() => import('./TransportScreen.tsx').then((m) => (
 
 export function HomeRedirect() {
   const { user } = useAuth()
+  if (user?.role === 'parent') {
+    return <Navigate to="/portal/parent" replace />
+  }
+  if (user?.role === 'student') {
+    return <Navigate to="/portal/student" replace />
+  }
   const pane = firstPane(user?.role ?? '')
   if (!pane) return <EmptyState>No workspace is available for this account.</EmptyState>
   return <Navigate to={`/${pane.id}`} replace />
@@ -32,6 +38,12 @@ export function HomeRedirect() {
 export function WorkspaceScreen() {
   const { paneId, studentId, applicantId, teacherId, parentId } = useParams()
   const { user } = useAuth()
+  if (user?.role === 'parent') {
+    return <Navigate to="/portal/parent" replace />
+  }
+  if (user?.role === 'student') {
+    return <Navigate to="/portal/student" replace />
+  }
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const resolvedPaneId = studentId
