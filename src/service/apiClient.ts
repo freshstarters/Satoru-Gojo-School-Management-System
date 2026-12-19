@@ -84,7 +84,10 @@ export type BrowserSession = {
   issued_at: string
 }
 
-const API_ROOT = '/api/demo/v1'
+const API_ORIGIN = String(import.meta.env.VITE_API_ORIGIN ?? '')
+  .trim()
+  .replace(/\/+$/, '')
+const API_ROOT = `${API_ORIGIN}/api/demo/v1`
 
 let accessToken: string | null = null
 let csrfToken: string | null = null
