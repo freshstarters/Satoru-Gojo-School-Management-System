@@ -256,16 +256,16 @@ body {
 .crm-sidebar { background-color: var(--bg-sidebar); border-color: var(--border-color); }
 .crm-card {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-card);
   border-radius: 1rem !important;
 }
 .crm-subtle {
   background-color: var(--bg-subtle);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem !important;
 }
@@ -273,21 +273,21 @@ body {
 #themePopover,
 #globalSearchResults {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-modal);
 }
 /* Dim sits beside the sheet. A scrim painted under the panel would dull the frost. */
 .crm-drawer-backdrop {
   background-color: transparent;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .crm-drawer-backdrop::before {
   background-color: transparent;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 #dealInspectorBackdrop::before,
 #accountInspectorBackdrop::before,
@@ -316,8 +316,8 @@ body {
   flex: 0 0 auto;
   width: min(100%, 32rem);
   background-color: rgba(255, 255, 255, 0.46);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow-modal);
 }
@@ -432,8 +432,8 @@ td {
 
 .btn-secondary {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   border-radius: 0.75rem !important;
@@ -486,8 +486,8 @@ td {
   height: calc(100vh - 1.5rem);
   border: 1px solid var(--border-color);
   border-radius: 1.35rem !important;
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.1), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
   transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
   overflow-x: hidden;
@@ -501,8 +501,8 @@ td {
   margin: 0.75rem 1.25rem 0 0.5rem;
   height: 3.5rem;
   background-color: var(--bg-sidebar);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border-color);
   border-radius: 1.35rem !important;
   box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
@@ -524,8 +524,8 @@ input[type="date"].crm-input.custom-date-hidden {
 }
 .custom-select-trigger {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: 0.75rem !important;
@@ -570,8 +570,8 @@ input[type="date"].crm-input.custom-date-hidden {
   position: fixed;
   z-index: 9999;
   background-color: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong);
   border-radius: 0.9rem !important;
   box-shadow: 0 18px 36px -8px rgba(15, 23, 42, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
@@ -685,8 +685,8 @@ input[type="date"].crm-input.custom-date-hidden {
   z-index: 9999;
   width: 18rem;
   background-color: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong);
   border-radius: 1rem !important;
   box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.24), 0 6px 14px -2px rgba(15, 23, 42, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
@@ -783,8 +783,8 @@ input[type="date"].crm-input.custom-date-hidden {
   border-radius: 0.375rem !important;
   border: 1px solid var(--border-strong);
   background-color: var(--bg-surface);
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1147,8 +1147,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
   padding: 0.65rem 0.85rem;
   border-radius: 0.9rem !important;
   background-color: var(--bg-modal);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong);
   box-shadow: 0 16px 34px -10px rgba(15, 23, 42, 0.25), 0 4px 12px -4px rgba(15, 23, 42, 0.1);
   color: var(--text-primary);
@@ -1195,8 +1195,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
   z-index: 10010;
   min-width: 12.5rem;
   background-color: rgba(255, 255, 255, 0.64);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid var(--border-strong);
   border-radius: 0.9rem !important;
   box-shadow: 0 20px 42px -10px rgba(15, 23, 42, 0.24), inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
@@ -1401,8 +1401,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
 /* Form Inputs */
 .crm-input {
   background-color: var(--bg-surface);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   border-radius: 0.75rem !important;
@@ -1516,8 +1516,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
   font-weight: 500;
   line-height: 1.35;
   box-shadow: 0 12px 28px -14px rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   opacity: 0;
   transition: opacity 0.14s ease;
 }
@@ -1530,8 +1530,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
 
 .crm-drawer-backdrop {
   background-color: transparent;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .crm-drawer-backdrop::before {
   content: "";
@@ -1543,8 +1543,8 @@ input[type="search"].crm-input::-webkit-search-results-decoration {
   flex: 0 0 auto;
   width: min(100%, 34rem);
   background-color: rgba(255, 255, 255, 0.46);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow-modal);
 }
