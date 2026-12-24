@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth/useAuth.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
@@ -14,15 +15,15 @@ import {
 import { isApiError } from '../../service/apiClient.ts'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
-import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { GojoAiIcon } from './GojoAiButton.tsx'
 import type { AiModalSeed } from './aiModalBus.ts'
 
 const ACTION_LABELS: Record<AiActionType, string> = {
+  custom_query: 'Ask Gojo Anything',
   daily_briefing: 'Daily School Briefing (Attendance, Timetable, WAEC & Fees)',
   draft_parent_notice: 'Draft Parent Notice / SMS',
   at_risk_summary: 'Grade & At-Risk Student Summary',
-  custom_query: 'Ask Gojo Anything',
 }
 
 const PANE_SUGGESTIONS: Record<string, string[]> = {
@@ -78,6 +79,11 @@ const PANE_SUGGESTIONS: Record<string, string[]> = {
 
 const MAX_FOLLOW_UPS = 3
 
+type ChatEntry = AiChatMessage & {
+  id: string
+  meta?: { tokens: number; latencyMs: number; provider: string }
+}
+
 export function AiAssistModal({
   open,
   seed,
@@ -87,15 +93,23 @@ export function AiAssistModal({
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
-  if (!open) return null
-  const modalKey = seed ? `${seed.pane ?? 'global'}-${seed.actionType}-${seed.prompt}` : 'default'
-  return <AiAssistModalContent key={modalKey} seed={seed} onClose={onClose} />
+  const { user } = useAuth()
+  return (
+    <GojoChatSidebar
+      key={user?.id ?? 'anon'}
+      open={open}
+      seed={seed}
+      onClose={onClose}
+    />
+  )
 }
 
-function AiAssistModalContent({
+function GojoChatSidebar({
+  open,
   seed,
   onClose,
 }: {
+  open: boolean
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
@@ -105,80 +119,118 @@ function AiAssistModalContent({
   const canOpenAnnouncements = role === 'principal' || role === 'registrar'
 
   const [status, setStatus] = useState<AiAssistStatus | null>(null)
-  const [actionType, setActionType] = useState<AiActionType>(seed?.actionType ?? 'daily_briefing')
-  const [prompt, setPrompt] = useState(seed?.answer ? '' : (seed?.prompt ?? ''))
+  const [actionType, setActionType] = useState<AiActionType>('custom_query')
+  const [activePane, setActivePane] = useState<string>('dashboard')
+  const [prompt, setPrompt] = useState('')
   const [smsMode, setSmsMode] = useState(true)
-  const [thread, setThread] = useState<AiChatMessage[]>(() =>
-    seed?.answer
-      ? [
-          { role: 'user', content: seed.prompt },
-          { role: 'assistant', content: seed.answer },
-        ]
-      : [],
-  )
-  const [draftText, setDraftText] = useState(
-    seed?.actionType === 'draft_parent_notice' && seed.answer ? seed.answer : '',
-  )
+  const [thread, setThread] = useState<ChatEntry[]>([])
+  const [draftText, setDraftText] = useState('')
   const [busy, setBusy] = useState(false)
   const [unconfiguredDetail, setUnconfiguredDetail] = useState('')
   const [errorDetail, setErrorDetail] = useState('')
-  const [lastMeta, setLastMeta] = useState<{ tokens: number; latencyMs: number; provider: string } | null>(null)
+  const [appliedSeed, setAppliedSeed] = useState<AiModalSeed | null>(null)
+
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const statusLoadedRef = useRef(false)
+
+  // Synchronize incoming seed when opened from a specific pane or dashboard handoff
+  if (seed && seed !== appliedSeed) {
+    setAppliedSeed(seed)
+    setActivePane(seed.pane ?? 'dashboard')
+    setActionType(seed.actionType)
+    setErrorDetail('')
+    if (seed.answer) {
+      setThread([
+        { id: `seed-u-${seed.prompt.length}`, role: 'user', content: seed.prompt },
+        { id: `seed-a-${seed.answer.length}`, role: 'assistant', content: seed.answer },
+      ])
+      if (seed.actionType === 'draft_parent_notice') {
+        setDraftText(seed.answer)
+      }
+      setPrompt('')
+    } else if (seed.prompt) {
+      setPrompt(seed.prompt)
+    }
+  }
 
   useEffect(() => {
+    if (!open) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  useEffect(() => {
+    if (!open || statusLoadedRef.current) return
     let cancelled = false
     void fetchAiAssistStatus()
       .then((payload) => {
         if (cancelled) return
+        statusLoadedRef.current = true
         setStatus(payload)
         if (!payload.configured) {
           setUnconfiguredDetail(
             'Gojo is not configured. Set AI_PROVIDER, AI_API_KEY, and AI_MODEL in the server environment.',
           )
         }
-        if (!seed && payload.allowed_actions.length && !payload.allowed_actions.includes(actionType)) {
-          setActionType(payload.allowed_actions[0])
-        }
       })
       .catch(() => {
         // Capability pre-check failure falls back to live POST handling
       })
-
     return () => {
       cancelled = true
     }
-  }, [seed, actionType])
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [open, thread.length, busy])
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus()
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  if (!open) return null
 
   const allowedActions: AiActionType[] = status?.allowed_actions.length
     ? status.allowed_actions
-    : ['daily_briefing', 'draft_parent_notice', 'at_risk_summary', 'custom_query']
+    : ['custom_query', 'daily_briefing', 'draft_parent_notice', 'at_risk_summary']
+  const effectiveAction: AiActionType = allowedActions.includes(actionType)
+    ? actionType
+    : allowedActions[0]
 
   const followUpsUsed = Math.max(0, Math.floor(thread.length / 2) - 1)
   const hasConversation = thread.length > 0
   const followUpCapReached = hasConversation && followUpsUsed >= MAX_FOLLOW_UPS
-  const suggestions = PANE_SUGGESTIONS[seed?.pane ?? 'dashboard'] ?? PANE_SUGGESTIONS.dashboard
+  const suggestions = PANE_SUGGESTIONS[activePane] ?? PANE_SUGGESTIONS.dashboard
 
   function handleActionChange(nextAction: AiActionType) {
     setActionType(nextAction)
+    setErrorDetail('')
+  }
+
+  function handleNewChat() {
     setThread([])
     setDraftText('')
     setPrompt('')
     setErrorDetail('')
-    setLastMeta(null)
+    inputRef.current?.focus()
   }
 
-  function handleClearThread() {
-    setThread([])
-    setDraftText('')
-    setPrompt('')
-    setErrorDetail('')
-    setLastMeta(null)
-  }
-
-  async function handleSubmit(overridePrompt?: string) {
+  async function handleSubmit(overridePrompt?: string, overrideAction?: AiActionType) {
     if (busy || followUpCapReached) return
+    const targetAction = overrideAction ?? effectiveAction
     const trimmed = (overridePrompt ?? prompt).trim()
-    if (actionType === 'custom_query' && !trimmed) {
-      setErrorDetail('Enter a question for Gojo.')
+    if (targetAction === 'custom_query' && !trimmed) {
+      setErrorDetail('Enter a message for Gojo.')
       return
     }
     if (hasConversation && !trimmed) {
@@ -186,39 +238,52 @@ function AiAssistModalContent({
       return
     }
 
+    const userLabel =
+      trimmed ||
+      (targetAction === 'daily_briefing'
+        ? 'Generate Daily School Briefing'
+        : targetAction === 'at_risk_summary'
+          ? 'Summarize Grade & At-Risk Students'
+          : 'Draft Parent Notice')
+
+    const priorHistory: AiChatMessage[] = hasConversation
+      ? thread.slice(-6).map((item) => ({ role: item.role, content: item.content }))
+      : []
+
+    const userEntryId = `u-${Date.now()}`
+    setThread((prev) => [...prev, { id: userEntryId, role: 'user', content: userLabel }])
+    setPrompt('')
     setBusy(true)
     setErrorDetail('')
+
     try {
       const response = await runAiAssist({
-        action_type: actionType,
+        action_type: targetAction,
         prompt: trimmed || undefined,
-        pane: seed?.pane,
-        history: hasConversation ? thread.slice(-6) : undefined,
-        sms_mode: actionType === 'draft_parent_notice' ? smsMode : undefined,
+        pane: activePane,
+        history: priorHistory.length ? priorHistory : undefined,
+        sms_mode: targetAction === 'draft_parent_notice' ? smsMode : undefined,
       })
-      const userLabel =
-        trimmed ||
-        (actionType === 'daily_briefing'
-          ? 'Generate Daily School Briefing'
-          : actionType === 'at_risk_summary'
-            ? 'Summarize Grade & At-Risk Students'
-            : 'Draft Parent Notice')
       setThread((prev) => [
         ...prev,
-        { role: 'user', content: userLabel },
-        { role: 'assistant', content: response.answer },
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: response.answer,
+          meta: {
+            tokens: response.tokens_used,
+            latencyMs: response.latency_ms,
+            provider: response.provider,
+          },
+        },
       ])
-      if (actionType === 'draft_parent_notice') {
+      if (targetAction === 'draft_parent_notice') {
         setDraftText(response.answer)
       }
-      setLastMeta({
-        tokens: response.tokens_used,
-        latencyMs: response.latency_ms,
-        provider: response.provider,
-      })
       setUnconfiguredDetail('')
-      setPrompt('')
     } catch (err) {
+      setThread((prev) => prev.filter((item) => item.id !== userEntryId))
+      setPrompt(trimmed)
       if (isApiError(err) && (err.status === 503 || err.code === 'ai_not_configured')) {
         setUnconfiguredDetail(err.detail || 'Gojo is not configured.')
       } else {
@@ -229,11 +294,11 @@ function AiAssistModalContent({
     }
   }
 
-  async function copyDraft() {
-    if (!draftText.trim()) return
+  async function copyText(text: string, label = 'Copied to clipboard.') {
+    if (!text.trim()) return
     try {
-      await navigator.clipboard.writeText(draftText)
-      pushToast('Notice text copied to clipboard.', 'success')
+      await navigator.clipboard.writeText(text)
+      pushToast(label, 'success')
     } catch {
       pushToast('Could not access clipboard.', 'danger')
     }
@@ -253,178 +318,255 @@ function AiAssistModalContent({
   const draftChars = draftText.length
   const draftSegments = countSmsSegments(draftText)
   const scopeRoleName = user?.is_dev ? 'Dev' : roleLabel(role)
-  const scopeDisplay = user ? `${user.display_name} (${scopeRoleName})` : scopeRoleName
+  const scopeDisplay = user ? `${user.display_name} · ${scopeRoleName}` : scopeRoleName
 
-  return (
-    <Modal
-      open
-      title="Gojo"
-      onClose={onClose}
-      footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <div className="text-[11px] text-sub">
-            {lastMeta ? (
-              <span className="num-tabular">
-                {lastMeta.provider} · {lastMeta.tokens} tokens · {lastMeta.latencyMs} ms
-              </span>
-            ) : (
-              <span>Scoped to {scopeDisplay}</span>
-            )}
+  return createPortal(
+    <div className="crm-drawer-backdrop fixed inset-0 z-[70] flex" onMouseDown={onClose}>
+      <aside
+        className="crm-drawer-panel flex h-full flex-col"
+        style={{ width: 'min(100%, 30rem)' }}
+        onMouseDown={(event) => event.stopPropagation()}
+        aria-label="Gojo AI Chat"
+      >
+        {/* Pinned Header */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b crm-border px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="brand-soft flex h-8 w-8 shrink-0 items-center justify-center rounded-full border crm-border">
+              <GojoAiIcon className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-main">Gojo</h2>
+                {hasConversation ? (
+                  <Badge tone={followUpCapReached ? 'warn' : 'info'}>
+                    {followUpsUsed}/{MAX_FOLLOW_UPS}
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="truncate text-[11px] text-sub">{scopeDisplay}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {hasConversation ? (
-              <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={handleClearThread}>
-                Clear
+              <Button variant="secondary" className="px-2.5 py-1 text-[11px]" onClick={handleNewChat}>
+                New chat
               </Button>
             ) : null}
-            <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose}>
-              Done
-            </Button>
-            <Button
-              variant="primary"
-              className="px-3 py-1.5 text-xs"
-              disabled={busy || followUpCapReached}
-              onClick={() => void handleSubmit()}
-            >
-              {busy ? 'Thinking…' : hasConversation ? 'Send Follow-up' : 'Ask Gojo'}
+            <Button variant="secondary" className="p-1.5" aria-label="Close Gojo" onClick={onClose}>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </svg>
             </Button>
           </div>
         </div>
-      }
-    >
-      <div className="space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sub">
-            Scoped to <strong className="text-main">{scopeDisplay}</strong>
-          </p>
-          {hasConversation ? (
-            <Badge tone={followUpCapReached ? 'warn' : 'info'}>
-              Follow-up {followUpsUsed} of {MAX_FOLLOW_UPS}
-            </Badge>
+
+        {/* Mode & Options Bar */}
+        <div className="shrink-0 space-y-2 border-b crm-border px-4 py-2.5 text-xs">
+          <Select
+            ariaLabel="Gojo mode"
+            value={effectiveAction}
+            options={allowedActions.map((item) => ({ value: item, label: ACTION_LABELS[item] }))}
+            onChange={(value) => handleActionChange(value as AiActionType)}
+          />
+          {effectiveAction === 'draft_parent_notice' ? (
+            <label className="crm-checkbox w-full justify-between rounded-lg p-2 crm-subtle">
+              <span className="text-[11px] font-medium text-main">SMS-concise (160/153-char segments)</span>
+              <input
+                type="checkbox"
+                checked={smsMode}
+                onChange={(event) => setSmsMode(event.target.checked)}
+                className="crm-checkbox-input"
+              />
+            </label>
           ) : null}
         </div>
 
-        {unconfiguredDetail ? (
-          <div className="rounded-lg border border-amber-300/70 bg-amber-50/60 p-3 text-xs text-main dark:border-amber-800 dark:bg-amber-950/30">
-            <div className="font-semibold">Gojo is not configured</div>
-            <p className="mt-1 text-sub">{unconfiguredDetail}</p>
-          </div>
-        ) : null}
+        {/* Full-Height Scrollable Chat Feed */}
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-xs">
+          {unconfiguredDetail ? (
+            <div className="rounded-lg border border-amber-300/70 bg-amber-50/60 p-3 text-xs text-main dark:border-amber-800 dark:bg-amber-950/30">
+              <div className="font-semibold">Gojo is not configured</div>
+              <p className="mt-1 text-sub">{unconfiguredDetail}</p>
+            </div>
+          ) : null}
 
-        <Select
-          ariaLabel="Gojo action"
-          value={actionType}
-          options={allowedActions.map((item) => ({ value: item, label: ACTION_LABELS[item] }))}
-          onChange={(value) => handleActionChange(value as AiActionType)}
-        />
-
-        {!hasConversation && actionType === 'custom_query' ? (
-          <div className="flex flex-wrap gap-1.5">
-            {suggestions.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                className="btn-secondary px-2.5 py-1 text-[11px]"
-                onClick={() => {
-                  setPrompt(suggestion)
-                  void handleSubmit(suggestion)
-                }}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {actionType === 'draft_parent_notice' ? (
-          <label className="crm-checkbox w-full justify-between p-2.5 crm-subtle">
-            <span className="text-xs font-medium text-main">SMS-concise format (160/153-char segments)</span>
-            <input
-              type="checkbox"
-              checked={smsMode}
-              onChange={(event) => setSmsMode(event.target.checked)}
-              className="crm-checkbox-input"
-            />
-          </label>
-        ) : null}
-
-        {thread.length > 0 ? (
-          <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border crm-border p-3 crm-subtle">
-            {thread.map((item, idx) => (
-              <div
-                key={`${item.role}-${idx}`}
-                className={
-                  item.role === 'user'
-                    ? 'rounded-md border crm-border bg-white/60 p-2 text-main dark:bg-slate-900/40'
-                    : 'whitespace-pre-wrap leading-relaxed text-body'
-                }
-              >
-                <span className="mb-0.5 block text-[10px] font-semibold uppercase text-sub">
-                  {item.role === 'user' ? 'Request' : 'Gojo'}
-                </span>
-                {item.content}
+          {!hasConversation && !busy ? (
+            <div className="space-y-4 pt-4">
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-main">
+                  Hello{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}. How can I help?
+                </p>
+                <p className="text-xs leading-relaxed text-sub">
+                  Ask about school leadership, attendance, fees, WAEC readiness, library loans, bus routes, or draft parent notices.
+                </p>
               </div>
-            ))}
-          </div>
-        ) : null}
-
-        {actionType === 'draft_parent_notice' && draftText ? (
-          <div className="space-y-2 rounded-lg border crm-border p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-main">Editable Parent Notice Draft</span>
-              <Badge tone={draftSegments <= 2 ? 'success' : 'warn'}>
-                <span className="num-tabular">
-                  {draftChars} chars · {draftSegments} SMS {draftSegments === 1 ? 'segment' : 'segments'}
-                </span>
-              </Badge>
+              <div className="space-y-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-sub">Suggested for this view</p>
+                <div className="flex flex-col gap-1.5">
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="btn-secondary justify-start px-3 py-2 text-left text-xs leading-snug"
+                      onClick={() => void handleSubmit(suggestion, 'custom_query')}
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                  {effectiveAction !== 'custom_query' ? (
+                    <button
+                      type="button"
+                      className="btn-primary justify-center px-3 py-2 text-xs font-medium"
+                      onClick={() => void handleSubmit('', effectiveAction)}
+                    >
+                      Run {ACTION_LABELS[effectiveAction].split(' (')[0]}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
             </div>
-            <textarea
-              value={draftText}
-              onChange={(event) => setDraftText(event.target.value)}
-              rows={3}
-              className="crm-input w-full px-2.5 py-2 text-xs leading-relaxed"
-            />
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button variant="secondary" className="px-2.5 py-1 text-[11px]" onClick={() => void copyDraft()}>
-                Copy Draft
-              </Button>
-              {canOpenAnnouncements ? (
-                <Button variant="primary" className="px-2.5 py-1 text-[11px]" onClick={openInAnnouncements}>
-                  Open in Announcements
+          ) : null}
+
+          {thread.map((item) =>
+            item.role === 'user' ? (
+              <div key={item.id} className="flex justify-end">
+                <div className="brand-soft max-w-[85%] rounded-2xl rounded-br-sm border crm-border px-3.5 py-2.5 text-xs leading-relaxed text-main">
+                  <div className="whitespace-pre-wrap">{item.content}</div>
+                </div>
+              </div>
+            ) : (
+              <div key={item.id} className="flex items-start gap-2">
+                <div className="brand-soft mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border crm-border">
+                  <GojoAiIcon className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0 max-w-[88%] space-y-1.5">
+                  <div className="crm-subtle rounded-2xl rounded-tl-sm border crm-border px-3.5 py-2.5 text-xs leading-relaxed text-body">
+                    <div className="whitespace-pre-wrap">{item.content}</div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-sub">
+                    <span>
+                      {item.meta ? (
+                        <span className="num-tabular">
+                          {item.meta.provider} · {item.meta.tokens} tokens · {item.meta.latencyMs} ms
+                        </span>
+                      ) : (
+                        'Gojo'
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="font-medium text-sub hover:text-main"
+                      onClick={() => void copyText(item.content, 'Response copied.')}
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ),
+          )}
+
+          {busy ? (
+            <div className="flex items-start gap-2">
+              <div className="brand-soft mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border crm-border">
+                <GojoAiIcon className="h-3.5 w-3.5" />
+              </div>
+              <div className="crm-subtle inline-flex items-center gap-1 rounded-2xl rounded-tl-sm border crm-border px-3.5 py-2.5 text-sub">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: '0ms' }} />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: '150ms' }} />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-current" style={{ animationDelay: '300ms' }} />
+              </div>
+            </div>
+          ) : null}
+
+          {effectiveAction === 'draft_parent_notice' && draftText ? (
+            <div className="space-y-2 rounded-xl border crm-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-main">Editable Parent Notice Draft</span>
+                <Badge tone={draftSegments <= 2 ? 'success' : 'warn'}>
+                  <span className="num-tabular">
+                    {draftChars} chars · {draftSegments} SMS {draftSegments === 1 ? 'seg' : 'segs'}
+                  </span>
+                </Badge>
+              </div>
+              <textarea
+                value={draftText}
+                onChange={(event) => setDraftText(event.target.value)}
+                rows={3}
+                className="crm-input w-full px-2.5 py-2 text-xs leading-relaxed"
+              />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  className="px-2.5 py-1 text-[11px]"
+                  onClick={() => void copyText(draftText, 'Notice text copied to clipboard.')}
+                >
+                  Copy Draft
                 </Button>
-              ) : null}
+                {canOpenAnnouncements ? (
+                  <Button variant="primary" className="px-2.5 py-1 text-[11px]" onClick={openInAnnouncements}>
+                    Open in Announcements
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div>
-          <textarea
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            maxLength={1000}
-            rows={2}
-            disabled={followUpCapReached}
-            placeholder={
-              followUpCapReached
-                ? 'Maximum 3 follow-up turns reached. Click Clear to start a new thread.'
-                : hasConversation
-                  ? 'Ask a follow-up question or refine the response...'
-                  : actionType === 'custom_query'
-                    ? 'Ask Gojo about your school, leadership, fees, attendance, or operations...'
-                    : actionType === 'draft_parent_notice'
-                      ? 'Optional topic (e.g., Period 2 fee clearance deadline on Friday)...'
-                      : 'Optional focus note (leave blank for full summary)...'
-            }
-            className="crm-input w-full px-3 py-2 text-xs"
-          />
-          <div className="mt-1 flex justify-between text-[11px] text-sub">
-            <span>Student names, phones, and emails are never sent to the AI provider.</span>
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Pinned Bottom Composer */}
+        <div className="shrink-0 space-y-2 border-t crm-border px-4 py-3">
+          {errorDetail ? <p className="text-xs text-rose-600 dark:text-rose-400">{errorDetail}</p> : null}
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={inputRef}
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+                  void handleSubmit()
+                }
+              }}
+              maxLength={1000}
+              rows={2}
+              disabled={busy || followUpCapReached}
+              placeholder={
+                followUpCapReached
+                  ? 'Turn limit reached. Click New chat to continue.'
+                  : hasConversation
+                    ? 'Reply to Gojo... (Enter to send)'
+                    : effectiveAction === 'custom_query'
+                      ? 'Message Gojo... (Enter to send)'
+                      : effectiveAction === 'draft_parent_notice'
+                        ? 'Topic for notice (or press Send for default)...'
+                        : 'Optional focus note (or press Send)...'
+              }
+              className="crm-input min-w-0 flex-1 resize-none px-3 py-2 text-xs leading-relaxed"
+            />
+            <Button
+              variant="primary"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full p-0"
+              aria-label="Send message to Gojo"
+              data-tooltip="Send (Enter)"
+              disabled={busy || followUpCapReached}
+              onClick={() => void handleSubmit()}
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </Button>
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-sub">
+            <span>No student names, phones, or emails are sent to the AI provider.</span>
             <span className="num-tabular">{prompt.length}/1000</span>
           </div>
         </div>
-
-        {errorDetail ? <p className="text-xs text-rose-600 dark:text-rose-400">{errorDetail}</p> : null}
-      </div>
-    </Modal>
+      </aside>
+    </div>,
+    document.body,
   )
 }

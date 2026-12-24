@@ -94,11 +94,41 @@ let csrfToken: string | null = null
 let csrfTask: Promise<string> | null = null
 let refreshTask: Promise<SessionPayload | null> | null = null
 
+const responseCache = new Map<string, { data: unknown; expiresAt: number }>()
+const inflightGets = new Map<string, Promise<unknown>>()
+
+export function clearApiCache() {
+  responseCache.clear()
+  inflightGets.clear()
+}
+
+function cacheTtlMs(path: string): number {
+  if (path.startsWith('/auth/') || path.startsWith('/reports/jobs/')) return 0
+  if (
+    path.startsWith('/school/settings/') ||
+    path.startsWith('/campuses/') ||
+    path.startsWith('/grade-levels/') ||
+    path.startsWith('/academic-years/') ||
+    path.startsWith('/departments/')
+  ) {
+    return 5 * 60 * 1000
+  }
+  if (
+    path.startsWith('/dashboard/') ||
+    path.startsWith('/sms-wallet/') ||
+    path.startsWith('/ai/assist/')
+  ) {
+    return 45 * 1000
+  }
+  return 25 * 1000
+}
+
 type RequestOptions = {
   method?: string
   body?: unknown
   auth?: boolean
   csrf?: boolean
+  skipCache?: boolean
   idempotencyKey?: string
   ifUnmatchedSince?: string
   _retry?: boolean
@@ -136,65 +166,99 @@ async function readError(response: Response) {
 }
 
 export function saveAccessToken(token: string | null) {
+  if (!token) clearApiCache()
   accessToken = token
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const unsafe = method !== 'GET' && method !== 'HEAD'
-  const headers = new Headers()
-  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
-  if (options.body !== undefined && !isForm) headers.set('Content-Type', 'application/json')
-  if (options.auth !== false && accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-  if (options.csrf ?? unsafe) headers.set('X-CSRFToken', await loadCsrf())
-  if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
-  if (options.ifUnmatchedSince) headers.set('If-Unmatched-Since', options.ifUnmatchedSince)
+  const ttl = !unsafe && !options.skipCache ? cacheTtlMs(path) : 0
+  const cacheKey = ttl > 0 ? `${options.auth === false ? 'pub' : 'auth'}:${path}` : ''
 
-  let response: Response
-  try {
-    response = await fetch(`${API_ROOT}${path}`, {
-      method,
-      headers,
-      credentials: 'include',
-      body:
-        options.body === undefined
-          ? undefined
-          : isForm
-            ? (options.body as FormData)
-            : JSON.stringify(options.body),
-    })
-  } catch {
-    throw new ApiError(0, 'network_error', 'The server could not be reached.', {})
-  }
-
-  if (
-    response.status === 401 &&
-    options.auth !== false &&
-    !options._retry &&
-    path !== '/auth/refresh/'
-  ) {
-    const session = await refreshSession()
-    if (session) return apiRequest(path, { ...options, _retry: true })
-    throw await readError(response)
-  }
-
-  if (response.status === 403 && !options._csrfRetry) {
-    const error = await readError(response)
-    if (error.code === 'csrf_failed') {
-      csrfToken = null
-      return apiRequest(path, { ...options, _csrfRetry: true })
+  if (cacheKey) {
+    const cached = responseCache.get(cacheKey)
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.data as T
     }
-    throw error
+    const existing = inflightGets.get(cacheKey)
+    if (existing) {
+      return existing as Promise<T>
+    }
   }
 
-  if (response.status === 204) {
-    if (unsafe && path !== '/auth/refresh/') notifyAuditChanged()
-    return undefined as T
+  const execute = async (): Promise<T> => {
+    const headers = new Headers()
+    const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
+    if (options.body !== undefined && !isForm) headers.set('Content-Type', 'application/json')
+    if (options.auth !== false && accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+    if (options.csrf ?? unsafe) headers.set('X-CSRFToken', await loadCsrf())
+    if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
+    if (options.ifUnmatchedSince) headers.set('If-Unmatched-Since', options.ifUnmatchedSince)
+
+    let response: Response
+    try {
+      response = await fetch(`${API_ROOT}${path}`, {
+        method,
+        headers,
+        credentials: 'include',
+        body:
+          options.body === undefined
+            ? undefined
+            : isForm
+              ? (options.body as FormData)
+              : JSON.stringify(options.body),
+      })
+    } catch {
+      throw new ApiError(0, 'network_error', 'The server could not be reached.', {})
+    }
+
+    if (
+      response.status === 401 &&
+      options.auth !== false &&
+      !options._retry &&
+      path !== '/auth/refresh/'
+    ) {
+      const session = await refreshSession()
+      if (session) return apiRequest(path, { ...options, _retry: true, skipCache: true })
+      clearApiCache()
+      throw await readError(response)
+    }
+
+    if (response.status === 403 && !options._csrfRetry) {
+      const error = await readError(response)
+      if (error.code === 'csrf_failed') {
+        csrfToken = null
+        return apiRequest(path, { ...options, _csrfRetry: true, skipCache: true })
+      }
+      throw error
+    }
+
+    if (response.status === 204) {
+      if (unsafe && path !== '/auth/refresh/') {
+        clearApiCache()
+        notifyAuditChanged()
+      }
+      return undefined as T
+    }
+    if (!response.ok) throw await readError(response)
+    const payload = (await response.json()) as T
+    if (unsafe && path !== '/auth/refresh/') {
+      clearApiCache()
+      notifyAuditChanged()
+    } else if (cacheKey && ttl > 0) {
+      responseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + ttl })
+    }
+    return payload
   }
-  if (!response.ok) throw await readError(response)
-  const payload = (await response.json()) as T
-  if (unsafe && path !== '/auth/refresh/') notifyAuditChanged()
-  return payload
+
+  if (!cacheKey) return execute()
+
+  const task = execute().finally(() => {
+    inflightGets.delete(cacheKey)
+  })
+  inflightGets.set(cacheKey, task)
+  return task
 }
 
 async function loadCsrf() {
@@ -230,6 +294,7 @@ export function refreshSession() {
       })
       .catch(() => {
         accessToken = null
+        clearApiCache()
         return null
       })
       .finally(() => {
@@ -281,6 +346,7 @@ export async function logoutRequest() {
     // The local session still ends when the cookie is missing or already cleared.
   }
   accessToken = null
+  clearApiCache()
 }
 
 export function fetchSessions() {
