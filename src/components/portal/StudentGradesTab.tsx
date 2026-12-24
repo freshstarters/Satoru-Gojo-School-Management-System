@@ -9,7 +9,8 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
-import { ClearanceBadge, standingTone, waecTone } from './portalShared.tsx'
+import { ClearanceBadge } from './portalShared.tsx'
+import { standingTone, waecTone } from './portalBadges.ts'
 
 const PERIOD_COLUMNS = [
   { code: 'P1', label: 'P1' },

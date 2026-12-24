@@ -61,7 +61,7 @@ export function ParentInquiriesTab({
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [activeInquiry, setActiveInquiry] = useState<ParentInquiryRecord | null>(null)
   const [replyBody, setReplyBody] = useState('')
@@ -69,6 +69,7 @@ export function ParentInquiriesTab({
 
   const [newOpen, setNewOpen] = useState(false)
   const [newStudentId, setNewStudentId] = useState(activeStudentId)
+  const [prevActiveStudentId, setPrevActiveStudentId] = useState(activeStudentId)
   const [newCategory, setNewCategory] = useState<ParentInquiryCategory>('general')
   const [newSubject, setNewSubject] = useState('')
   const [newMessage, setNewMessage] = useState('')
@@ -76,38 +77,42 @@ export function ParentInquiriesTab({
   const [createError, setCreateError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  if (activeStudentId !== prevActiveStudentId) {
+    setPrevActiveStudentId(activeStudentId)
+    setNewStudentId(activeStudentId)
+  }
+
+  const reqKey = `${search}:${statusFilter}:${categoryFilter}:${reloadKey}`
+  const loading = loadedKey !== reqKey
+
   const reload = useCallback(() => {
     setReloadKey((k) => k + 1)
   }, [])
 
   useEffect(() => {
-    setNewStudentId(activeStudentId)
-  }, [activeStudentId])
-
-  useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchPortalInquiries({
       search,
       status: statusFilter,
       category: categoryFilter,
     })
       .then((res) => {
-        if (!cancelled) setItems(res.results)
+        if (!cancelled) {
+          setError('')
+          setItems(res.results)
+          setLoadedKey(reqKey)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load inquiries.')
+          setLoadedKey(reqKey)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true
     }
-  }, [search, statusFilter, categoryFilter, reloadKey])
+  }, [search, statusFilter, categoryFilter, reloadKey, reqKey])
 
   async function openThread(row: ParentInquiryRecord) {
     try {

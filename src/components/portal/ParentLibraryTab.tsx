@@ -24,24 +24,25 @@ function loanTone(status: string): BadgeTone {
 export function ParentLibraryTab({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PortalChildLibrary | null>(null)
   const [busyId, setBusyId] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const loading = loadedId !== studentId
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildLibrary(studentId)
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+          setLoadedId(studentId)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load library records.')
+          setLoadedId(studentId)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

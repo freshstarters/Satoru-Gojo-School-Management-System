@@ -36,29 +36,31 @@ function statusTone(status: string): BadgeTone {
 export function ParentAttendanceTab({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PortalChildAttendance | null>(null)
   const [statusFilter, setStatusFilter] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const reqKey = `${studentId}:${statusFilter}`
+  const loading = loadedKey !== reqKey
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildAttendance(studentId, { status: statusFilter })
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+          setLoadedKey(reqKey)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load attendance records.')
+          setLoadedKey(reqKey)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true
     }
-  }, [studentId, statusFilter])
+  }, [studentId, statusFilter, reqKey])
 
   const summary = data?.summary
 

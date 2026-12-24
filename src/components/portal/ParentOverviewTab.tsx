@@ -9,12 +9,8 @@ import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
-import {
-  ClearanceBadge,
-  DualMoney,
-  standingTone,
-  waecTone,
-} from './portalShared.tsx'
+import { ClearanceBadge, DualMoney } from './portalShared.tsx'
+import { standingTone, waecTone } from './portalBadges.ts'
 
 export function ParentOverviewTab({
   studentId,
@@ -26,24 +22,25 @@ export function ParentOverviewTab({
   onSelectTab: (tabId: string) => void
 }) {
   const [data, setData] = useState<PortalChildOverview | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const loading = loadedId !== studentId
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildOverview(studentId)
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+          setLoadedId(studentId)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load child overview.')
+          setLoadedId(studentId)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

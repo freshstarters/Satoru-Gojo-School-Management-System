@@ -10,24 +10,25 @@ import { EmptyState, ErrorState } from '../EmptyState.tsx'
 
 export function ParentTransportTab({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PortalChildTransport | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const loading = loadedId !== studentId
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildTransport(studentId)
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+          setLoadedId(studentId)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load bus route assignment.')
+          setLoadedId(studentId)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

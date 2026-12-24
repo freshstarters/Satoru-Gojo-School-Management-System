@@ -17,24 +17,25 @@ const DAYS = [
 
 export function ParentTimetableTab({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PortalChildTimetable | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const loading = loadedId !== studentId
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildTimetable(studentId)
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+          setLoadedId(studentId)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load timetable.')
+          setLoadedId(studentId)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

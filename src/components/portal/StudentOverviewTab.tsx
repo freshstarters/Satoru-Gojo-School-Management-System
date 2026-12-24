@@ -4,12 +4,8 @@ import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState } from '../EmptyState.tsx'
-import {
-  ClearanceBadge,
-  DualMoney,
-  standingTone,
-  waecTone,
-} from './portalShared.tsx'
+import { ClearanceBadge, DualMoney } from './portalShared.tsx'
+import { standingTone, waecTone } from './portalBadges.ts'
 
 export function StudentOverviewTab({
   data,

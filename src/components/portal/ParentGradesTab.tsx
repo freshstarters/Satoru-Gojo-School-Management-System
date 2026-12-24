@@ -11,7 +11,8 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
-import { ClearanceBadge, standingTone, waecTone } from './portalShared.tsx'
+import { ClearanceBadge } from './portalShared.tsx'
+import { standingTone, waecTone } from './portalBadges.ts'
 
 const SCOPE_OPTIONS = [
   { value: 'annual', label: 'Annual Report Card' },
@@ -36,28 +37,27 @@ export function ParentGradesTab({ studentId }: { studentId: string }) {
   const [scope, setScope] = useState<ReportScope>('annual')
   const [periodId, setPeriodId] = useState('')
   const [downloading, setDownloading] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loadedId, setLoadedId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const loading = loadedId !== studentId
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchChildGrades(studentId)
       .then((res) => {
         if (cancelled) return
+        setError('')
         setData(res)
         if (res.periods.length > 0) {
           setPeriodId(res.periods[0].id)
         }
+        setLoadedId(studentId)
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load grades.')
+          setLoadedId(studentId)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

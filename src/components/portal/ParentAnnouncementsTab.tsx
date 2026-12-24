@@ -26,32 +26,35 @@ export function ParentAnnouncementsTab({
 }) {
   const [items, setItems] = useState<AnnouncementRecord[]>([])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loadedSearch, setLoadedSearch] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [active, setActive] = useState<AnnouncementRecord | null>(null)
+  const loading = loadedSearch !== search
 
   const [whatsappInput, setWhatsappInput] = useState(preferences.whatsapp_phone)
+  const [prevWhatsapp, setPrevWhatsapp] = useState(preferences.whatsapp_phone)
   const [savingPrefs, setSavingPrefs] = useState(false)
 
-  useEffect(() => {
+  if (preferences.whatsapp_phone !== prevWhatsapp) {
+    setPrevWhatsapp(preferences.whatsapp_phone)
     setWhatsappInput(preferences.whatsapp_phone)
-  }, [preferences.whatsapp_phone])
+  }
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchAnnouncements({ search })
       .then((res) => {
-        if (!cancelled) setItems(res.results)
+        if (!cancelled) {
+          setError('')
+          setItems(res.results)
+          setLoadedSearch(search)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(isApiError(err) ? err.detail : 'Unable to load announcements.')
+          setLoadedSearch(search)
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true

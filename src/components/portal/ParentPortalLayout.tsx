@@ -62,11 +62,10 @@ export function ParentPortalLayout() {
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchPortalChildren()
       .then((res) => {
         if (cancelled) return
+        setError('')
         setSchoolName(res.school.school_name || 'Gojo Institute')
         setAcademicYear(res.school.academic_year)
         setGuardianPrefs(res.guardian)

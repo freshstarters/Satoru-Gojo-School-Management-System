@@ -54,11 +54,12 @@ export function StudentPortalLayout() {
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     void fetchStudentPortalMe()
       .then((res) => {
-        if (!cancelled) setData(res)
+        if (!cancelled) {
+          setError('')
+          setData(res)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
