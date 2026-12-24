@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import type { PublicUser } from '../service/apiClient.ts'
 import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
-import { canSeeSmsWallet, canTopUp, dashboardTitle, panesForRole, roleLabel, type Pane } from '../navigation.ts'
+import { canSeeSmsWallet, canTopUp, dashboardTitle, panesForRole, roleLabel, type Pane, type PaneId } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fetchAdmissions } from '../service/admissions.ts'
 import { fetchClassrooms } from '../service/classes.ts'
@@ -118,6 +118,17 @@ export function Sidebar({
       cancelled = true
       unsubscribe()
     }
+  }, [user.role])
+
+  useEffect(() => {
+    const allowed = new Set(panesForRole(user.role).map((pane) => pane.id))
+    const warm: PaneId[] = (['dashboard', 'students', 'fees', 'attendance'] as PaneId[]).filter((id) =>
+      allowed.has(id),
+    )
+    const timer = window.setTimeout(() => {
+      for (const id of warm) preloadPane(id)
+    }, 1500)
+    return () => window.clearTimeout(timer)
   }, [user.role])
 
   useEffect(() => {
@@ -248,6 +259,32 @@ export function Sidebar({
   )
 }
 
+const PRELOAD_SCREEN: Record<PaneId, () => Promise<unknown>> = {
+  dashboard: () => import('../screens/DashboardScreen.tsx'),
+  students: () => import('../screens/StudentsScreen.tsx'),
+  admissions: () => import('../screens/AdmissionsScreen.tsx'),
+  fees: () => import('../screens/FeesScreen.tsx'),
+  classes: () => import('../screens/ClassesScreen.tsx'),
+  attendance: () => import('../screens/AttendanceScreen.tsx'),
+  grades: () => import('../screens/GradesScreen.tsx'),
+  teachers: () => import('../screens/TeachersScreen.tsx'),
+  parents: () => import('../screens/ParentsScreen.tsx'),
+  library: () => import('../screens/LibraryScreen.tsx'),
+  transport: () => import('../screens/TransportScreen.tsx'),
+  announcements: () => import('../screens/AnnouncementsScreen.tsx'),
+  settings: () => import('../screens/SettingsScreen.tsx'),
+}
+
+const preloadedPanes = new Set<PaneId>()
+
+function preloadPane(id: PaneId) {
+  if (preloadedPanes.has(id)) return
+  preloadedPanes.add(id)
+  void PRELOAD_SCREEN[id]().catch(() => {
+    preloadedPanes.delete(id)
+  })
+}
+
 function NavItem({ pane, tooltip, onNavigate }: { pane: Pane; tooltip: string; onNavigate: () => void }) {
   const navigate = useNavigate()
   const { confirmNavigation } = useUnsavedGuard()
@@ -255,6 +292,8 @@ function NavItem({ pane, tooltip, onNavigate }: { pane: Pane; tooltip: string; o
     <NavLink
       to={`/${pane.id}`}
       data-tooltip={tooltip}
+      onMouseEnter={() => preloadPane(pane.id)}
+      onFocus={() => preloadPane(pane.id)}
       onClick={(event) => {
         event.preventDefault()
         confirmNavigation(() => {

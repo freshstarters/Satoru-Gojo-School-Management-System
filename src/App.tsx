@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 import { useAuth } from './auth/useAuth.ts'
@@ -11,8 +12,13 @@ import { LoginScreen } from './screens/LoginScreen.tsx'
 import { PrivacyScreen } from './screens/PrivacyScreen.tsx'
 import { ResetPasswordScreen } from './screens/ResetPasswordScreen.tsx'
 import { HomeRedirect, WorkspaceScreen } from './screens/WorkspaceScreen.tsx'
-import { ParentPortalLayout } from './components/portal/ParentPortalLayout.tsx'
-import { StudentPortalLayout } from './components/portal/StudentPortalLayout.tsx'
+
+const ParentPortalLayout = lazy(() =>
+  import('./components/portal/ParentPortalLayout.tsx').then((m) => ({ default: m.ParentPortalLayout })),
+)
+const StudentPortalLayout = lazy(() =>
+  import('./components/portal/StudentPortalLayout.tsx').then((m) => ({ default: m.StudentPortalLayout })),
+)
 
 export default function App() {
   return (
@@ -26,12 +32,40 @@ export default function App() {
           <Route path="/privacy" element={<PrivacyScreen />} />
           <Route element={<RequireAuth />}>
             <Route path="/portal/parent" element={<RequireParentRole />}>
-              <Route index element={<ParentPortalLayout />} />
-              <Route path=":tab" element={<ParentPortalLayout />} />
+              <Route
+                index
+                element={
+                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                    <ParentPortalLayout />
+                  </Suspense>
+                }
+              />
+              <Route
+                path=":tab"
+                element={
+                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                    <ParentPortalLayout />
+                  </Suspense>
+                }
+              />
             </Route>
             <Route path="/portal/student" element={<RequireStudentRole />}>
-              <Route index element={<StudentPortalLayout />} />
-              <Route path=":tab" element={<StudentPortalLayout />} />
+              <Route
+                index
+                element={
+                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                    <StudentPortalLayout />
+                  </Suspense>
+                }
+              />
+              <Route
+                path=":tab"
+                element={
+                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                    <StudentPortalLayout />
+                  </Suspense>
+                }
+              />
             </Route>
             <Route element={<AppShell />}>
               <Route index element={<HomeRedirect />} />

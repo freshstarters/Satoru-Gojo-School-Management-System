@@ -38,14 +38,14 @@ export function HomeRedirect() {
 export function WorkspaceScreen() {
   const { paneId, studentId, applicantId, teacherId, parentId } = useParams()
   const { user } = useAuth()
+  const preferences = usePreferences()
+  const profile = useSchoolProfile()
   if (user?.role === 'parent') {
     return <Navigate to="/portal/parent" replace />
   }
   if (user?.role === 'student') {
     return <Navigate to="/portal/student" replace />
   }
-  const preferences = usePreferences()
-  const profile = useSchoolProfile()
   const resolvedPaneId = studentId
     ? 'students'
     : applicantId

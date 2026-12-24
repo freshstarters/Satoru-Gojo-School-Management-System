@@ -3881,20 +3881,27 @@
     </div>
   </div>
 
-  <div id="aiAssistModal" class="hidden crm-modal-backdrop fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 flex items-center justify-center p-4" onclick="closeOnBackdropClick(event, closeAiModal)">
-    <div class="w-full max-w-lg crm-card p-6 space-y-4 text-xs">
-      <div class="flex items-center justify-between pb-3 border-b crm-border">
-        <div><h3 class="text-base font-semibold text-main">Gojo</h3><p class="text-xs text-sub">Scoped to <strong id="modalRoleName" class="text-main">Satoru Gojo (Principal)</strong></p></div>
-        <button onclick="closeAiModal()" class="text-sub hover:text-main">✕</button>
+  <div id="aiAssistModal" class="hidden crm-drawer-backdrop fixed inset-0 z-50 flex justify-end" onclick="closeOnBackdropClick(event, closeAiModal)">
+    <div class="crm-drawer-panel h-full flex flex-col text-xs" style="width:min(100%, 30rem);">
+      <div class="flex items-center justify-between px-4 py-3 border-b crm-border shrink-0">
+        <div><h3 class="text-sm font-semibold text-main">Gojo</h3><p class="text-[11px] text-sub">Scoped to <strong id="modalRoleName" class="text-main">Satoru Gojo (Principal)</strong></p></div>
+        <button onclick="closeAiModal()" class="btn-secondary p-1.5" aria-label="Close Gojo">✕</button>
       </div>
-      <select id="aiModalAssistType" onchange="runModalAiAssist()" class="crm-input w-full px-3 py-2 text-xs font-medium">
-        <option value="academic">Summarize Period 2 Academic Standing &amp; At-Risk List</option>
-        <option value="waec">Review Grade 9 &amp; Grade 12 WAEC Readiness</option>
-        <option value="bursar">Summarize LRD Tuition Arrears &amp; Exam Holds</option>
-        <option value="attendance">Attendance &amp; Bus Route Summary</option>
-      </select>
-      <div id="aiModalResultBox" class="p-4 rounded-lg crm-subtle text-xs text-body space-y-2 leading-relaxed"></div>
-      <div class="pt-3 border-t crm-border flex justify-end"><button onclick="closeAiModal()" class="btn-secondary px-4 py-1.5 text-xs">Done</button></div>
+      <div class="px-4 py-2.5 border-b crm-border shrink-0">
+        <select id="aiModalAssistType" onchange="runModalAiAssist()" class="crm-input w-full px-3 py-2 text-xs font-medium">
+          <option value="academic">Summarize Period 2 Academic Standing &amp; At-Risk List</option>
+          <option value="waec">Review Grade 9 &amp; Grade 12 WAEC Readiness</option>
+          <option value="bursar">Summarize LRD Tuition Arrears &amp; Exam Holds</option>
+          <option value="attendance">Attendance &amp; Bus Route Summary</option>
+        </select>
+      </div>
+      <div id="aiModalResultBox" class="flex-1 overflow-y-auto p-4 text-xs text-body space-y-3 leading-relaxed"></div>
+      <div class="px-4 py-3 border-t crm-border shrink-0 flex items-center gap-2">
+        <input class="crm-input flex-1 px-3 py-2 text-xs" placeholder="Message Gojo..." />
+        <button onclick="runModalAiAssist()" class="btn-primary h-9 w-9 rounded-full flex items-center justify-center p-0" aria-label="Send">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
     </div>
   </div>
 
