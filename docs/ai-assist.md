@@ -52,6 +52,6 @@ Every `POST /api/demo/v1/ai/assist/` request records an immutable `AuditEvent` (
 
 ## Frontend Surfaces (`gojo-school-mgt-sys`)
 
-- **Topbar & Pane Gojo Buttons (`GojoAiButton.tsx`, `Topbar.tsx`)**: icon-only Gojo triggers in the Topbar and across operational panes open `AiAssistModal` pre-seeded with the active `pane` and contextual quick prompts.
-- **Gojo Modal (`AiAssistModal.tsx`)**: supports role-filtered actions, pane-contextual suggestions, in-memory multi-turn follow-ups (up to 3 follow-up turns, reset on close or action switch), an SMS-concise mode with live `160/153`-character segment counting, clipboard copy, and an `Open in Announcements` handoff for Principal and Registrar.
+- **Topbar & Pane Gojo Buttons (`GojoAiButton.tsx`, `Topbar.tsx`)**: icon-only Gojo triggers in the Topbar and across operational panes open the right-sidebar Gojo chat drawer pre-seeded with the active `pane` and contextual quick prompts.
+- **Gojo Right-Sidebar Chat Drawer (`AiAssistModal.tsx`)**: full-height frosted right-sidebar drawer (`min(100%, 30rem)`) with distinct user/Gojo chat bubbles, animated thinking indicator, auto-scroll, per-message Copy action, `"New chat"` button, persistent in-session conversation across pane switches, role-filtered actions, pane-contextual suggestions, SMS-concise notice drafting with live `160/153`-character segment counting, `Open in Announcements` handoff for Principal and Registrar, and a pinned `Enter`-to-send composer.
 - **Dashboard Gojo Query Bar (`DashboardScreen.tsx`)**: single-shot query input and `Briefing` shortcut inside the Campus Tasks & MoE Alerts card with a `Continue in Modal` handoff and a non-crashing `Gojo is not configured` banner when `503` is returned.

@@ -40,7 +40,7 @@ The platform is delivered in a **unified 9-sprint roadmap** split into two major
 | Library & Textbooks (Catalog, PDF Materials, Issue, Return, Overdue) | Included (S5) | Included (S7) | AC-51–AC-52 |
 | School Bus Routes (Routes, Stops, Driver/Conductor, Student Rosters) | Included (S5) | Included (S7) | AC-53–AC-54 |
 | Announcements, Multi-Channel Notifications (Email/SMS/WhatsApp) & SMS Wallet | Included (S5) | Tenant-scoped wallets (S7) | AC-55–AC-57 |
-| Fail-Closed Gojo AI Assist (Leadership & Domain-Grounded Briefings, Parent Notice Drafting, Pane-Contextual Insights) | Included (S5) | Tenant-scoped quotas (S7) | AC-60–AC-61 |
+| Fail-Closed Gojo AI Assist (Right-Sidebar Chatbot, Leadership & Domain-Grounded Briefings, Parent Notice Drafting, Pane-Contextual Insights) | Included (S5–S6) | Tenant-scoped quotas (S7) | AC-60–AC-61 |
 | Parent/Guardian Portal & Student Portal | Included (S6) | Included (S7) | AC-58–AC-59 |
 | Immutable Audit Log Drawer | Included (S6) | Platform + Tenant Audit (S9) | AC-62 |
 | Full PWA Offline-First Mode (Service Worker + IndexedDB Cache + Outbox + Conflict UI) | Included (S6) | Delta sync endpoints in `core` (S7) | AC-63–AC-67 |

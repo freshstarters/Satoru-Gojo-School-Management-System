@@ -491,8 +491,8 @@
 - **PRD Acceptance:** AC-63, AC-64
 - **SCOPE:** Milestone M6
 - **Deliverables:**
-  - Backend: Add shared `UpdatedSinceFilterMixin` across all `demo` list endpoints (returning active + soft-archived tombstones since timestamp, including cleared-score tombstones on `GradeEntry`), `GET /api/demo/v1/reports/jobs/` to list recent bulk export jobs across refreshes, and `ETag`/gzip support.
-  - Frontend: Configure `vite-plugin-pwa` with Web App Manifest (`Gojo Institute`, standalone mode, icons, theme color matching `--brand-primary`), precached app shell, and `useNetworkStatus` hook + topbar Online/Offline/Syncing indicator pill.
+  - Backend: Add shared `UpdatedSinceFilterMixin` across all `demo` list endpoints (returning active + soft-archived tombstones since timestamp, including cleared-score tombstones on `GradeEntry`), `GET /api/demo/v1/reports/jobs/` to list recent bulk export jobs across refreshes, persistent PostgreSQL connection pooling (`DB_CONN_MAX_AGE` + `CONN_HEALTH_CHECKS`), `GZipMiddleware`, and short-TTL response caching for reference/dashboard endpoints with write invalidation.
+  - Frontend: Configure `vite-plugin-pwa` with Web App Manifest (`Gojo Institute`, standalone mode, icons, theme color matching `--brand-primary`), precached app shell, lazy-loaded `ParentPortalLayout`/`StudentPortalLayout` routes (< 500 kB entry bundle), in-memory GET cache with in-flight request deduplication (wiped on logout), sidebar hover/idle route chunk preloading, and `useNetworkStatus` hook + topbar Online/Offline/Syncing indicator pill.
 - **Reviewer Checks:**
   - Lighthouse / Chrome DevTools verifies valid PWA manifest and active Service Worker.
   - Loading the app with DevTools set to `Offline` renders the complete application shell with zero blank screen.
@@ -521,13 +521,26 @@
 - **Deliverables:**
   - One guardian login is linked to a child who already has attendance, published grades, a fee balance, and an announcement.
   - One student login can open a timetable, attendance, a published grade, an active library loan, a matching PDF, an invoice, a bus stop, and an announcement.
-  - One parent inquiry is Open.
+  - One parent inquiry is Open, and the Parent Portal `Inquiries` tab surfaces a badge when staff replies arrive.
   - The seeded `dev` superuser account (`dev@gojo.test`, `platform_super_admin` on `core` and full management access on `demo`) is present and idempotent.
   - The audit drawer has rows for the seeded finance, grade, and attendance writes.
   - Running the command twice does not duplicate rows.
 - **Reviewer Checks:**
   - After one seed run, the parent portal and the student portal each show the linked child's data with no typed-in rows.
   - A second run leaves inquiry and audit counts unchanged.
+
+### S6.7 — Gojo Right-Sidebar Chatbot & Performance Polish (`demo` + Frontend)
+- **Goal:** Upgrade Gojo AI from a small centered modal into a full-height frosted right-sidebar chatbot drawer matching `UI-template/template1.html`, and complete full-stack caching, DB pooling, GZip compression, route preloading, and portal lint cleanup.
+- **Repos:** Backend (`core`, `demo`), Frontend
+- **PRD Acceptance:** AC-60, AC-63, Section 7 (Performance)
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - Right-sidebar Gojo chatbot drawer with chat bubbles, typing indicator, auto-scroll, copy button, `"New chat"`, persistent in-session thread, pane suggestion chips, inline SMS draft card, and pinned `Enter`-to-send composer (mirrored in `UI-template/template1.html`).
+  - Backend persistent DB connections (`DB_CONN_MAX_AGE`), `GZipMiddleware`, and short-TTL caching for reference data, dashboard, and AI school metadata with automatic write invalidation.
+  - Frontend SWR GET cache + in-flight deduplication (cleared on logout/`401`), sidebar hover/idle chunk preloading, lazy-loaded portal routes, and `0 errors, 0 warnings` lint pass.
+- **Reviewer Checks:**
+  - Opening Gojo from the Topbar or any operational pane slides in a full-height right-sidebar chat drawer that retains conversation across pane switches until `"New chat"` is clicked.
+  - `npm run lint` exits with `0 errors, 0 warnings` and `npm run build` produces an entry chunk `< 500 kB`.
 
 ---
 
@@ -655,7 +668,7 @@
 - **SCOPE:** Milestone M9
 - **Deliverables:**
   - `/api/v1/platform/tenants/` (create + trigger provisioning, list with DB health & active student/staff counts, suspend, reactivate, trigger single-tenant migration).
-  - `/api/v1/platform/notifications/health/` & `/api/v1/platform/audit-logs/` restricted strictly to `platform_super_admin`.
+  - `/api/v1/platform/notifications/health/` & `/api/v1/platform/audit-logs/` restricted strictly to `platform_super_admin`, with clear scope indicators (`demo` vs. platform-wide) in the Audit Drawer.
   - Complete OpenAPI documentation for Platform Super Admin endpoints.
 - **Reviewer Checks:**
   - Non-Super-Admin tokens (including `demo` Principal and `core` school Principals) receive `403` on all `/api/v1/platform/*` endpoints.
