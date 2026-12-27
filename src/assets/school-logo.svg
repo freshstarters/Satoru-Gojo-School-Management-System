@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Gojo Institute Shield Crest Logo">
+  <!-- Outer Shield -->
+  <path
+    d="M42 30 H214 V126 C214 176 176 212 128 232 C80 212 42 176 42 126 Z"
+    fill="#1D4ED8"
+  />
+  <!-- Inner White Frame -->
+  <path
+    d="M54 42 H202 V125 C202 168 169 199 128 217 C87 199 54 168 54 125 Z"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+  <!-- Upper Chief Band (Deep Navy) -->
+  <path
+    d="M57 45 H199 V102 H57 Z"
+    fill="#1E3A8A"
+  />
+  <!-- Horizontal Divider Line -->
+  <line x1="57" y1="102" x2="199" y2="102" stroke="#FFFFFF" stroke-width="4" />
+
+  <!-- Liberian Lone Star (centered at 128, 73; R=21, r=8.4) -->
+  <polygon
+    points="128,52 132.9,66.2 148,66.5 136,75.6 140.3,90 128,81.4 115.7,90 120,75.6 108,66.5 123.1,66.2"
+    fill="#FFFFFF"
+  />
+  <!-- Subtle Flanking Bars -->
+  <rect x="74" y="71" width="22" height="4" rx="2" fill="#FFFFFF" opacity="0.85" />
+  <rect x="160" y="71" width="22" height="4" rx="2" fill="#FFFFFF" opacity="0.85" />
+
+  <!-- Open Book -->
+  <!-- Left Page -->
+  <path
+    d="M126 130 C112 122 93 121 76 127 V171 C93 165 112 166 126 175 Z"
+    fill="#FFFFFF"
+  />
+  <!-- Right Page -->
+  <path
+    d="M130 130 C144 122 163 121 180 127 V171 C163 165 144 166 130 175 Z"
+    fill="#FFFFFF"
+  />
+  <!-- Book Page Lines (Left) -->
+  <path d="M87 138 C98 135 110 136 118 140" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M87 149 C98 146 110 147 118 151" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M87 160 C98 157 110 158 118 162" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <!-- Book Page Lines (Right) -->
+  <path d="M169 138 C158 135 146 136 138 140" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M169 149 C158 146 146 147 138 151" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M169 160 C158 157 146 158 138 162" fill="none" stroke="#1D4ED8" stroke-width="3.2" stroke-linecap="round" />
+  <!-- Book Base Cover -->
+  <path
+    d="M72 177 C92 171 112 173 128 182 C144 173 164 171 184 177"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Lower Academic Chevron Accent -->
+  <path
+    d="M108 193 L128 204 L148 193"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.9"
+  />
+</svg>
