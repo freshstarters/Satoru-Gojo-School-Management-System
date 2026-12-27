@@ -58,7 +58,11 @@ export function LoginScreen() {
   const detail = isApiError(error) ? error.detail : error ? 'Sign-in failed.' : ''
 
   return (
-    <AuthStageShell activeTab="signin" onTab={(tab) => navigate(authPath(tab))}>
+    <AuthStageShell
+      activeTab="signin"
+      onTab={(tab) => navigate(authPath(tab))}
+      bearStatus={{ busy, hasError: Boolean(error) }}
+    >
       <div className="space-y-4">
         <div className="space-y-1">
           <h3 className="text-lg font-bold tracking-tight text-main">Authenticate to your workspace</h3>

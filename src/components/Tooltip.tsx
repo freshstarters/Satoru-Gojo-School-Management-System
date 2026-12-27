@@ -6,7 +6,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
 }
 
 export function TooltipLayer() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null)
 
   useEffect(() => {
     function show(event: Event) {
@@ -21,7 +21,13 @@ export function TooltipLayer() {
         return
       }
       const rect = target.getBoundingClientRect()
-      setTip({ text, x: rect.left + rect.width / 2, y: rect.top - 8 })
+      const below = rect.top < 44
+      setTip({
+        text,
+        x: Math.min(window.innerWidth - 16, Math.max(16, rect.left + rect.width / 2)),
+        y: below ? rect.bottom + 8 : rect.top - 8,
+        below,
+      })
     }
 
     function hide(event: Event) {
@@ -43,7 +49,14 @@ export function TooltipLayer() {
 
   if (!tip) return null
   return createPortal(
-    <div className="crm-tooltip is-on" style={{ left: tip.x, top: tip.y, transform: 'translate(-50%, -100%)' }}>
+    <div
+      className="crm-tooltip is-on"
+      style={{
+        left: tip.x,
+        top: tip.y,
+        transform: tip.below ? 'translate(-50%, 0%)' : 'translate(-50%, -100%)',
+      }}
+    >
       {tip.text}
     </div>,
     document.body,

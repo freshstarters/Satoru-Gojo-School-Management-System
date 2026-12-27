@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../components/Button.tsx'
+import { AuthTextField } from '../components/auth/AuthTextField.tsx'
 import { PasswordField } from '../components/auth/PasswordField.tsx'
 import { FieldErrors } from '../components/EmptyState.tsx'
 import { useSubmitGuard } from '../hooks/useSubmitGuard.ts'
@@ -39,6 +40,7 @@ export function ResetPasswordScreen() {
     <AuthStageShell
       activeTab="reset"
       showTabs={false}
+      bearStatus={{ busy, hasError: Boolean(error) }}
       onTab={(tab) => navigate(tab === 'signin' ? '/login' : `/${tab === 'forgot' ? 'forgot-password' : 'invite'}`)}
     >
       <div className="space-y-4">
@@ -49,10 +51,10 @@ export function ResetPasswordScreen() {
         <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
           <label className="block space-y-1">
             <span className="text-[11px] font-medium text-sub">Reset token</span>
-            <input
+            <AuthTextField
               className="crm-input w-full px-3 py-1.5 text-xs"
               value={token}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={setToken}
             />
             <FieldErrors messages={fieldText(error, 'token') ? [fieldText(error, 'token')] : []} />
           </label>

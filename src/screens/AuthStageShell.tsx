@@ -1,232 +1,151 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
+import { AuthBearProvider } from '../components/auth/AuthBearContext.tsx'
+import { AuthBearMascot } from '../components/auth/AuthBearMascot.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { NetworkStatusPill } from '../components/NetworkStatusPill.tsx'
 import { SchoolLogo } from '../components/SchoolLogo.tsx'
+import { Subtabs } from '../components/Subtabs.tsx'
+import { setTheme, usePreferences } from '../hooks/usePreferences.ts'
 
-export type AuthTab = 'signin' | 'forgot' | 'invite' | 'reset'
+const AuthSchoolScene3D = lazy(() => import('../components/auth/AuthSchoolScene3D.tsx'))
+
+export type AuthTab = 'signin' | 'forgot' | 'invite' | 'reset' | 'change-password'
+
+const AUTH_TABS: { id: Exclude<AuthTab, 'reset' | 'change-password'>; label: string }[] = [
+  { id: 'signin', label: 'Sign In' },
+  { id: 'forgot', label: 'Forgot Password' },
+  { id: 'invite', label: 'Accept Invite' },
+]
 
 export function AuthStageShell({
   activeTab,
   onTab,
   children,
   showTabs = true,
+  bearStatus,
 }: {
   activeTab: AuthTab
-  onTab: (tab: Exclude<AuthTab, 'reset'>) => void
+  onTab?: (tab: Exclude<AuthTab, 'reset' | 'change-password'>) => void
   children: ReactNode
   showTabs?: boolean
+  bearStatus?: { busy?: boolean; hasError?: boolean }
 }) {
   const { config, configError, reloadConfig } = useAuth()
-  const schoolName = config?.school_name?.trim() || 'School workspace'
+  const { theme } = usePreferences()
+  const schoolName = config?.school_name?.trim() || 'Gojo Institute'
+  const isDark = theme === 'dark'
+
+  const sectionEyebrow =
+    activeTab === 'change-password' ? 'Security update' : 'Account recovery'
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex min-h-full flex-col justify-between overflow-y-auto"
-      style={{ background: 'var(--bg-canvas)' }}
-    >
-      <div
-        className="pointer-events-none fixed inset-0 z-0 opacity-30 dark:opacity-20"
-        style={{
-          backgroundImage: 'radial-gradient(var(--border-strong) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none fixed left-1/4 top-0 z-0 h-96 w-96 rounded-full opacity-20 blur-3xl dark:opacity-25"
-        style={{ background: 'radial-gradient(circle, var(--brand-primary) 0%, transparent 70%)' }}
-        aria-hidden
-      />
+    <AuthBearProvider busy={bearStatus?.busy} hasError={bearStatus?.hasError}>
+      <div className="crm-canvas fixed inset-0 z-[100] flex min-h-full flex-col overflow-y-auto">
+        <Suspense fallback={null}>
+          <AuthSchoolScene3D />
+        </Suspense>
 
-      <header className="relative z-10 flex w-full shrink-0 items-center justify-between border-b crm-border px-4 py-3.5 backdrop-blur-md sm:px-8">
-        <div className="flex items-center space-x-3">
-          <SchoolLogo size="md" alt={`${schoolName} logo`} />
-          <div>
-            <div className="flex items-center space-x-2">
+        <header className="relative z-20 flex w-full shrink-0 items-center justify-between px-4 py-4 sm:px-8">
+          <div className="flex items-center gap-3">
+            <SchoolLogo size="md" alt={`${schoolName} logo`} />
+            <div className="flex items-center gap-2">
               <span className="text-sm font-bold tracking-tight text-main">{schoolName}</span>
               <span className="crm-subtle hidden rounded px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-sub sm:inline">
                 Monrovia, LR
               </span>
             </div>
-            <p className="hidden text-[11px] text-sub sm:block">Liberian school management workspace</p>
           </div>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <NetworkStatusPill />
-          <Link to="/privacy" className="text-xs font-medium text-sub hover:text-main">
-            Privacy notice
-          </Link>
-        </div>
-      </header>
 
-      <main className="relative z-10 my-auto flex flex-1 items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="grid w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <AuthCredentialColumn schoolName={schoolName} />
-          <AuthFlowPanel activeTab={activeTab} onTab={onTab} showTabs={showTabs}>
-            {configError ? (
-              <ErrorState onRetry={() => void reloadConfig()}>{configError}</ErrorState>
-            ) : null}
-            {children}
-          </AuthFlowPanel>
-        </div>
-      </main>
-    </div>
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              className="icon-plain flex h-8 w-8 items-center justify-center rounded-lg text-sub hover:text-main"
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              data-tooltip={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+            <NetworkStatusPill />
+            <Link to="/privacy" className="text-xs font-medium text-sub transition-colors hover:text-main">
+              Privacy notice
+            </Link>
+          </div>
+        </header>
+
+        <main className="relative z-10 my-auto flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-8 lg:justify-end lg:pr-14 xl:pr-24">
+          <div className="w-full max-w-[448px]">
+            <AuthBearMascot />
+            <div className="auth-glass-panel relative z-10 space-y-5 p-6 sm:p-8">
+              {showTabs && onTab ? (
+                <div className="flex items-center justify-between border-b crm-border pb-3.5">
+                  <Subtabs
+                    tabs={AUTH_TABS}
+                    value={activeTab}
+                    onChange={(id) =>
+                      onTab(id as Exclude<AuthTab, 'reset' | 'change-password'>)
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="border-b crm-border pb-3.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+                    {sectionEyebrow}
+                  </span>
+                </div>
+              )}
+              {configError ? (
+                <ErrorState onRetry={() => void reloadConfig()}>{configError}</ErrorState>
+              ) : null}
+              {children}
+            </div>
+          </div>
+        </main>
+      </div>
+    </AuthBearProvider>
   )
 }
 
-function AuthCredentialColumn({
-  schoolName,
-}: {
-  schoolName: string
-}) {
+function SunIcon() {
   return (
-    <div className="space-y-5 lg:col-span-5">
-      <div className="space-y-2">
-        <div className="inline-flex items-center space-x-2 font-mono text-[10px] uppercase tracking-widest text-sub">
-          <span>Identity verification</span>
-          <span>·</span>
-          <span>Secure access</span>
-        </div>
-        <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-main sm:text-3xl">
-          One secure pass for all campus operations.
-        </h2>
-        <p className="text-xs leading-relaxed text-sub">
-          Sign in with your institutional email, Liberian mobile number, student ID, staff ID, or parent
-          username.
-        </p>
-      </div>
-
-      <div
-        className="crm-card relative space-y-4 overflow-hidden rounded-2xl border crm-border p-6 shadow-2xl"
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.15) 100%)',
-        }}
-      >
-        <div
-          className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full opacity-30 blur-xl"
-          style={{ background: 'var(--brand-primary)' }}
-          aria-hidden
-        />
-        <div className="relative z-10 flex items-center justify-between border-b crm-border pb-3">
-          <div className="flex items-center space-x-2.5">
-            <div className="flex h-7 w-9 flex-col justify-between rounded border border-amber-500/50 bg-gradient-to-br from-amber-200 to-amber-400 p-1 shadow-inner dark:from-amber-600 dark:to-amber-800">
-              <div className="flex w-full justify-between">
-                <span className="h-1 w-1.5 rounded-xs bg-amber-700/60" />
-                <span className="h-1 w-1.5 rounded-xs bg-amber-700/60" />
-              </div>
-              <div className="h-0.5 w-full bg-amber-700/40" />
-              <div className="flex w-full justify-between">
-                <span className="h-1 w-1.5 rounded-xs bg-amber-700/60" />
-                <span className="h-1 w-1.5 rounded-xs bg-amber-700/60" />
-              </div>
-            </div>
-            <div>
-              <div className="font-mono text-[9px] uppercase tracking-widest text-sub">
-                Republic of Liberia
-              </div>
-              <div className="text-xs font-bold tracking-tight text-main">{schoolName} credential</div>
-            </div>
-          </div>
-          <div className="rounded border border-blue-400/30 bg-blue-50/50 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
-            Verified
-          </div>
-        </div>
-
-        <div className="relative z-10 flex items-center space-x-4 py-1">
-          <SchoolLogo size="lg" alt={`${schoolName} logo`} className="drop-shadow-sm" />
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center space-x-2">
-              <h3 className="truncate text-base font-bold tracking-tight text-main">{schoolName}</h3>
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-            </div>
-            <div className="text-xs font-semibold text-sub">Campus access credential</div>
-            <div className="font-mono text-[11px] tracking-wider text-sub">ID · email · phone · alias</div>
-          </div>
-        </div>
-
-        <div className="relative z-10 space-y-2 border-t crm-border pt-3">
-          <div className="flex justify-between text-[11px] text-sub">
-            <span>
-              Campus: <strong className="text-main">All campuses</strong>
-            </span>
-            <span className="font-mono">Monrovia, LR</span>
-          </div>
-          <div className="flex items-center justify-between pt-1 opacity-60">
-            <div className="flex items-center space-x-0.5">
-              {[0.5, 1, 0.5, 1.5, 0.5, 2, 0.5, 1, 0.5, 1.5, 0.5, 1, 2].map((width, index) => (
-                <span
-                  key={index}
-                  className="h-4 bg-slate-800 dark:bg-slate-200"
-                  style={{ width: `${width * 4}px` }}
-                />
-              ))}
-            </div>
-            <span className="font-mono text-[10px] text-sub">LR-EDU-ACCESS</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2.5 pt-1 text-center">
-        <div className="crm-subtle rounded-lg border crm-border p-2">
-          <div className="font-mono text-[10px] uppercase text-sub">Sign-in</div>
-          <div className="text-xs font-bold text-main">ID &amp; alias</div>
-        </div>
-        <div className="crm-subtle rounded-lg border crm-border p-2">
-          <div className="font-mono text-[10px] uppercase text-sub">Mobile</div>
-          <div className="text-xs font-bold text-main">+231</div>
-        </div>
-        <div className="crm-subtle rounded-lg border crm-border p-2">
-          <div className="font-mono text-[10px] uppercase text-sub">Currency</div>
-          <div className="text-xs font-bold text-main">LRD &amp; USD</div>
-        </div>
-      </div>
-    </div>
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
   )
 }
 
-function AuthFlowPanel({
-  activeTab,
-  onTab,
-  showTabs,
-  children,
-}: {
-  activeTab: AuthTab
-  onTab: (tab: Exclude<AuthTab, 'reset'>) => void
-  showTabs: boolean
-  children: ReactNode
-}) {
-  const tabClass = (tab: Exclude<AuthTab, 'reset'>) => {
-    const active = activeTab === tab
-    return `rounded-lg px-3.5 py-1.5 text-xs transition-all ${
-      active ? 'bg-white font-semibold text-main shadow-sm dark:bg-zinc-700' : 'font-medium text-sub hover:text-main'
-    }`
-  }
-
+function MoonIcon() {
   return (
-    <div className="crm-card space-y-5 rounded-2xl p-6 shadow-xl sm:p-8 lg:col-span-7">
-      {showTabs ? (
-        <div className="flex items-center justify-between border-b crm-border pb-3.5">
-          <div className="flex space-x-1 rounded-xl border crm-border p-1 crm-subtle">
-            <button type="button" className={tabClass('signin')} onClick={() => onTab('signin')}>
-              Sign In
-            </button>
-            <button type="button" className={tabClass('forgot')} onClick={() => onTab('forgot')}>
-              Forgot Password
-            </button>
-            <button type="button" className={tabClass('invite')} onClick={() => onTab('invite')}>
-              Accept Invite
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="border-b crm-border pb-3.5">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">Account recovery</span>
-        </div>
-      )}
-      {children}
-    </div>
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
   )
 }

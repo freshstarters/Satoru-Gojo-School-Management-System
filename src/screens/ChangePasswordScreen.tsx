@@ -4,14 +4,14 @@ import { PasswordField } from '../components/auth/PasswordField.tsx'
 import { FieldErrors } from '../components/EmptyState.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
+import { AuthStageShell } from './AuthStageShell.tsx'
 
 export function ChangePasswordScreen() {
-  const { user, config, changePassword, logout } = useAuth()
+  const { user, changePassword, logout } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
-  const schoolName = config?.school_name?.trim() || 'your workspace'
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -31,25 +31,28 @@ export function ChangePasswordScreen() {
   const detail = isApiError(error) ? error.detail : ''
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-10">
-      <div className="crm-card w-full max-w-md space-y-4 rounded-2xl p-6 shadow-xl">
-        <div>
-          <p className="text-xs text-sub">{schoolName}</p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-main">Choose a new password</h1>
-          <p className="mt-2 text-xs text-sub">
+    <AuthStageShell
+      activeTab="change-password"
+      showTabs={false}
+      bearStatus={{ busy, hasError: Boolean(error) }}
+    >
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-lg font-bold tracking-tight text-main">Choose a new password</h3>
+          <p className="text-xs text-sub">
             {user?.display_name
               ? `${user.display_name}, your office set a temporary password. Choose a new one before opening the workspace.`
               : 'Choose a new password before opening the workspace.'}
           </p>
         </div>
-        <form className="space-y-3" onSubmit={(event) => void onSubmit(event)}>
+        <form className="space-y-3.5" onSubmit={(event) => void onSubmit(event)}>
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium text-sub">Current password</span>
+            <span className="text-xs font-medium text-body">Current password</span>
             <PasswordField
               value={currentPassword}
               onChange={setCurrentPassword}
               autoComplete="current-password"
-              inputClassName="crm-input w-full px-3 py-2 text-xs pr-12"
+              inputClassName="crm-input w-full px-3 py-2 text-xs pr-12 font-medium"
             />
             <FieldErrors
               messages={
@@ -58,30 +61,30 @@ export function ChangePasswordScreen() {
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-[11px] font-medium text-sub">New password</span>
+            <span className="text-xs font-medium text-body">New password</span>
             <PasswordField
               value={newPassword}
               onChange={setNewPassword}
               autoComplete="new-password"
-              inputClassName="crm-input w-full px-3 py-2 text-xs pr-12"
+              inputClassName="crm-input w-full px-3 py-2 text-xs pr-12 font-medium"
             />
             <FieldErrors
               messages={fieldText(error, 'new_password') ? [fieldText(error, 'new_password')] : []}
             />
           </label>
           {detail ? <p className="text-xs text-sub">{detail}</p> : null}
-          <Button type="submit" className="w-full px-3 py-2 text-xs" disabled={busy}>
+          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" disabled={busy}>
             {busy ? 'Updating' : 'Update password'}
           </Button>
         </form>
         <Button
           variant="secondary"
-          className="w-full px-3 py-2 text-xs"
+          className="w-full py-2 text-xs font-medium"
           onClick={() => void logout().then(() => window.location.assign('/login'))}
         >
           Sign out
         </Button>
       </div>
-    </div>
+    </AuthStageShell>
   )
 }

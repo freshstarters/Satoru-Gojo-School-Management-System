@@ -1,9 +1,12 @@
 import type { InputHTMLAttributes } from 'react'
 import { isLiberianPhoneLike } from '../../utils/auth.ts'
+import { useAuthBearActions } from './useAuthBear.ts'
 
 export function LiberianIdentifierField({
   value,
   onChange,
+  onFocus,
+  onBlur,
   id,
   placeholder = '77 555 0001 or email@school.lr',
   ...props
@@ -11,6 +14,7 @@ export function LiberianIdentifierField({
   value: string
   onChange: (value: string) => void
 }) {
+  const bear = useAuthBearActions()
   const showPrefix = isLiberianPhoneLike(value)
   return (
     <div className="relative flex items-center">
@@ -27,7 +31,19 @@ export function LiberianIdentifierField({
         autoComplete="username"
         value={value}
         placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
+        onFocus={(event) => {
+          bear.onIdentifierFocus(value.length)
+          onFocus?.(event)
+        }}
+        onBlur={(event) => {
+          bear.onIdentifierBlur()
+          onBlur?.(event)
+        }}
+        onChange={(event) => {
+          const next = event.target.value
+          bear.onIdentifierChange(next.length)
+          onChange(next)
+        }}
         className={`crm-input w-full py-2 text-xs font-medium ${showPrefix ? 'pl-16 pr-4' : 'px-3'}`}
       />
     </div>

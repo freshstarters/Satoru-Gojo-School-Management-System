@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Button } from '../components/Button.tsx'
+import { AuthTextField } from '../components/auth/AuthTextField.tsx'
 import { PasswordField } from '../components/auth/PasswordField.tsx'
 import { FieldErrors } from '../components/EmptyState.tsx'
 import { GoogleSignInButton } from '../components/GoogleSignInButton.tsx'
@@ -51,7 +52,11 @@ export function InviteScreen() {
   const formMessages = isApiError(error) ? (error.fields.non_field_errors ?? []) : []
 
   return (
-    <AuthStageShell activeTab="invite" onTab={(tab) => navigate(authPath(tab))}>
+    <AuthStageShell
+      activeTab="invite"
+      onTab={(tab) => navigate(authPath(tab))}
+      bearStatus={{ busy, hasError: Boolean(error) }}
+    >
       <div className="space-y-4">
         <div className="space-y-1">
           <h3 className="text-lg font-bold tracking-tight text-main">Accept campus invitation</h3>
@@ -62,19 +67,19 @@ export function InviteScreen() {
         <form className="space-y-3" onSubmit={(event) => void submitPassword(event)}>
           <label className="block space-y-1">
             <span className="text-[11px] font-medium text-sub">Invite token</span>
-            <input
+            <AuthTextField
               className="crm-input w-full px-3 py-1.5 text-xs"
               value={token}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={setToken}
             />
             <FieldErrors messages={fieldText(error, 'token') ? [fieldText(error, 'token')] : []} />
           </label>
           <label className="block space-y-1">
             <span className="text-[11px] font-medium text-sub">Parent username (parents only)</span>
-            <input
+            <AuthTextField
               className="crm-input w-full px-3 py-1.5 text-xs"
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onChange={setUsername}
               placeholder="e.g. helena.flomo"
             />
             <FieldErrors messages={fieldText(error, 'username') ? [fieldText(error, 'username')] : []} />
