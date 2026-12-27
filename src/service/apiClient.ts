@@ -1,4 +1,10 @@
 import { notifyAuditChanged } from '../components/audit/auditDrawerBus.ts'
+import {
+  beginSyncActivity,
+  endSyncActivity,
+  notifySynced,
+  resetNetworkSyncState,
+} from '../hooks/useNetworkStatus.ts'
 
 export type FieldErrors = Record<string, string[]>
 
@@ -100,6 +106,7 @@ const inflightGets = new Map<string, Promise<unknown>>()
 export function clearApiCache() {
   responseCache.clear()
   inflightGets.clear()
+  resetNetworkSyncState()
 }
 
 function cacheTtlMs(path: string): number {
@@ -196,6 +203,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
     if (options.ifUnmatchedSince) headers.set('If-Unmatched-Since', options.ifUnmatchedSince)
 
+    const trackWrite = unsafe && !path.startsWith('/auth/')
+    if (trackWrite) beginSyncActivity()
     let response: Response
     try {
       response = await fetch(`${API_ROOT}${path}`, {
@@ -211,6 +220,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       })
     } catch {
       throw new ApiError(0, 'network_error', 'The server could not be reached.', {})
+    } finally {
+      if (trackWrite) endSyncActivity()
     }
 
     if (
@@ -235,6 +246,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
 
     if (response.status === 204) {
+      if (!path.startsWith('/auth/')) {
+        notifySynced(response.headers.get('X-Sync-Timestamp'))
+      }
       if (unsafe && path !== '/auth/refresh/') {
         clearApiCache()
         notifyAuditChanged()
@@ -243,6 +257,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     if (!response.ok) throw await readError(response)
     const payload = (await response.json()) as T
+    if (!path.startsWith('/auth/')) {
+      notifySynced(response.headers.get('X-Sync-Timestamp'))
+    }
     if (unsafe && path !== '/auth/refresh/') {
       clearApiCache()
       notifyAuditChanged()

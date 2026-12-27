@@ -17,6 +17,8 @@ import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { NetworkStatusPill } from '../NetworkStatusPill.tsx'
+import { SchoolLogo } from '../SchoolLogo.tsx'
 import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
 import { ParentAnnouncementsTab } from './ParentAnnouncementsTab.tsx'
@@ -99,9 +101,7 @@ export function ParentPortalLayout() {
       <div className="mx-auto max-w-6xl space-y-5">
         <header className="floating-topbar crm-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold shadow-sm">
-              G
-            </div>
+            <SchoolLogo size="md" alt={`${schoolName} logo`} />
             <div>
               <div className="text-sm font-semibold text-main">{schoolName}</div>
               <div className="text-[11px] text-sub">
@@ -111,6 +111,7 @@ export function ParentPortalLayout() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <NetworkStatusPill />
             <Button
               variant="secondary"
               className="px-2.5 py-1.5 text-xs"

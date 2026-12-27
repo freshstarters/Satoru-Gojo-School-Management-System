@@ -20,6 +20,7 @@ import { fetchTeachers } from '../service/teachers.ts'
 import { formatLrd } from '../utils/money.ts'
 import { Avatar } from './Avatar.tsx'
 import { Button } from './Button.tsx'
+import { SchoolLogo } from './SchoolLogo.tsx'
 
 export function Sidebar({
   user,
@@ -158,9 +159,7 @@ export function Sidebar({
       <div className="space-y-3 p-2.5">
         <div className="sb-brand-card crm-card flex items-center justify-between rounded-lg p-2">
           <div className="flex min-w-0 items-center space-x-2.5">
-            <div className="btn-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold shadow-sm">
-              G
-            </div>
+            <SchoolLogo size="sm" alt={`${schoolName} logo`} />
             <div className="sb-label min-w-0">
               <div className="truncate text-sm font-semibold text-main">{schoolName}</div>
               <div className="truncate text-xs text-sub">Monrovia, Liberia</div>

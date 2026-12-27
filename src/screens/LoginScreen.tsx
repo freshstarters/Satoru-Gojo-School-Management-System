@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Button } from '../components/Button.tsx'
+import { useNetworkStatus } from '../hooks/useNetworkStatus.ts'
 import { LiberianIdentifierField } from '../components/auth/LiberianIdentifierField.tsx'
 import { PasswordField } from '../components/auth/PasswordField.tsx'
 import { FieldErrors } from '../components/EmptyState.tsx'
@@ -14,6 +15,7 @@ import { AuthStageShell } from './AuthStageShell.tsx'
 
 export function LoginScreen() {
   const { status, user, config, login, loginGoogle } = useAuth()
+  const { isOnline } = useNetworkStatus()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [loginValue, setLoginValue] = useState('')
@@ -64,6 +66,11 @@ export function LoginScreen() {
             Sign in using your email, Liberian mobile, student ID, staff ID, or parent username.
           </p>
         </div>
+        {!isOnline ? (
+          <div className="crm-subtle border crm-border px-3.5 py-2.5 text-xs text-body" role="status">
+            You are currently offline. The app shell is ready, and sign-in will resume automatically once your connection returns.
+          </div>
+        ) : null}
         <form className="space-y-3.5" onSubmit={(event) => void onSubmit(event)}>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-body" htmlFor="auth-login">

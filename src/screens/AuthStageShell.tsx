@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { ErrorState } from '../components/EmptyState.tsx'
+import { NetworkStatusPill } from '../components/NetworkStatusPill.tsx'
+import { SchoolLogo } from '../components/SchoolLogo.tsx'
 
 export type AuthTab = 'signin' | 'forgot' | 'invite' | 'reset'
 
@@ -16,13 +18,8 @@ export function AuthStageShell({
   children: ReactNode
   showTabs?: boolean
 }) {
-  const { status, config, configError, reloadConfig } = useAuth()
+  const { config, configError, reloadConfig } = useAuth()
   const schoolName = config?.school_name?.trim() || 'School workspace'
-  const initials = schoolName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
 
   return (
     <div
@@ -45,12 +42,7 @@ export function AuthStageShell({
 
       <header className="relative z-10 flex w-full shrink-0 items-center justify-between border-b crm-border px-4 py-3.5 backdrop-blur-md sm:px-8">
         <div className="flex items-center space-x-3">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold shadow-sm"
-            style={{ background: 'var(--brand-primary)', color: 'var(--brand-text)' }}
-          >
-            {initials || 'GI'}
-          </div>
+          <SchoolLogo size="md" alt={`${schoolName} logo`} />
           <div>
             <div className="flex items-center space-x-2">
               <span className="text-sm font-bold tracking-tight text-main">{schoolName}</span>
@@ -61,14 +53,17 @@ export function AuthStageShell({
             <p className="hidden text-[11px] text-sub sm:block">Liberian school management workspace</p>
           </div>
         </div>
-        <Link to="/privacy" className="text-xs font-medium text-sub hover:text-main">
-          Privacy notice
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <NetworkStatusPill />
+          <Link to="/privacy" className="text-xs font-medium text-sub hover:text-main">
+            Privacy notice
+          </Link>
+        </div>
       </header>
 
       <main className="relative z-10 my-auto flex flex-1 items-center justify-center p-4 sm:p-6 lg:p-8">
         <div className="grid w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <AuthCredentialColumn schoolName={schoolName} initials={initials} loading={status === 'checking'} />
+          <AuthCredentialColumn schoolName={schoolName} />
           <AuthFlowPanel activeTab={activeTab} onTab={onTab} showTabs={showTabs}>
             {configError ? (
               <ErrorState onRetry={() => void reloadConfig()}>{configError}</ErrorState>
@@ -83,12 +78,8 @@ export function AuthStageShell({
 
 function AuthCredentialColumn({
   schoolName,
-  initials,
-  loading,
 }: {
   schoolName: string
-  initials: string
-  loading: boolean
 }) {
   return (
     <div className="space-y-5 lg:col-span-5">
@@ -145,12 +136,7 @@ function AuthCredentialColumn({
         </div>
 
         <div className="relative z-10 flex items-center space-x-4 py-1">
-          <div
-            className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-extrabold shadow-md"
-            style={{ background: 'var(--brand-primary)', color: 'var(--brand-text)' }}
-          >
-            {loading ? '·' : initials || 'GI'}
-          </div>
+          <SchoolLogo size="lg" alt={`${schoolName} logo`} className="drop-shadow-sm" />
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center space-x-2">
               <h3 className="truncate text-base font-bold tracking-tight text-main">{schoolName}</h3>

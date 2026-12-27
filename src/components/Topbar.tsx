@@ -16,6 +16,7 @@ import { Button } from './Button.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { EmptyState, ErrorState } from './EmptyState.tsx'
 import { ArrowRightIcon } from './Icons.tsx'
+import { NetworkStatusPill } from './NetworkStatusPill.tsx'
 import { Select } from './Select.tsx'
 import { MenuButton } from './Sidebar.tsx'
 import { AiAssistModal } from './ai/AiAssistModal.tsx'
@@ -323,6 +324,7 @@ export function Topbar({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center space-x-1.5 sm:space-x-2">
+        <NetworkStatusPill />
         <Button
           variant="plain"
           className="icon-plain md:hidden"
