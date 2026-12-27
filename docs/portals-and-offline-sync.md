@@ -50,9 +50,20 @@ Accepted applicants in the admissions pipeline transition into enrolled students
 
 ## Progressive web app offline mode and synchronization
 
-For campuses operating with intermittent power and internet connectivity, client state is preserved through Service Worker asset caching and IndexedDB data storage.
+For campuses operating with intermittent power and internet connectivity, client state is preserved through Service Worker app-shell caching, bandwidth-efficient delta synchronization, and resilient offline connectivity handling.
 
-- **Status indicator**: The top navigation bar displays real-time connectivity status (online, offline with pending mutation count, or synchronization conflict).
-- **Offline outbox queue**: Create, update, and delete actions performed while offline (such as marking homeroom attendance or recording conduct notes) are saved locally and queued with an idempotency key.
-- **Synchronization**: Once network connectivity is restored, queued mutations drain in first-in, first-out sequence.
-- **Conflict resolution**: When concurrent mutations trigger a version conflict, the interface presents a side-by-side comparison between the local mutation and the remote server state, allowing the operator to keep the local change, accept the server value, or record a manual merge.
+### Delta sync API contract
+
+- **`?updated_since=<ISO-8601>` query parameter**: Supported across all `/api/demo/v1/` list endpoints via the shared `UpdatedSinceFilterMixin`. Filtering is inclusive (`updated_at >= updated_since`, or `created_at >= updated_since OR voided_at >= updated_since` for payment receipts) and returns rows ordered stably ascending by `(timestamp, id)` so paginated delta pulls cannot skip or duplicate records mutated mid-request. Malformed timestamps return `400 validation_error`.
+- **`X-Sync-Timestamp` header**: Every `GET` response under `/api/demo/v1/` includes a UTC ISO-8601 `X-Sync-Timestamp` header (exposed via `CORS_EXPOSE_HEADERS`) captured prior to query execution so clients always store a skew-free server cursor.
+- **Soft-archive tombstones**: When `?updated_since` is supplied without an explicit `status`, `archive`, or `is_active` query parameter, list endpoints automatically include withdrawn/graduated students, archived/declined admissions, archived announcements, inactive fee schedules, inactive bus routes, and voided payment receipts updated since the cursor. Explicit filters remain honored when passed alongside `?updated_since`.
+- **Cleared-score tombstones (`GradeEntry`)**: Clearing a grade score updates the existing `GradeEntry` row in place (`score = null`, `teacher_remark = ""`, `updated_at` bumped) instead of hard-deleting it. Averages, summaries, report cards, transcripts, and portals exclude cleared tombstones (`score IS NOT NULL`). `GET /api/demo/v1/grades/sheet/` exposes `entry_updated_at`, `updated_at`, and `cleared_periods` on each row and supports `?updated_since` to pull only changed active and cleared entries.
+- **Bulk export job history**: `GET /api/demo/v1/reports/jobs/` lists recent bulk report card export jobs visible to the signed-in staff member and supports `?updated_since`.
+- **Performance & caching**: Uses persistent PostgreSQL connections (`DB_CONN_MAX_AGE` with `CONN_HEALTH_CHECKS`), `GZipMiddleware`, short-TTL response caching for reference and dashboard endpoints, and signal-driven `invalidate_dashboard_cache()` invalidation on domain model writes.
+
+### App shell caching and connectivity indicator
+
+- **Installable Web App Manifest & Workbox Service Worker**: Configured via `vite-plugin-pwa` with `registerType: 'autoUpdate'`, standalone display mode, theme color `#2563eb`, background color `#eef2f7`, and rasterized PNG icons generated from the Gojo Institute Shield Crest (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, and `apple-touch-icon.png`). Workbox precaches the application shell with `navigateFallback: '/index.html'`, caches Google Fonts via `CacheFirst`, and keeps `/api/` and `/media/` strictly `NetworkOnly`.
+- **Lightweight lazy-loaded shell**: `ParentPortalLayout`, `StudentPortalLayout`, and all workspace screens are lazy-loaded, keeping the entry JS bundle under 500 kB, paired with an in-memory GET cache with in-flight request deduplication (wiped on logout) and sidebar hover/idle chunk preloading.
+- **Silent-when-online status indicator**: `useNetworkStatus` tracks browser `online`/`offline` events, debounced (>200 ms) active write requests, explicit sync notifications, and the last-synced timestamp from `X-Sync-Timestamp`. `NetworkStatusPill` (mounted in the staff topbar, both portals, and the auth shell) renders nothing while online and idle, expanding into a labeled `Offline` or `Syncing` pill with a Monrovia last-synced tooltip only when connectivity drops or a sync is active.
+- **Offline cold-boot behavior**: Authentication remains strictly fail-closed. When reloaded offline with no active session, the precached application shell renders the sign-in screen with an offline notice rather than a blank page.
