@@ -1,7 +1,7 @@
 # Engineering Backlog (`BACKLOG.md`)
 
 **Platform:** Liberian School Management System — Gojo School (`demo`) & General Multi-Tenant SMS (`core`)
-**Story Ordering:** Execute strictly in heading order (`S1.1`, `S1.2`, ..., `S9.4`). Compatible with `.agent/skills/master-prompts/SKILL.md`.
+**Story Ordering:** Execute strictly in heading order (`S1.1`, `S1.2`, ..., `S9.5`). Compatible with `.agent/skills/master-prompts/SKILL.md`.
 **Seed Rule:** Sprints 1 and 2 already shipped their local seed. From Sprint 3 on, feature stories add the tables and screens, and the last story of that sprint extends the idempotent DEBUG-only seed so a fresh database has enough rows to click through every new screen. A sprint that adds tables is not ready for manual testing until that closing seed has been run. Later sprints extend the same command when those tables gain new fields. The seed never calls a live payment, SMS, or AI provider.
 **Companion Documents:** `docs/PRD.md`, `docs/SCOPE.md`
 
@@ -443,7 +443,7 @@
 
 ---
 
-## Sprint 6 — Parent/Guardian Portal, Student Portal, Audit Drawer & Full PWA Offline-First Sync (`demo`)
+## Sprint 6 — Parent/Guardian Portal, Student Portal, Audit Drawer, PWA Offline Sync, Hardening & Operations Expansion (`demo`)
 
 ### S6.1 — Immutable Audit Log Engine & Audit Drawer (`core` + `demo`)
 - **Goal:** Ensure all critical domain writes emit structured `AuditEvent` records and wire the slide-over `Audit Log Drawer` (`36rem` frosted panel) with filtering by actor, module, action, and date range.
@@ -542,12 +542,109 @@
   - Opening Gojo from the Topbar or any operational pane slides in a full-height right-sidebar chat drawer that retains conversation across pane switches until `"New chat"` is clicked.
   - `npm run lint` exits with `0 errors, 0 warnings` and `npm run build` produces an entry chunk `< 500 kB`.
 
+### S6.8 — Security, RBAC & Financial Integrity Hardening (`core` + `demo` + Frontend)
+- **Goal:** Close all Critical, High, and key Medium security, RBAC, financial accounting, concurrency, and audit loopholes across `core`, `demo`, and the React frontend before expanding school finance and staff operations.
+- **Repos:** Backend (`core`, `demo`), Frontend
+- **PRD Acceptance:** AC-04, AC-05, AC-41, AC-45, AC-56, AC-62, AC-78
+- **SCOPE:** Milestone M6; Prerequisite PR-08
+- **Deliverables:**
+  - **Auth & Webhook Security (`core`):** Enforce `user.password_change_required` server-side in `user_from_bearer` / `HasSchoolRole` (returning `403 password_change_required` on all endpoints except `/auth/me/`, `/auth/password/`, `/auth/logout/`, `/auth/refresh/`); verify Meta `X-Hub-Signature-256` HMAC-SHA256 over `request.body` in `WhatsAppWebhookView.post` using `hmac.compare_digest` and `WHATSAPP_APP_SECRET` (fail closed `403` when missing/invalid); validate trusted proxy hops before reading `HTTP_X_FORWARDED_FOR` in audit and AI IP logging.
+  - **RBAC, Role Hierarchy & Portal Gating (`demo`):** Restrict `VP_ADMINISTRATION` staff deactivation/reactivation strictly to `TEACHER` and `SUPPORT_STAFF` within assigned campus(es) and call `revoke_all_sessions(user)` on deactivation; enforce published/locked-period gating for `STUDENT` and `PARENT` across `/grades/sheet/`, `/grades/matrix/`, class grade-sheet CSV/PDF exports, and `parent_portal_service.get_child_grades`; enforce `_assert_clearance_for_portal` in `build_student_transcript_pdf`; align RBAC views (`finance.py`, `settings.py`) with the Section 2.2 matrix.
+  - **Campus & Audience Isolation (`demo`):** Enforce `campus_matches` consistently across `finance_service` fee schedules, `students` views & `student_service`, `teachers` views, `grading_service`, `promotion_service`, `transport_service` (removing the unscoped Principal short-circuit), and `communications_service`; filter `PARENT` announcements by linked children's campus/division/grade/WAEC status and `TEACHER` announcements by assigned campus/division/classrooms.
+  - **Financial, Concurrency & Operational Integrity (`demo` + Frontend):** Add a partial `UniqueConstraint` on confirmed `PaymentReceipt(method, reference_number)` for MoMo/bank deposits plus duplicate-reference pre-check; enforce a configurable USD FX override tolerance band against `SchoolConfig.lrd_per_usd`; block setting `status='waived'` or inconsistent `discount_lrd` mutations when confirmed receipts exist; replace Python `max + 1` code generation with DB sequence / advisory-lock allocation for invoice numbers, receipt numbers, and student codes; add pagination to `list_invoices` and `list_payments` (removing hard `[:200]` slices) and eliminate the `ExamClearance` N+1 query; add overpayment `credit_lrd` carry-forward/refund accounting so summary totals reconcile; move silent `GET` overdue mutations (`list_invoices`, `sync_overdue_loans`) to scheduled Celery Beat tasks; neutralize CSV formula injection (`=`, `+`, `-`, `@`); validate student photo uploads (MIME/magic bytes/size); verify locked marking periods and classroom capacity in promotions/enrollment (removing hardcoded `"Grade 12"` name checks) and sync `ExamClearance`/`WaecCandidate` on conversion; emit `AuditEvent` records on all guardian mutations and direct student enrollment; remove residual `sampleWorkspace.ts` fixture counts/amounts from `src/navigation.ts` and `Sidebar.tsx`.
+- **Reviewer Checks:**
+  - An account with `password_change_required=True` receives `403` on every non-allowlisted API endpoint until password change succeeds.
+  - Unsigned or tampered `POST /api/v1/webhooks/whatsapp/` payloads return `403` and modify zero `NotificationLog` rows.
+  - Automated RBAC & campus-isolation tests verify `VP_ADMINISTRATION` cannot deactivate the Principal, Students/Parents cannot fetch unlocked draft grades or bypass clearance holds on transcripts, and Campus A staff receive `403` when mutating Campus B records.
+  - Duplicate confirmed MoMo/bank reference numbers and out-of-band USD FX overrides are rejected (`400`), concurrent invoice/student creation causes zero `IntegrityError`, and guardian/student mutations appear in the Audit Drawer.
+
+### S6.9 — Named Scholarships & Hybrid Teacher's Ward Program (`demo` + Frontend)
+- **Goal:** Enable Liberian schools to manage named student scholarships/fee concessions and the hybrid Teacher's Ward program (optional staff tuition discount plus salary-capped monthly payroll deductions with automatic Exam Clearance protection).
+- **Repos:** Backend (`demo`), Frontend
+- **PRD Acceptance:** AC-73, AC-74
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - `demo/models/finance.py`: Add `ScholarshipProgram` (name, code, concession_type [`FIXED_LRD`, `PERCENT_TUITION`, `PERCENT_TOTAL`], value, is_active), `StudentScholarship` (student, academic_year, program, custom_amount_lrd, reason, status [`ACTIVE`, `REVOKED`], approved_by), `StaffWardPolicy` (max_wards_per_staff, max_salary_deduction_pct, ward_discount_pct, discount_scope [`TUITION_ONLY`, `TOTAL_FEES`], auto_clear_exams), and `StaffWardAssignment` (staff, student, academic_year, monthly_installment_lrd, total_covered_lrd, settled_via_payroll_lrd, status [`ACTIVE`, `STAFF_INACTIVE_REVIEW`, `COMPLETED`, `REVOKED`]).
+  - `demo/service/scholarship_service.py`: Atomic grant/revoke flows recalculating `StudentInvoice` (blocking negative balances or post-payment orphan credits), validating active staff status, ward-count cap, and combined monthly deduction ceiling against `StaffCompensation.base_salary_lrd`, protecting `ExamClearance` (`Cleared` / staff-backed) while active and current, flagging linked wards to `STAFF_INACTIVE_REVIEW` automatically on staff deactivation, and writing `AuditEvent` entries for every change.
+  - Endpoints: `/api/demo/v1/fees/scholarships/programs/`, `/fees/scholarships/assignments/`, `/fees/staff-wards/policy/`, `/fees/staff-wards/assignments/`.
+  - Frontend: Add `Scholarships & Wards` subtab inside `FeesScreen` (program management, student scholarship assignment, Teacher's Ward policy & assignments with live salary-cap usage meter), scholarship/ward badges inside `StudentInspectorDrawer`, and linked wards list inside `TeacherInspectorDrawer`.
+- **Reviewer Checks:**
+  - Assigning a named scholarship updates the student's `StudentInvoice` net balance immediately and logs an `AuditEvent`.
+  - Assigning a Teacher's Ward that exceeds the school's max ward count or max monthly salary deduction % fails validation (`400`) with a clear explanation.
+  - Deactivating a staff member with active wards immediately transitions those ward assignments to `STAFF_INACTIVE_REVIEW` and flags them for Business Manager billing transition.
+
+### S6.10 — Practical Staff Payroll & Atomic Ward Deduction Settlement (`demo` + Frontend)
+- **Goal:** Deliver practical monthly staff payroll with locked pay runs, printable WeasyPrint PDF payslips, and atomic settlement of Teacher's Ward monthly installments directly onto each ward's `StudentInvoice`.
+- **Repos:** Backend (`demo`), Frontend
+- **PRD Acceptance:** AC-74, AC-75
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - `demo/models/payroll.py` (or `finance.py` split cleanly under `models/`): `StaffCompensation` (staff, base_salary_lrd, allowances_lrd, flat_lra_tax_lrd, flat_nasscorp_lrd, payment_method, account_reference, effective_date), `PayrollRun` (campus, academic_year, pay_month `YYYY-MM`, status [`DRAFT`, `APPROVED`, `PAID`], total_gross_lrd, total_deductions_lrd, total_net_lrd, approved_by, paid_at; unique active run per `(campus, pay_month)`), and `PayrollLine` (payroll_run, staff, base_salary_lrd, allowances_lrd, ward_deduction_lrd, custom_deductions_lrd, custom_deduction_note, flat_lra_tax_lrd, flat_nasscorp_lrd, net_pay_lrd, status).
+  - `demo/service/payroll_service.py`: Draft generation excluding `Inactive` staff, live calculation of Teacher's Ward monthly installments (capped at remaining ward invoice balance), approval & mark-paid transitions inside `transaction.atomic()` with `select_for_update()` that simultaneously finalize `PayrollLine`s, create confirmed `PaymentReceipt` records (`method='PAYROLL_DEDUCTION'`) on each linked ward's `StudentInvoice`, recalculate `ExamClearance`, and emit `AuditEvent` records.
+  - Printable WeasyPrint PDF payslip (`GET /api/demo/v1/payroll/lines/<id>/payslip.pdf`) itemizing base salary, allowances, Teacher's Ward deductions (naming each ward), custom deductions, optional flat LRA/NASSCORP fields, and Net Pay in LRD (with optional USD reference).
+  - Endpoints: `/api/demo/v1/payroll/compensation/`, `/payroll/runs/`, `POST .../approve/`, `POST .../mark-paid/`, `/payroll/my-payslips/` (read-only self-service for staff).
+  - Frontend: Add `Payroll` subtab inside `FeesScreen` (compensation roster, monthly pay-run generator/editor, Approve & Mark Paid confirmation modals, PDF payslip downloads) and a Compensation summary section inside `TeacherInspectorDrawer` (visible to Business Manager/Principal only).
+- **Reviewer Checks:**
+  - Attempting to create or pay a duplicate `PayrollRun` for the same campus and `pay_month` returns `400`.
+  - `Inactive` staff are excluded from draft payroll runs and blocked from manual payout.
+  - Marking a `PayrollRun` as `PAID` atomically reduces each linked Teacher's Ward invoice balance by the exact deducted installment, creates a confirmed `Payroll Deduction` receipt, and produces a downloadable PDF payslip.
+
+### S6.11 — Lightweight Operational Cashbook & Cashflow Export (`demo` + Frontend)
+- **Goal:** Provide Business Managers and Principals with a simple Cash-In vs. Cash-Out operational cashbook (categorized non-tuition expenses plus auto-posted Staff Payroll outflows) and CSV export for external accountants/ERPs without double-entry ERP bloat.
+- **Repos:** Backend (`demo`), Frontend
+- **PRD Acceptance:** AC-76
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - `demo/models/finance.py`: Add `ExpenseEntry` (campus, academic_year, category [`UTILITIES_FUEL`, `SUPPLIES_LAB`, `MAINTENANCE`, `TRANSPORT_FUEL`, `STAFF_PAYROLL`, `ADMIN_MISC`], description, payee, expense_date, tendered_currency [`LRD`, `USD`], tendered_amount, fx_rate_lrd_per_usd, settled_amount_lrd, payment_method, reference_number, payroll_run nullable FK, status [`CONFIRMED`, `VOIDED`], void_reason, voided_by, created_by).
+  - `demo/service/cashbook_service.py`: Expense creation with bounded USD FX snapshot (reusing hardened FX validation), immutable void-with-reason (never hard-deleted; blocks manual voiding of payroll-linked rows unless handled via payroll workflow), automatic `STAFF_PAYROLL` expense posting when `PayrollRun` transitions to `PAID`, Monthly / Date-Range Cash-In (confirmed tuition receipts) vs. Cash-Out (payroll + confirmed expenses) Net Cashflow aggregation, CSV export (with formula-injection neutralization), and `AuditEvent` logging.
+  - Endpoints: `/api/demo/v1/fees/expenses/`, `POST /fees/expenses/<id>/void/`, `GET /fees/cashbook/summary/`, `GET /fees/cashbook/export.csv`.
+  - Frontend: Add `Cashbook` subtab inside `FeesScreen` (Cash-In, Cash-Out, and Net Cashflow KPI cards, category breakdown, date-range & campus filters, `+ Record Expense` modal, destructive `Void Expense` modal, and `Export CSV` button).
+- **Reviewer Checks:**
+  - Finalizing a `PayrollRun` as `PAID` automatically creates a matching `STAFF_PAYROLL` row in the Operational Cashbook.
+  - Voiding an expense marks it `VOIDED` with reason, removes it from Cash-Out totals, preserves the audit trail, and never hard-deletes the row.
+  - Non-finance roles receive `403` on Cashbook endpoints.
+
+### S6.12 — Campus Clinic / Infirmary Logs & Admissions Trend Analytics (`demo` + Frontend)
+- **Goal:** Deliver student Campus Clinic / Infirmary visit tracking with live allergy/blood-group safety alerts and add a live Admissions & Enrollment Trend Analytics subtab.
+- **Repos:** Backend (`demo`), Frontend
+- **PRD Acceptance:** AC-77
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - **Campus Clinic / Infirmary (`demo` + Frontend):**
+    - `demo/models/people.py`: Add `ClinicVisit` (student, campus, academic_year, visited_at, complaint, vital_notes, treatment, disposition [`RETURNED_TO_CLASS`, `RESTED_IN_INFIRMARY`, `SENT_HOME`, `HOSPITAL_REFERRAL`], guardian_notified, notified_at, recorded_by).
+    - `demo/service/clinic_service.py`: Campus-scoped visit CRUD with optional guardian notification dispatch (respecting `sms_consent` and fail-closed notification adapters) and `AuditEvent` logging.
+    - Endpoints: `/api/demo/v1/clinic/visits/`, `/students/<id>/clinic-visits/` (plus parent read-only visibility on `/portal/parent/children/<id>/overview/` or welfare summary).
+    - Frontend: Add `Clinic` subtab inside `StudentsScreen` (filterable visit table with red medical alert indicators, `+ Log Clinic Visit` modal showing a live medical alert banner from `StudentWelfare` blood group & allergies) and show visit history inside `StudentInspectorDrawer -> Welfare & Pickup`.
+  - **Admissions Trend Analytics (`demo` + Frontend):**
+    - `demo/service/admissions_service.py` & `GET /api/demo/v1/admissions/trends/`: Campus- and year-filterable analytics returning total applications, approval & enrollment conversion rate %, gender distribution, stage funnel counts, division/campus demand breakdown, and monthly admissions intake series.
+    - Frontend: Add `Trends` subtab alongside `Board` and `Table` inside `AdmissionsScreen` (KPI stat cards, Monthly Intake bar chart, Gender Ratio doughnut/breakdown, and Stage Funnel visualization persisting subtab/filters in the URL).
+- **Reviewer Checks:**
+  - Selecting a student with recorded allergies in `+ Log Clinic Visit` immediately displays their blood group and allergy alert banner before submission.
+  - Clinic visits respect campus isolation and RBAC (Principal, VP Student Affairs, and Support Staff/Nurse can log visits; Teachers have read-only access for assigned students; Parents see only linked children).
+  - Admissions `Trends` charts render 100% live database counts (zero fixture fallbacks) and update cleanly when filtering by campus or academic year.
+
+### S6.13 — Sprint Seed for Scholarships, Teacher's Ward, Payroll, Cashbook, Clinic & Admissions Trends (`demo`)
+- **Goal:** Extend idempotent `seed_gojo_demo` after `S6.8`–`S6.12` tables exist so Scholarships, Teacher's Ward, Staff Payroll, Operational Cashbook, Campus Clinic, and Admissions Trend charts can be opened and verified on realistic local data without manual entry.
+- **Repos:** Backend (`demo`)
+- **PRD Acceptance:** AC-73, AC-74, AC-75, AC-76, AC-77, AC-78
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - Seed named scholarship programs (`Academic Merit 50%`, `Sibling Discount 15%`, `Mission Aid LRD 25,000`) and assign them to sample active students with updated invoices.
+  - Seed `StaffWardPolicy` (e.g., max 2 wards, max 40% salary deduction cap, 25% tuition concession) and at least two active `StaffWardAssignment` records linked to seeded teachers and students.
+  - Seed `StaffCompensation` profiles for active staff and one finalized (`PAID`) monthly `PayrollRun` whose `PayrollLine`s automatically posted `Payroll Deduction` receipts onto linked wards' invoices and posted the matching `STAFF_PAYROLL` outflow into the Operational Cashbook.
+  - Seed categorized operational `ExpenseEntry` rows (generator fuel, lab supplies, campus maintenance) including one `VOIDED` expense with reason.
+  - Seed sample `ClinicVisit` records (including a student with documented allergies) and spread seeded `AdmissionApplicant` timestamps across multiple months so Admissions Trend charts display realistic multi-month curves.
+  - Running `seed_gojo_demo` twice produces zero duplicate rows.
+- **Reviewer Checks:**
+  - After one seed run, `Fees -> Scholarships & Wards`, `Fees -> Payroll`, `Fees -> Cashbook`, `Students -> Clinic`, and `Admissions -> Trends` all display rich live data with downloadable PDF payslips and reconciled Cash-In vs. Cash-Out totals.
+  - A second run leaves scholarship, ward, payroll, expense, clinic, and applicant counts unchanged.
+
 ---
 
 ## Sprint 7 — General Multi-Tenant SMS (`core`) School Domain Parity & Tenant Lifecycle
 
 ### S7.1 — `core` Multi-Tenant School Domain Models & Services Parity
-- **Goal:** Implement the complete Liberian school domain models (`TenantScopedModel`) and services inside `core/` (Multi-Campus, Academic Calendar, Classes/Timetable, Students/Welfare/Conduct, Teachers/Parents, Attendance, 6-Period Gradebook, WAEC Tracker, Report Cards, Promotion, Admissions, Dual-Currency LRD/USD Finance & Exam Clearance, Library, Transport, Announcements/SMS Wallet, Portals) with zero imports from `demo`.
+- **Goal:** Implement the complete Liberian school domain models (`TenantScopedModel`) and services inside `core/` (Multi-Campus, Academic Calendar, Classes/Timetable, Students/Welfare/Conduct/Clinic, Teachers/Parents, Attendance, 6-Period Gradebook, WAEC Tracker, Report Cards, Promotion, Admissions & Trends, Dual-Currency LRD/USD Finance & Exam Clearance, Named Scholarships & Hybrid Teacher's Ward, Practical Staff Payroll, Lightweight Operational Cashbook, Library, Transport, Announcements/SMS Wallet, Portals, and all `S6.8` security/integrity guards) with zero imports from `demo`.
 - **Repos:** Backend (`core`)
 - **PRD Acceptance:** AC-09, AC-68
 - **SCOPE:** Milestone M7
@@ -592,7 +689,7 @@
 - **PRD Acceptance:** AC-09, AC-17
 - **SCOPE:** Milestone M7
 - **Deliverables:**
-  - Idempotent DEBUG-only command seeds one local general-product school with campuses, classes, staff, students, guardians, today's attendance, grade scores, a WAEC candidate, an applicant, a morning and an evening fee schedule, an invoice, a library book, a bus route, and an announcement.
+  - Idempotent DEBUG-only command seeds one local general-product school with campuses, classes, staff, staff compensation, students, guardians, today's attendance, grade scores, a WAEC candidate, multi-month applicants, a morning and an evening fee schedule, an invoice, a scholarship, an active staff ward, a finalized payroll run, an operational expense entry, a clinic visit, a library book, a bus route, and an announcement.
   - Running the command twice does not duplicate rows.
 - **Reviewer Checks:**
   - After one seed run, `/api/v1/` list endpoints for students, classes, invoices, and attendance return rows for that school only.
@@ -703,7 +800,7 @@
 ### S9.4 — End-to-End Load, Security & Offline PWA Production Readiness QA
 - **Goal:** Execute full production readiness verification across Gojo School (`demo` + React PWA) and General Multi-Tenant SMS (`core`), validating performance targets, RBAC/security hardening, PWA offline stress tests, and deployment checklists.
 - **Repos:** Backend, Frontend
-- **PRD Acceptance:** All AC-01 through AC-72 & Section 7 NFRs
+- **PRD Acceptance:** All AC-01 through AC-78 & Section 7 NFRs
 - **SCOPE:** Milestone M9; Prerequisite PR-10
 - **Deliverables:**
   - Synthetic 10,000-student benchmark script verifying P95 API read latency < 250ms on PostgreSQL with verified indexes (`EXPLAIN ANALYZE`).
