@@ -17,6 +17,7 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { NetworkStatusPill } from '../NetworkStatusPill.tsx'
+import { ConflictBanner } from '../offline/ConflictBanner.tsx'
 import { SchoolLogo } from '../SchoolLogo.tsx'
 import { Subtabs } from '../Subtabs.tsx'
 import { StudentAnnouncementsTab } from './StudentAnnouncementsTab.tsx'
@@ -135,6 +136,8 @@ export function StudentPortalLayout() {
             </div>
           </div>
         </header>
+
+        <ConflictBanner />
 
         {loading ? (
           <p className="text-xs text-sub">Loading your student workspace...</p>

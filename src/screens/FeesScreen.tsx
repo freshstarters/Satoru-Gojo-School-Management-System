@@ -628,19 +628,36 @@ export function FeesScreen() {
                         ) : null}
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                        <Badge tone={rcp.status === 'voided' ? 'danger' : 'success'}>
-                          {rcp.status_label}
-                        </Badge>
-                        <Button
-                          variant="secondary"
-                          className="px-2 py-0.5 text-[11px]"
-                          onClick={() =>
-                            void downloadReceiptPdf(rcp.id, `${rcp.receipt_number}.pdf`)
+                        <Badge
+                          tone={
+                            rcp.status === 'voided'
+                              ? 'danger'
+                              : rcp.id.startsWith('offline-')
+                                ? 'warn'
+                                : 'success'
                           }
                         >
-                          PDF
-                        </Button>
-                        {canWrite && rcp.status !== 'voided' ? (
+                          {rcp.status_label}
+                        </Badge>
+                        {rcp.id.startsWith('offline-') ? (
+                          <span
+                            className="inline-block px-2 py-0.5 text-[11px] text-sub"
+                            data-tooltip="PDF receipt is available once synced online."
+                          >
+                            Pending sync
+                          </span>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            className="px-2 py-0.5 text-[11px]"
+                            onClick={() =>
+                              void downloadReceiptPdf(rcp.id, `${rcp.receipt_number}.pdf`)
+                            }
+                          >
+                            PDF
+                          </Button>
+                        )}
+                        {canWrite && rcp.status !== 'voided' && !rcp.id.startsWith('offline-') ? (
                           <Button
                             variant="danger"
                             className="px-2 py-0.5 text-[11px]"

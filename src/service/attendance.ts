@@ -29,6 +29,7 @@ export type AttendanceSummary = {
   session_id: string | null
   locked: boolean
   locked_at: string | null
+  updated_at?: string | null
   campus_attendance_pct: number | null
   counters: AttendanceCounters
   pending_alert_students: number
@@ -92,11 +93,16 @@ export function fetchAttendanceSummary(params: {
   return apiRequest<AttendanceSummary>(`/attendance/summary/?${query.toString()}`)
 }
 
-export function submitAttendanceBulk(body: AttendanceBulkBody, idempotencyKey: string) {
+export function submitAttendanceBulk(
+  body: AttendanceBulkBody,
+  idempotencyKey: string,
+  ifUnmatchedSince?: string,
+) {
   return apiRequest<AttendanceBulkResult>('/attendance/bulk/', {
     method: 'POST',
     body,
     idempotencyKey,
+    ifUnmatchedSince,
   })
 }
 

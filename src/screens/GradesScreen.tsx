@@ -12,6 +12,8 @@ import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
+import { useOfflineRefresh } from '../hooks/useOfflineRefresh.ts'
+import { useNetworkStatus } from '../hooks/useNetworkStatus.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { isApiError } from '../service/apiClient.ts'
 import { fetchClassrooms, type ClassroomRecord } from '../service/classes.ts'
@@ -115,6 +117,7 @@ export function GradesScreen() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { setDirty, confirmNavigation } = useUnsavedGuard()
+  const { lastSyncedAt } = useNetworkStatus()
 
   const role = user?.role ?? ''
   const isBusinessManager = role === 'business_manager'
@@ -226,6 +229,15 @@ export function GradesScreen() {
       return draft.score.trim() !== savedScore || draft.remark.trim() !== savedRemark
     })
   }, [sheet, canWrite, subjectId, drafts])
+
+  const { hasStaleUpdate, dismissStaleUpdate } = useOfflineRefresh(
+    ['grades'],
+    () => {
+      if (subjectId === 'ALL') void loadMatrix()
+      else if (classroomId && subjectId && periodId) void loadSheet()
+    },
+    { isDirty },
+  )
 
   useEffect(() => {
     setDirty(isDirty)
@@ -497,6 +509,11 @@ export function GradesScreen() {
     }
     setBusy(true)
     try {
+      let maxTs: string | undefined = lastSyncedAt ?? undefined
+      for (const row of sheet.rows) {
+        const entryTs = row.entry_updated_at?.[activeCode]
+        if (entryTs && (!maxTs || entryTs > maxTs)) maxTs = entryTs
+      }
       const next = await saveGradeSheet(
         {
           classroom_id: classroomId,
@@ -505,9 +522,11 @@ export function GradesScreen() {
           entries,
         },
         idempotencyKey,
+        maxTs,
       )
       setSheet(next)
       setDrafts(draftsFromSheet(next, next.marking_period.code))
+      dismissStaleUpdate()
       bumpKey()
       pushToast('Gradebook saved.', 'success')
     } catch (err) {
@@ -968,6 +987,23 @@ export function GradesScreen() {
           ) : null}
 
           {!ready ? <p className="text-xs text-sub">Loading gradebook…</p> : null}
+
+          {hasStaleUpdate ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-main">
+              <span>Newer gradebook data is available from the server. Your unsaved edits were preserved.</span>
+              <Button
+                variant="secondary"
+                className="px-2.5 py-1 text-[11px]"
+                onClick={() => {
+                  dismissStaleUpdate()
+                  if (subjectId === 'ALL') void loadMatrix()
+                  else if (classroomId && subjectId && periodId) void loadSheet()
+                }}
+              >
+                Reload
+              </Button>
+            </div>
+          ) : null}
 
           {ready && (!classroomId || !subjectId || (subjectId !== 'ALL' && !periodId)) ? (
             <p className="text-xs text-sub">Select a classroom, subject, and marking period.</p>

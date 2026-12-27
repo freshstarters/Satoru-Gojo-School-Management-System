@@ -19,6 +19,9 @@ export type GradeSheetRow = {
   student_code: string
   full_name: string
   scores: GradeScores
+  entry_updated_at?: Record<ScoreCode, string | null>
+  updated_at?: string | null
+  cleared_periods?: ScoreCode[]
   teacher_remark: string
   subject_sem1_avg: number | null
   subject_sem2_avg: number | null
@@ -144,11 +147,16 @@ export function fetchGradeSheet(params: {
   return apiRequest<GradeSheet>(`/grades/sheet/?${query.toString()}`)
 }
 
-export function saveGradeSheet(body: GradeSheetBody, idempotencyKey: string) {
+export function saveGradeSheet(
+  body: GradeSheetBody,
+  idempotencyKey: string,
+  ifUnmatchedSince?: string,
+) {
   return apiRequest<GradeSheet>('/grades/sheet/', {
     method: 'POST',
     body,
     idempotencyKey,
+    ifUnmatchedSince,
   })
 }
 

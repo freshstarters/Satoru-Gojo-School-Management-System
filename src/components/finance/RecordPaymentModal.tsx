@@ -4,6 +4,7 @@ import { DatePicker } from '../DatePicker.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { useNetworkStatus } from '../../hooks/useNetworkStatus.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -63,9 +64,12 @@ function RecordPaymentModalContent({
   const [reference, setReference] = useState('')
   const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
+  const { isOnline } = useNetworkStatus()
   const [allowOverpayment, setAllowOverpayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const isMomoMethod = method === 'lonestar_mtn_momo' || method === 'orange_money'
+  const blockedOffline = !isOnline && isMomoMethod
 
   const numericAmount = Number(amount)
   const effectiveFx = Number(fxOverride) > 0 ? Number(fxOverride) : activeFxRate || 192
@@ -125,7 +129,7 @@ function RecordPaymentModalContent({
           </Button>
           <Button
             className="px-4 py-1.5 text-xs"
-            disabled={busy || !amount || Number(amount) <= 0}
+            disabled={busy || blockedOffline || !amount || Number(amount) <= 0}
             onClick={() => void submit()}
           >
             {busy ? 'Saving...' : `Save ${currency} Receipt`}
@@ -134,6 +138,15 @@ function RecordPaymentModalContent({
       }
     >
       <div className="space-y-3.5 text-xs">
+        {blockedOffline ? (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-main">
+            Live Mobile Money collections require an active online connection. Switch to Cash or Bank Deposit to queue offline, or reconnect.
+          </div>
+        ) : !isOnline ? (
+          <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-main">
+            Offline mode: Cash and Bank Deposit payments are queued securely with an Idempotency-Key and will receive an official receipt number when synced.
+          </div>
+        ) : null}
         <div className="rounded-lg p-3 crm-subtle space-y-1">
           <div className="font-semibold text-main">
             {invoice.invoice_number} — {invoice.student_name}

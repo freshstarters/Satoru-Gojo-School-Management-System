@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 import { useAuth } from './auth/useAuth.ts'
 import { AppShell } from './components/AppShell.tsx'
+import { SyncStatusDrawer } from './components/offline/SyncStatusDrawer.tsx'
 import { ToastRegion } from './components/Toast.tsx'
 import { TooltipLayer } from './components/Tooltip.tsx'
 import { ChangePasswordScreen } from './screens/ChangePasswordScreen.tsx'
@@ -111,5 +112,10 @@ function RequireAuth() {
   if (user?.password_change_required) {
     return <ChangePasswordScreen />
   }
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      <SyncStatusDrawer />
+    </>
+  )
 }

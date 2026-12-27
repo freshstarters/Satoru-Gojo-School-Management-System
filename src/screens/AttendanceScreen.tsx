@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
+import { useOfflineRefresh } from '../hooks/useOfflineRefresh.ts'
 import { isApiError } from '../service/apiClient.ts'
 import {
   dispatchAbsenceAlerts,
@@ -93,6 +94,7 @@ export function AttendanceScreen() {
   const [rows, setRows] = useState<AttendanceRow[]>([])
   const [drafts, setDrafts] = useState<Record<string, DraftMark>>({})
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [sessionUpdatedAt, setSessionUpdatedAt] = useState<string | null>(null)
   const [locked, setLocked] = useState(false)
   const [pendingAlerts, setPendingAlerts] = useState(0)
   const [campusPct, setCampusPct] = useState<number | null>(null)
@@ -139,6 +141,26 @@ export function AttendanceScreen() {
     return counts
   }, [rows, drafts])
 
+  const isDirty = useMemo(() => {
+    return rows.some((row) => {
+      const draft = drafts[row.student_id]
+      if (!draft) return false
+      return (
+        draft.status !== row.status ||
+        draft.arrival_time !== (row.arrival_time ?? '') ||
+        draft.remark !== (row.remark ?? '')
+      )
+    })
+  }, [rows, drafts])
+
+  const { hasStaleUpdate, dismissStaleUpdate } = useOfflineRefresh(
+    ['attendance'],
+    () => {
+      if (classroomId && date) void loadSummary()
+    },
+    { isDirty },
+  )
+
   const complete = rows.length > 0 && rows.every((row) => drafts[row.student_id]?.status)
   const editable = canWrite && !locked && !readOnlyRole
 
@@ -183,6 +205,7 @@ export function AttendanceScreen() {
       setRows([])
       setDrafts({})
       setSessionId(null)
+      setSessionUpdatedAt(null)
       setLocked(false)
       setPendingAlerts(0)
       setCampusPct(null)
@@ -196,6 +219,7 @@ export function AttendanceScreen() {
     setRows(summary.records)
     setDrafts(draftsFromRows(summary.records))
     setSessionId(summary.session_id)
+    setSessionUpdatedAt(summary.updated_at ?? null)
     setLocked(summary.locked)
     setPendingAlerts(summary.pending_alert_students)
     setCampusPct(summary.campus_attendance_pct)
@@ -264,7 +288,9 @@ export function AttendanceScreen() {
           }),
         },
         idempotencyKey,
+        sessionUpdatedAt ?? undefined,
       )
+      dismissStaleUpdate()
       pushToast(
         result.alerts_dispatch_deferred
           ? 'Roll call saved. Absence alerts are queued for later dispatch.'
@@ -399,6 +425,22 @@ export function AttendanceScreen() {
               </Card>
             ))}
           </div>
+
+          {hasStaleUpdate ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-main">
+              <span>Newer attendance data is available from the server. Your unsaved edits were preserved.</span>
+              <Button
+                variant="secondary"
+                className="px-2.5 py-1 text-[11px]"
+                onClick={() => {
+                  dismissStaleUpdate()
+                  void loadSummary()
+                }}
+              >
+                Reload
+              </Button>
+            </div>
+          ) : null}
 
           <Card className="overflow-hidden">
             {!classroomId ? (

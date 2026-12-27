@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
+import { useSyncState } from '../hooks/useSyncState.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { setAccent, setFont, setTheme, setUsdReference, usePreferences, type AccentName, type FontName } from '../hooks/usePreferences.ts'
 import { canSeeAudit, dashboardTitle, roleLabel, type Pane } from '../navigation.ts'
@@ -38,6 +39,9 @@ export function Topbar({
   onTopUpClose: () => void
 }) {
   const { user, logout } = useAuth()
+  const { pendingCount, conflictCount, failedCount } = useSyncState()
+  const unsyncedCount = pendingCount + conflictCount + failedCount
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const navigate = useNavigate()
@@ -209,6 +213,16 @@ export function Topbar({
   }, [user, role])
 
   async function signOut() {
+    if (unsyncedCount > 0) {
+      setConfirmSignOut(true)
+      return
+    }
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
+  async function forceSignOut() {
+    setConfirmSignOut(false)
     await logout()
     navigate('/login', { replace: true })
   }
@@ -599,6 +613,15 @@ export function Topbar({
         busy={revoking}
         onClose={() => setPending(null)}
         onConfirm={() => void confirmRevoke()}
+      />
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Unsynced offline changes"
+        message={`You have ${unsyncedCount} unsynced offline ${unsyncedCount === 1 ? 'change' : 'changes'}. Signing out now will permanently discard ${unsyncedCount === 1 ? 'it' : 'them'} and clear all cached data on this device.`}
+        confirmLabel="Sign Out & Discard"
+        destructive
+        onClose={() => setConfirmSignOut(false)}
+        onConfirm={() => void forceSignOut()}
       />
     </header>
   )

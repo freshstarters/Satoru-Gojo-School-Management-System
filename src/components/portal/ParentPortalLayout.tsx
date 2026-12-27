@@ -18,6 +18,7 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { NetworkStatusPill } from '../NetworkStatusPill.tsx'
+import { ConflictBanner } from '../offline/ConflictBanner.tsx'
 import { SchoolLogo } from '../SchoolLogo.tsx'
 import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
@@ -148,6 +149,8 @@ export function ParentPortalLayout() {
             </div>
           </div>
         </header>
+
+        <ConflictBanner />
 
         {loading ? (
           <p className="text-xs text-sub">Loading your family workspace...</p>

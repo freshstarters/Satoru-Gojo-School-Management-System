@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { paneById } from '../navigation.ts'
 import { Sidebar } from './Sidebar.tsx'
 import { Topbar } from './Topbar.tsx'
+import { ConflictBanner } from './offline/ConflictBanner.tsx'
 import { SchoolProfileProvider } from '../school/SchoolProfile.tsx'
 import { UnsavedGuardProvider } from '../hooks/useUnsavedGuard.tsx'
 
@@ -37,6 +38,7 @@ export function AppShell() {
           topUpOpen={topUpOpen}
           onTopUpClose={() => setTopUpOpen(false)}
         />
+        <ConflictBanner />
         <main className="flex-1 space-y-5 px-3 pb-6 pt-3 sm:px-4">
           <Outlet />
         </main>

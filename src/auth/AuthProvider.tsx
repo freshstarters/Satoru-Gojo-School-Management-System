@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
+  apiRequest,
   fetchAuthConfig,
   loginWithGoogle,
   loginWithPassword,
@@ -10,6 +11,8 @@ import {
   type SessionPayload,
 } from '../service/apiClient.ts'
 import { changePassword as changePasswordRequest } from '../service/authAccounts.ts'
+import { runTwoWavePrefetch } from '../offline/prefetch.ts'
+import { bindOfflineUser, clearOfflineUser } from '../offline/syncEngine.ts'
 import { AuthContext, type AuthStatus } from './auth-context.ts'
 
 const SESSION_HINT_KEY = 'gojo_has_session'
@@ -69,14 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function hydrateOffline(nextUser: PublicUser) {
+    await bindOfflineUser(nextUser)
+    void runTwoWavePrefetch(nextUser.role, (path) => apiRequest(path))
+  }
+
   useEffect(() => {
     let cancelled = false
     void bootSession().then((result) => {
       if (cancelled) return
       setConfig(result.config)
       setConfigError(result.config ? '' : 'The sign-in service could not be reached.')
-      setUser(result.session?.user ?? null)
+      const nextUser = result.session?.user ?? null
+      setUser(nextUser)
       setStatus(result.session ? 'authenticated' : 'anonymous')
+      if (nextUser) void hydrateOffline(nextUser)
     })
     return () => {
       cancelled = true
@@ -88,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
+    void hydrateOffline(session.user)
     return session.user
   }
 
@@ -96,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
+    void hydrateOffline(session.user)
     return session.user
   }
 
@@ -103,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(next)
     setStatus('authenticated')
+    void hydrateOffline(next)
   }
 
   async function changePassword(currentPassword: string, newPassword: string) {
@@ -112,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    await clearOfflineUser()
     await logoutRequest()
     setSessionHint(false)
     setUser(null)
