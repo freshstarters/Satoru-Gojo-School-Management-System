@@ -1,10 +1,16 @@
 import { useNetworkStatus } from '../hooks/useNetworkStatus.ts'
+import { useSyncState } from '../hooks/useSyncState.ts'
 import { formatMonroviaDateTime } from '../utils/datetime.ts'
+import { openSyncDrawer } from './offline/syncDrawerBus.ts'
 
 export function NetworkStatusPill({ className = '' }: { className?: string }) {
   const { status, lastSyncedAt } = useNetworkStatus()
+  const { pendingCount, conflictCount, failedCount, isDraining } = useSyncState()
 
-  if (status === 'online') {
+  const hasIssues = conflictCount > 0 || failedCount > 0
+  const hasQueue = pendingCount > 0
+
+  if (status === 'online' && !isDraining && !hasIssues && !hasQueue) {
     return null
   }
 
@@ -12,29 +18,50 @@ export function NetworkStatusPill({ className = '' }: { className?: string }) {
     ? `Last synced ${formatMonroviaDateTime(lastSyncedAt)}`
     : 'Not synced yet'
 
-  if (status === 'offline') {
+  if (hasIssues) {
+    const label = conflictCount > 0 ? `${conflictCount} conflict${conflictCount === 1 ? '' : 's'}` : `${failedCount} failed`
     return (
-      <span
+      <button
+        type="button"
+        onClick={() => openSyncDrawer()}
         role="status"
         aria-live="polite"
-        data-tooltip={`Offline. ${syncedText}.`}
-        className={`badge badge-warn inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium ${className}`}
+        data-tooltip={`${label}. Click to review offline sync queue. ${syncedText}.`}
+        className={`badge badge-warn inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium ${className}`}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-        <span>Offline</span>
-      </span>
+        <span className="num-tabular">{label}</span>
+      </button>
+    )
+  }
+
+  if (status === 'offline') {
+    return (
+      <button
+        type="button"
+        onClick={() => openSyncDrawer()}
+        role="status"
+        aria-live="polite"
+        data-tooltip={`Offline. ${hasQueue ? `${pendingCount} queued. ` : ''}${syncedText}.`}
+        className={`badge badge-warn inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium ${className}`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+        <span className="num-tabular">{hasQueue ? `Offline (${pendingCount})` : 'Offline'}</span>
+      </button>
     )
   }
 
   return (
-    <span
+    <button
+      type="button"
+      onClick={() => openSyncDrawer()}
       role="status"
       aria-live="polite"
-      data-tooltip={`Syncing changes. ${syncedText}.`}
-      className={`badge badge-info inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium ${className}`}
+      data-tooltip={`Syncing changes. ${hasQueue ? `${pendingCount} pending. ` : ''}${syncedText}.`}
+      className={`badge badge-info inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium ${className}`}
     >
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" aria-hidden="true" />
-      <span>Syncing</span>
-    </span>
+      <span className="num-tabular">{hasQueue ? `Syncing (${pendingCount})` : 'Syncing'}</span>
+    </button>
   )
 }

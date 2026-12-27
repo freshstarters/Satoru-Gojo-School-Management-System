@@ -5,6 +5,16 @@ import {
   notifySynced,
   resetNetworkSyncState,
 } from '../hooks/useNetworkStatus.ts'
+import { pushToast } from '../hooks/useToasts.ts'
+import {
+  clearOfflineUser,
+  isOfflineNow,
+  persistGetResponse,
+  readFromOfflineCache,
+  registerNetworkTransport,
+  revalidateGetInBackground,
+  tryQueueOfflineMutation,
+} from '../offline/syncEngine.ts'
 
 export type FieldErrors = Record<string, string[]>
 
@@ -180,14 +190,56 @@ export function saveAccessToken(token: string | null) {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const unsafe = method !== 'GET' && method !== 'HEAD'
+  const isCacheableGet =
+    !unsafe && options.auth !== false && !path.startsWith('/auth/') && !path.startsWith('/reports/jobs/')
   const ttl = !unsafe && !options.skipCache ? cacheTtlMs(path) : 0
   const cacheKey = ttl > 0 ? `${options.auth === false ? 'pub' : 'auth'}:${path}` : ''
 
-  if (cacheKey) {
-    const cached = responseCache.get(cacheKey)
-    if (cached && Date.now() < cached.expiresAt) {
-      return cached.data as T
+  if (unsafe && !path.startsWith('/auth/') && isOfflineNow()) {
+    const queued = await tryQueueOfflineMutation({
+      method,
+      path,
+      body: options.body,
+      idempotencyKey: options.idempotencyKey,
+      ifUnmatchedSince: options.ifUnmatchedSince,
+    })
+    if (queued.queued) {
+      responseCache.clear()
+      return queued.data as T
     }
+    pushToast(queued.reason, 'warn')
+    throw new ApiError(0, 'offline_blocked', queued.reason, {})
+  }
+
+  if (isCacheableGet && !options.skipCache) {
+    const memCached = cacheKey ? responseCache.get(cacheKey) : null
+    if (memCached && Date.now() < memCached.expiresAt) {
+      return memCached.data as T
+    }
+    const idbCached = await readFromOfflineCache<T>(path)
+    if (isOfflineNow()) {
+      if (idbCached.hit) {
+        if (idbCached.syncTimestamp) notifySynced(idbCached.syncTimestamp)
+        return idbCached.data as T
+      }
+      throw new ApiError(
+        0,
+        'offline_uncached',
+        'You are offline and this screen has not been cached yet.',
+        {},
+      )
+    }
+    if (idbCached.hit) {
+      if (idbCached.syncTimestamp) notifySynced(idbCached.syncTimestamp)
+      revalidateGetInBackground(path, idbCached.data, async () => {
+        const res = await fetchRaw(path, { ...options, method: 'GET' })
+        return { data: res.data, syncTimestamp: res.syncTimestamp }
+      })
+      return idbCached.data as T
+    }
+  }
+
+  if (cacheKey) {
     const existing = inflightGets.get(cacheKey)
     if (existing) {
       return existing as Promise<T>
@@ -219,6 +271,25 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
               : JSON.stringify(options.body),
       })
     } catch {
+      if (isCacheableGet) {
+        const fallback = await readFromOfflineCache<T>(path)
+        if (fallback.hit) return fallback.data as T
+      }
+      if (unsafe && !path.startsWith('/auth/')) {
+        const queued = await tryQueueOfflineMutation({
+          method,
+          path,
+          body: options.body,
+          idempotencyKey: options.idempotencyKey,
+          ifUnmatchedSince: options.ifUnmatchedSince,
+        })
+        if (queued.queued) {
+          responseCache.clear()
+          return queued.data as T
+        }
+        pushToast(queued.reason, 'warn')
+        throw new ApiError(0, 'offline_blocked', queued.reason, {})
+      }
       throw new ApiError(0, 'network_error', 'The server could not be reached.', {})
     } finally {
       if (trackWrite) endSyncActivity()
@@ -233,6 +304,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       const session = await refreshSession()
       if (session) return apiRequest(path, { ...options, _retry: true, skipCache: true })
       clearApiCache()
+      void clearOfflineUser()
       throw await readError(response)
     }
 
@@ -256,15 +328,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       return undefined as T
     }
     if (!response.ok) throw await readError(response)
+    const syncTimestamp = response.headers.get('X-Sync-Timestamp')
     const payload = (await response.json()) as T
     if (!path.startsWith('/auth/')) {
-      notifySynced(response.headers.get('X-Sync-Timestamp'))
+      notifySynced(syncTimestamp)
     }
     if (unsafe && path !== '/auth/refresh/') {
       clearApiCache()
       notifyAuditChanged()
     } else if (cacheKey && ttl > 0) {
       responseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + ttl })
+    }
+    if (isCacheableGet) {
+      void persistGetResponse(path, payload, syncTimestamp)
     }
     return payload
   }
@@ -277,6 +353,67 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   inflightGets.set(cacheKey, task)
   return task
 }
+
+async function fetchRaw(path: string, options: RequestOptions = {}) {
+  const method = options.method ?? 'GET'
+  const unsafe = method !== 'GET' && method !== 'HEAD'
+  const headers = new Headers()
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body !== undefined && !isForm) headers.set('Content-Type', 'application/json')
+  if (options.auth !== false && accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+  if (options.csrf ?? unsafe) headers.set('X-CSRFToken', await loadCsrf())
+  if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey)
+  if (options.ifUnmatchedSince) headers.set('If-Unmatched-Since', options.ifUnmatchedSince)
+
+  const response = await fetch(`${API_ROOT}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body:
+      options.body === undefined
+        ? undefined
+        : isForm
+          ? (options.body as FormData)
+          : JSON.stringify(options.body),
+  })
+  const syncTimestamp = response.headers.get('X-Sync-Timestamp')
+  if (response.status === 204) {
+    return { status: 204, data: undefined, syncTimestamp }
+  }
+  if (!response.ok) {
+    const err = await readError(response)
+    return {
+      status: response.status,
+      data: null,
+      syncTimestamp,
+      code: err.code,
+      detail: err.detail,
+      serverRecord: err.serverRecord,
+    }
+  }
+  const data = await response.json()
+  return { status: response.status, data, syncTimestamp }
+}
+
+registerNetworkTransport(async ({ method, path, body, idempotencyKey, ifUnmatchedSince }) => {
+  try {
+    return await fetchRaw(path, {
+      method,
+      body,
+      idempotencyKey,
+      ifUnmatchedSince,
+      skipCache: true,
+    })
+  } catch {
+    return {
+      status: 0,
+      data: null,
+      syncTimestamp: null,
+      code: 'network_error',
+      detail: 'The server could not be reached.',
+    }
+  }
+})
 
 async function loadCsrf() {
   if (csrfToken) return csrfToken
@@ -309,9 +446,15 @@ export function refreshSession() {
         accessToken = session.access
         return session
       })
-      .catch(() => {
+      .catch((err) => {
         accessToken = null
         clearApiCache()
+        if (err && typeof err === 'object' && 'status' in err) {
+          const status = (err as { status: number }).status
+          if (status === 401 || status === 403) {
+            void clearOfflineUser()
+          }
+        }
         return null
       })
       .finally(() => {
