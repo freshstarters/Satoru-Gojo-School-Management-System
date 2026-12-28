@@ -289,10 +289,8 @@ export function AnnouncementsScreen() {
       ? [
           {
             id: 'inquiries',
-            label:
-              unreadInquiries > 0 && isInquiryStaff
-                ? `Parent Inquiries (${unreadInquiries})`
-                : 'Parent Inquiries',
+            label: 'Parent Inquiries',
+            badgeCount: isInquiryStaff ? unreadInquiries : 0,
           },
         ]
       : []),

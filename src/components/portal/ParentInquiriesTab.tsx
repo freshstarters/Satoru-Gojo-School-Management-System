@@ -53,9 +53,11 @@ function statusTone(status: string): BadgeTone {
 export function ParentInquiriesTab({
   childrenList,
   activeStudentId,
+  onUnreadChange,
 }: {
   childrenList: PortalChildSummary[]
   activeStudentId: string
+  onUnreadChange?: (count: number) => void
 }) {
   const [items, setItems] = useState<ParentInquiryRecord[]>([])
   const [search, setSearch] = useState('')
@@ -100,6 +102,7 @@ export function ParentInquiriesTab({
         if (!cancelled) {
           setError('')
           setItems(res.results)
+          onUnreadChange?.(res.unread_count)
           setLoadedKey(reqKey)
         }
       })
@@ -112,12 +115,22 @@ export function ParentInquiriesTab({
     return () => {
       cancelled = true
     }
-  }, [search, statusFilter, categoryFilter, reloadKey, reqKey])
+  }, [search, statusFilter, categoryFilter, reloadKey, reqKey, onUnreadChange])
 
   async function openThread(row: ParentInquiryRecord) {
     try {
       const detail = await fetchPortalInquiryDetail(row.id)
       setActiveInquiry(detail)
+      if (row.is_unread_by_parent) {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === row.id ? { ...item, is_unread_by_parent: false } : item,
+          ),
+        )
+        void fetchPortalInquiries({ page: 1, page_size: 1 })
+          .then((res) => onUnreadChange?.(res.unread_count))
+          .catch(() => undefined)
+      }
     } catch (err) {
       pushToast(isApiError(err) ? err.detail : 'Unable to open inquiry.', 'danger')
     }
@@ -247,7 +260,12 @@ export function ParentInquiriesTab({
                     className="crm-hover cursor-pointer"
                     onClick={() => void openThread(row)}
                   >
-                    <td className="px-4 py-3 font-medium text-main">{row.subject}</td>
+                    <td className="px-4 py-3 font-medium text-main">
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{row.subject}</span>
+                        {row.is_unread_by_parent ? <Badge tone="info">New update</Badge> : null}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-body">{row.student_name || 'General'}</td>
                     <td className="px-4 py-3 text-sub">
                       {row.category_label || row.category}

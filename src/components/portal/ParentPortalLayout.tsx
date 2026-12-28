@@ -8,6 +8,7 @@ import {
 } from '../../hooks/usePreferences.ts'
 import {
   fetchPortalChildren,
+  fetchPortalInquiries,
   type PortalChildSummary,
   type PortalPreferences,
 } from '../../service/parentPortal.ts'
@@ -60,8 +61,21 @@ export function ParentPortalLayout() {
   const [guardianPrefs, setGuardianPrefs] = useState<PortalPreferences | null>(null)
   const [childrenList, setChildrenList] = useState<PortalChildSummary[]>([])
   const [selectedChildId, setSelectedChildId] = useState('')
+  const [unreadInquiries, setUnreadInquiries] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchPortalInquiries({ page: 1, page_size: 1 })
+      .then((res) => {
+        if (!cancelled) setUnreadInquiries(res.unread_count)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -200,7 +214,13 @@ export function ParentPortalLayout() {
             </Card>
 
             <div className="overflow-x-auto pb-1">
-              <Subtabs tabs={PORTAL_TABS} value={activeTab} onChange={selectTab} />
+              <Subtabs
+                tabs={PORTAL_TABS.map((t) =>
+                  t.id === 'inquiries' ? { ...t, badgeCount: unreadInquiries } : t,
+                )}
+                value={activeTab}
+                onChange={selectTab}
+              />
             </div>
 
             {activeChild ? (
@@ -232,6 +252,7 @@ export function ParentPortalLayout() {
                   <ParentInquiriesTab
                     childrenList={childrenList}
                     activeStudentId={activeChild.id}
+                    onUnreadChange={setUnreadInquiries}
                   />
                 ) : null}
               </div>

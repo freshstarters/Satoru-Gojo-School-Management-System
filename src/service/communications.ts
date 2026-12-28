@@ -141,6 +141,7 @@ export type ParentInquiryRecord = {
   replied_by_id?: string | null
   replied_by_name?: string | null
   is_unread_by_staff: boolean
+  is_unread_by_parent: boolean
   assigned_to_id: string | null
   assigned_to_name: string | null
   reply_count: number
