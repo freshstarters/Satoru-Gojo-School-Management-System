@@ -92,7 +92,7 @@ Request, confirm, and invite accept are limited to 5 requests per minute per IP 
 - `wallace.dolo@gojo.test`, Wallace Dolo, vice principal for administration
 - `grace.johnson@gojo.test`, Grace Johnson, teacher
 
-Running it again does not duplicate rows, and it does not change an existing password or display name. The same command also creates the campus student and teacher logins described in School settings, plus two ID sign-in accounts: student `Satta Kamara` (`GI-<year>-0000`, no email) and parent `Korto Flomo` (`korto.flomo`, no email and no phone). Both receive `password_change_required` only when first created. The password stays in `.env`.
+Running it again does not duplicate rows, and it does not change an existing password or display name. The same command also creates the campus student and teacher logins described in School settings, plus three portal sign-in accounts: student `Satta Kamara` (`GI-<year>-0000`, no email), parent `Korto Flomo` (`korto.flomo`, no email and no phone, linked to Satta and a WAEC sibling), and parent `Moses Kollie` (`moses.kollie@gojo.test`, direct email sign-in). Satta and Korto receive `password_change_required` only when first created. It also ensures the idempotent developer superuser account (`dev@gojo.test`, login alias `dev`) with `platform_super_admin` on `core` and full management roles on `demo`. The password stays in `.env`.
 
 ## Browser client
 
