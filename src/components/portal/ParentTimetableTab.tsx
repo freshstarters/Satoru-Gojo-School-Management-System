@@ -6,6 +6,7 @@ import {
 } from '../../service/parentPortal.ts'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 const DAYS = [
   { day: 1, label: 'Monday' },
@@ -43,7 +44,7 @@ export function ParentTimetableTab({ studentId }: { studentId: string }) {
   }, [studentId])
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading weekly timetable...</p>
+    return <LoadingState variant="card" label="Loading weekly timetable..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

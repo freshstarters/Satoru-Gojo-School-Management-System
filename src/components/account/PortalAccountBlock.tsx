@@ -216,7 +216,7 @@ export function PortalAccountBlock({
             onGenerate={generatePassword}
             onCopy={() => void copyPassword()}
           />
-          <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void openAccount()}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void openAccount()}>
             Set password
           </Button>
         </div>

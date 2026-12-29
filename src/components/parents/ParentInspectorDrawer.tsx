@@ -329,7 +329,7 @@ export function ParentInspectorDrawer({
               />
             </div>
             {canEdit ? (
-              <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={save}>
+              <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={save}>
                 Save Guardian
               </Button>
             ) : null}

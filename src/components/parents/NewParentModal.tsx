@@ -92,7 +92,7 @@ export function NewParentModal({
           <Button variant="secondary" className="px-4 py-1.5 text-xs" onClick={onClose}>
             Cancel
           </Button>
-          <Button className="px-4 py-1.5 text-xs" disabled={busy} onClick={submit}>
+          <Button className="px-4 py-1.5 text-xs" loading={busy} onClick={submit}>
             Add Guardian
           </Button>
         </div>

@@ -13,6 +13,7 @@ import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
 import { ClearanceBadge } from './portalShared.tsx'
 import { standingTone, waecTone } from './portalBadges.ts'
+import { LoadingState } from '../LoadingState.tsx'
 
 const SCOPE_OPTIONS = [
   { value: 'annual', label: 'Annual Report Card' },
@@ -81,7 +82,7 @@ export function ParentGradesTab({ studentId }: { studentId: string }) {
   }
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading grades...</p>
+    return <LoadingState variant="card" label="Loading grades..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

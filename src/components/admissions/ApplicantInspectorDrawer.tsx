@@ -16,6 +16,7 @@ import {
 import { isApiError } from '../../service/apiClient.ts'
 import { formatLrd } from '../../utils/money.ts'
 import { stageTone } from './admissionsBadges.ts'
+import { LoadingState } from '../LoadingState.tsx'
 
 const STAGE_OPTIONS: { value: AdmissionStage; label: string }[] = [
   { value: 'inquiry', label: 'Inquiry' },
@@ -124,7 +125,7 @@ function ApplicantInspectorDrawerContent({
     <>
       <Drawer open={open} title={applicant ? applicant.full_name : 'Applicant'} onClose={onClose}>
         {loading ? (
-          <p className="text-xs text-sub">Loading applicant details...</p>
+          <LoadingState variant="skeleton" rows={6} label="Loading applicant details..." />
         ) : !applicant ? (
           <p className="text-xs text-sub">Select an applicant to view details.</p>
         ) : (

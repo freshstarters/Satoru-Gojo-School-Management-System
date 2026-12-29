@@ -20,6 +20,7 @@ import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
 import { WaecCandidateModal } from './WaecCandidateModal.tsx'
 import { feeBadge, readinessBadge } from './waecBadges.ts'
+import { LoadingState } from '../LoadingState.tsx'
 
 const TRACK_OPTIONS = [
   { value: '', label: 'All Exam Tracks' },
@@ -282,7 +283,7 @@ export function WaecTrackerPanel({
         </ErrorState>
       ) : null}
 
-      {!failed && !ready ? <p className="text-xs text-sub">Loading WAEC tracker…</p> : null}
+      {!failed && !ready ? <LoadingState variant="table" rows={5} label="Loading WAEC tracker..." /> : null}
 
       {!failed && ready && data && data.candidates.length === 0 ? (
         <EmptyState>No WAEC candidates match the selected filters.</EmptyState>

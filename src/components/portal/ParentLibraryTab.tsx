@@ -9,6 +9,7 @@ import {
 import { Badge, type BadgeTone } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 function loanTone(status: string): BadgeTone {
   switch (status) {
@@ -72,7 +73,7 @@ export function ParentLibraryTab({ studentId }: { studentId: string }) {
   }
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading library loans and study materials...</p>
+    return <LoadingState variant="card" label="Loading library loans and study materials..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

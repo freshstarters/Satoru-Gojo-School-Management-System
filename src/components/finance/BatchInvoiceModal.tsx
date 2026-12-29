@@ -75,7 +75,7 @@ function BatchInvoiceModalContent({
           <Button variant="secondary" className="px-4 py-1.5 text-xs" onClick={onClose}>
             Cancel
           </Button>
-          <Button className="px-4 py-1.5 text-xs" disabled={busy} onClick={() => void submit()}>
+          <Button className="px-4 py-1.5 text-xs" loading={busy} onClick={() => void submit()}>
             {busy ? 'Generating...' : 'Generate Invoices'}
           </Button>
         </>

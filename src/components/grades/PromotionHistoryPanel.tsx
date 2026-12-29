@@ -13,8 +13,9 @@ import { Badge, type BadgeTone } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { ClearFiltersButton } from '../ClearFiltersButton.tsx'
 import { DataTable } from '../DataTable.tsx'
-import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { ErrorState } from '../EmptyState.tsx'
 import { Select } from '../Select.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 function outcomeTone(outcome: PromotionOutcome): BadgeTone {
   if (outcome === 'promoted' || outcome === 'graduated') return 'success'
@@ -195,7 +196,7 @@ export function PromotionHistoryPanel({ years }: { years: AcademicYear[] }) {
       {error ? <ErrorState onRetry={() => void loadDecisions()}>{error}</ErrorState> : null}
 
       {!error && loading && rows.length === 0 ? (
-        <EmptyState>Loading promotion decisions...</EmptyState>
+        <LoadingState variant="table" rows={5} label="Loading promotion decisions..." />
       ) : null}
 
       {!error && (!loading || rows.length > 0) ? (

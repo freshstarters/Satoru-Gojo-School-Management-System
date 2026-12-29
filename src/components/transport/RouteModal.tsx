@@ -170,7 +170,7 @@ function RouteModalContent({
           <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button className="px-4 py-1.5 text-xs" onClick={submit} disabled={busy}>
+          <Button className="px-4 py-1.5 text-xs" onClick={submit} loading={busy}>
             {busy ? 'Saving…' : isEdit ? 'Save Route' : 'Create Route'}
           </Button>
         </>

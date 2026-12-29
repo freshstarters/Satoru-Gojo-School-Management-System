@@ -29,6 +29,7 @@ import { StudentOverviewTab } from './StudentOverviewTab.tsx'
 import { StudentTimetableTab } from './StudentTimetableTab.tsx'
 import { StudentTransportTab } from './StudentTransportTab.tsx'
 import { ClearanceBadge } from './portalShared.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 const STUDENT_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -140,7 +141,7 @@ export function StudentPortalLayout() {
         <ConflictBanner />
 
         {loading ? (
-          <p className="text-xs text-sub">Loading your student workspace...</p>
+          <LoadingState variant="card" label="Loading your student workspace..." />
         ) : error ? (
           <ErrorState>{error}</ErrorState>
         ) : !data ? (

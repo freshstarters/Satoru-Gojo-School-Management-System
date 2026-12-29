@@ -155,7 +155,7 @@ function WaecCandidateModalBody({
           {canSave ? (
             <Button
               className="px-3 py-1.5 text-xs"
-              disabled={busy}
+              loading={busy}
               onClick={() => void handleSave()}
             >
               {busy ? 'Saving…' : 'Save changes'}

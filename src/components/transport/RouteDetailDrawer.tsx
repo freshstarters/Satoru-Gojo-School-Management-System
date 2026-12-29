@@ -6,6 +6,7 @@ import { Drawer } from '../Drawer.tsx'
 import { EmptyState } from '../EmptyState.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { isApiError } from '../../service/apiClient.ts'
+import { LoadingState } from '../LoadingState.tsx'
 import {
   deleteBusRoute,
   removeBusAssignment,
@@ -88,7 +89,11 @@ export function RouteDetailDrawer({
         onClose={onClose}
       >
         {loading || !detail ? (
-          <EmptyState>{loading ? 'Loading route details…' : 'Select a bus route.'}</EmptyState>
+          loading ? (
+            <LoadingState variant="skeleton" rows={5} label="Loading route details..." />
+          ) : (
+            <EmptyState>Select a bus route.</EmptyState>
+          )
         ) : (
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -189,7 +189,7 @@ function AnnouncementFormModalContent({
           <Button
             variant="primary"
             className="px-3 py-1.5 text-xs"
-            disabled={saving}
+            loading={saving}
             onClick={() => void submit()}
           >
             {saving ? 'Saving...' : scheduleEnabled ? 'Save Schedule' : 'Save Draft'}

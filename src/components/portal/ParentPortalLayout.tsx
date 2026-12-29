@@ -33,6 +33,7 @@ import { ParentOverviewTab } from './ParentOverviewTab.tsx'
 import { ParentTimetableTab } from './ParentTimetableTab.tsx'
 import { ParentTransportTab } from './ParentTransportTab.tsx'
 import { ClearanceBadge } from './portalShared.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 const PORTAL_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -167,7 +168,7 @@ export function ParentPortalLayout() {
         <ConflictBanner />
 
         {loading ? (
-          <p className="text-xs text-sub">Loading your family workspace...</p>
+          <LoadingState variant="card" label="Loading your family workspace..." />
         ) : error ? (
           <ErrorState>{error}</ErrorState>
         ) : childrenList.length === 0 ? (

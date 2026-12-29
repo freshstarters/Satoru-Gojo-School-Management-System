@@ -7,6 +7,7 @@ import {
 import { Badge } from '../Badge.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 export function ParentTransportTab({ studentId }: { studentId: string }) {
   const [data, setData] = useState<PortalChildTransport | null>(null)
@@ -36,7 +37,7 @@ export function ParentTransportTab({ studentId }: { studentId: string }) {
   }, [studentId])
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading bus route details...</p>
+    return <LoadingState variant="card" label="Loading bus route details..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

@@ -16,6 +16,7 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { Drawer } from '../Drawer.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 export function ParentAnnouncementsTab({
   preferences,
@@ -118,7 +119,7 @@ export function ParentAnnouncementsTab({
         {error ? <ErrorState>{error}</ErrorState> : null}
 
         {loading ? (
-          <p className="text-xs text-sub">Loading announcements...</p>
+          <LoadingState variant="skeleton" rows={5} label="Loading announcements..." />
         ) : items.length === 0 ? (
           <EmptyState>No published announcements match your search.</EmptyState>
         ) : (

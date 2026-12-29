@@ -5,6 +5,7 @@ import { Badge, type BadgeTone } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
 import { EmptyState } from '../EmptyState.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 function statusTone(status: string): BadgeTone {
   switch (status) {
@@ -26,6 +27,8 @@ function statusTone(status: string): BadgeTone {
 }
 
 export function AnnouncementInspectorDrawer({
+  open,
+  loading = false,
   announcement,
   canWrite,
   onClose,
@@ -33,6 +36,8 @@ export function AnnouncementInspectorDrawer({
   onPublish,
   onArchive,
 }: {
+  open?: boolean
+  loading?: boolean
   announcement: AnnouncementRecord | null
   canWrite: boolean
   onClose: () => void
@@ -42,11 +47,16 @@ export function AnnouncementInspectorDrawer({
 }) {
   return (
     <Drawer
-      open={Boolean(announcement)}
+      open={open ?? Boolean(announcement)}
       title={announcement?.title ?? 'Announcement'}
       onClose={onClose}
     >
-      {announcement ? (
+      {loading ? (
+        <div className="space-y-4">
+          <LoadingState variant="inline" label="Loading announcement details..." />
+          <LoadingState variant="skeleton" rows={5} label="Loading announcement details..." />
+        </div>
+      ) : announcement ? (
         <div className="space-y-4 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={statusTone(announcement.status)}>{announcement.status}</Badge>

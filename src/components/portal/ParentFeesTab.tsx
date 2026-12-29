@@ -10,6 +10,7 @@ import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { ClearanceBadge, DualMoney } from './portalShared.tsx'
+import { LoadingState } from '../LoadingState.tsx'
 
 export function ParentFeesTab({
   studentId,
@@ -58,7 +59,7 @@ export function ParentFeesTab({
   }
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading tuition and receipts...</p>
+    return <LoadingState variant="card" label="Loading tuition and receipts..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

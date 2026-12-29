@@ -11,6 +11,7 @@ import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { ClearanceBadge, DualMoney } from './portalShared.tsx'
 import { standingTone, waecTone } from './portalBadges.ts'
+import { LoadingState } from '../LoadingState.tsx'
 
 export function ParentOverviewTab({
   studentId,
@@ -48,7 +49,7 @@ export function ParentOverviewTab({
   }, [studentId])
 
   if (loading) {
-    return <p className="text-xs text-sub">Loading overview...</p>
+    return <LoadingState variant="card" label="Loading overview..." />
   }
   if (error) {
     return <ErrorState>{error}</ErrorState>

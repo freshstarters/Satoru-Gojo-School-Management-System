@@ -3,7 +3,7 @@ import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { Drawer } from '../Drawer.tsx'
-import { EmptyState, FieldErrors } from '../EmptyState.tsx'
+import { FieldErrors } from '../EmptyState.tsx'
 import { ArrowRightIcon } from '../Icons.tsx'
 import { Select } from '../Select.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
@@ -18,6 +18,7 @@ import {
   type StudentInvoiceRecord,
 } from '../../service/finance.ts'
 import { formatLrd, formatUsdEquivalent } from '../../utils/money.ts'
+import { LoadingState } from '../LoadingState.tsx'
 
 const LINE_LABELS: Record<string, string> = {
   tuition_lrd: 'Tuition',
@@ -202,7 +203,7 @@ function InvoiceInspectorDrawerContent({
       title={invoice ? `${invoice.invoice_number} · ${invoice.student_name}` : 'Invoice Inspector'}
       onClose={onClose}
     >
-      {loading ? <EmptyState>Loading invoice details...</EmptyState> : null}
+      {loading ? <LoadingState variant="skeleton" rows={6} label="Loading invoice details..." /> : null}
       {error ? <FieldErrors messages={[error]} /> : null}
       {!loading && !error && invoice ? (
         <div className="space-y-4 text-xs">

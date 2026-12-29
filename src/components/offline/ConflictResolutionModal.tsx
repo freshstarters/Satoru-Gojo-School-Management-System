@@ -185,7 +185,7 @@ export function ConflictResolutionModal({
           <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void handleMerge()}>
             Merge Selected
           </Button>
-          <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void handleKeepMine()}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void handleKeepMine()}>
             Keep Mine
           </Button>
         </>

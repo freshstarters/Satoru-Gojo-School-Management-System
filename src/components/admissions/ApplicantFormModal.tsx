@@ -113,7 +113,7 @@ function ApplicantFormModalContent({
           <Button variant="secondary" className="px-4 py-1.5 text-xs" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button variant="primary" className="px-4 py-1.5 text-xs" onClick={handleSubmit} disabled={saving}>
+          <Button variant="primary" className="px-4 py-1.5 text-xs" onClick={handleSubmit} loading={saving}>
             {saving ? 'Adding...' : 'Add Applicant'}
           </Button>
         </>
