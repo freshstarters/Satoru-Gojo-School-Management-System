@@ -537,7 +537,7 @@
 - **Deliverables:**
   - Right-sidebar Gojo chatbot drawer with chat bubbles, typing indicator, auto-scroll, copy button, `"New chat"`, persistent in-session thread, pane suggestion chips, inline SMS draft card, and pinned `Enter`-to-send composer (mirrored in `UI-template/template1.html`).
   - Backend persistent DB connections (`DB_CONN_MAX_AGE`), `GZipMiddleware`, and short-TTL caching for reference data, dashboard, and AI school metadata with automatic write invalidation.
-  - Frontend SWR GET cache + in-flight deduplication (cleared on logout/`401`), sidebar hover/idle chunk preloading, lazy-loaded portal routes, and `0 errors, 0 warnings` lint pass.
+  - Frontend SWR GET cache + in-flight deduplication (cleared on logout/`401`), sidebar hover/idle chunk preloading, lazy-loaded portal routes, reusable animated loading indicators (replacing plain `"Loading..."` text), instant-opening record drawers, a 1-second delayed spinner on form-submission buttons (mirrored in `UI-template/template1.html`), and `0 errors, 0 warnings` lint pass.
 - **Reviewer Checks:**
   - Opening Gojo from the Topbar or any operational pane slides in a full-height right-sidebar chat drawer that retains conversation across pane switches until `"New chat"` is clicked.
   - `npm run lint` exits with `0 errors, 0 warnings` and `npm run build` produces an entry chunk `< 500 kB`.
@@ -650,7 +650,7 @@
 - **SCOPE:** Milestone M7
 - **Deliverables:**
   - Modular `core/models/` package re-exporting all models cleanly from `core/models/__init__.py` with PostgreSQL migrations.
-  - Modular `core/service/` and `core/views/` mounted under `/api/v1/` achieving full functional parity with `/api/demo/v1/` including `?updated_since=` delta sync and `Idempotency-Key` support.
+  - Modular `core/service/` and `core/views/` mounted under `/api/v1/` achieving full functional parity with `/api/demo/v1/` including shared `core/helpers/delta_sync.py` (`?updated_since=` delta sync) and `Idempotency-Key` support.
   - Ensure all foreign keys enforce same-tenant ownership inside `TenantScopedModel.clean()` and serializers.
 - **Reviewer Checks:**
   - `python manage.py makemigrations --check --dry-run` passes with zero unmigrated changes.
@@ -753,6 +753,21 @@
 - **Reviewer Checks:**
   - After one seed run, the fees screen shows an unpaid invoice and a pending mobile-money row.
   - A second run leaves pending-transaction and invoice counts unchanged.
+
+### S8.5 — Assessments Studio (Assignments, Quizzes, Tests & Exams) with Gojo AI (`demo` + `core` + Frontend)
+- **Goal:** Give teachers, Vice Principal for Instruction, and Principals an Assessments Studio to author, AI-generate (via Gojo AI), manage, and export printable Assignments, Quizzes, Tests, and Exams with rubrics and teacher answer keys.
+- **Repos:** Backend (`demo`, `core`), Frontend
+- **PRD Acceptance:** AC-60, AC-61, AC-79
+- **SCOPE:** Milestone M8
+- **Deliverables:**
+  - Models (`Assessment`, `AssessmentQuestion`): type (`ASSIGNMENT`, `QUIZ`, `TEST`, `EXAM`), title, subject, grade_level, department (optional for Grades 10–12), marking_period, duration_minutes, total_points, instructions, status (`DRAFT`, `PUBLISHED`, `ARCHIVED`), ordered questions (`MCQ`, `SHORT_ANSWER`, `ESSAY`, `TRUE_FALSE`), choices, correct_answer, rubric_notes, points.
+  - Gojo AI generation action (`generate_assessment`) in `ai_context_service.py` (fail-closed when `AI_API_KEY` is unset) generating structured Liberia MoE-aligned questions, distractors, and answer keys from topic/grade/difficulty/count parameters.
+  - Printable WeasyPrint PDF export endpoints for both Student Worksheet (answers hidden) and Teacher Answer Key + Rubric.
+  - Frontend Assessments Studio tab inside `GradesScreen` (or `ClassesScreen`) with assessment builder, Gojo AI Question Generator modal/drawer, preview, and PDF export.
+- **Reviewer Checks:**
+  - Teachers can only author/generate assessments for their assigned subjects/classes; Principal and VP Instruction have school-wide access; Parents/Students receive `403` on teacher answer keys.
+  - Gojo AI generation fails closed (`503`) when `AI_API_KEY` is unset and logs metadata-only `AuditEvent` records.
+  - Student PDF omits answers and rubrics; Teacher Key PDF includes both.
 
 ---
 

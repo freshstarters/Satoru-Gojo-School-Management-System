@@ -51,6 +51,7 @@ The platform is delivered in a **unified 9-sprint roadmap** split into two major
 | Full PWA Offline-First Mode (Service Worker + IndexedDB Cache + Outbox + Conflict UI) | Included (S6) | Delta sync endpoints in `core` (S7) | AC-63–AC-67 |
 | Live Lonestar Cell MTN MoMo & Orange Money Liberia Checkout + Webhooks | Deferred to S8 | Included for both `demo` & `core` (S8) | AC-48 |
 | Bulk CSV/Excel Imports (Students, Grades, Fee Schedules) | Deferred to S8 | Included for both `demo` & `core` (S8) | AC-68 |
+| Assessments Studio (Assignments, Quizzes, Tests & Exams) with Gojo AI Generator | Deferred to S8 | Included for both `demo` & `core` (S8) | AC-79 |
 | Encrypted PostgreSQL Backups, Observability, Load & Offline QA | Baseline S1 | Full Production Hardening (S9) | Section 7 |
 
 ---

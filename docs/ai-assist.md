@@ -52,6 +52,14 @@ Every `POST /api/demo/v1/ai/assist/` request records an immutable `AuditEvent` (
 
 ## Frontend Surfaces (`gojo-school-mgt-sys`)
 
-- **Topbar & Pane Gojo Buttons (`GojoAiButton.tsx`, `Topbar.tsx`)**: icon-only Gojo triggers in the Topbar and across operational panes open the right-sidebar Gojo chat drawer pre-seeded with the active `pane` and contextual quick prompts.
-- **Gojo Right-Sidebar Chat Drawer (`AiAssistModal.tsx`)**: full-height frosted right-sidebar drawer (`min(100%, 30rem)`) with distinct user/Gojo chat bubbles, animated thinking indicator, auto-scroll, per-message Copy action, `"New chat"` button, persistent in-session conversation across pane switches, role-filtered actions, pane-contextual suggestions, SMS-concise notice drafting with live `160/153`-character segment counting, `Open in Announcements` handoff for Principal and Registrar, and a pinned `Enter`-to-send composer.
-- **Dashboard Gojo Query Bar (`DashboardScreen.tsx`)**: single-shot query input and `Briefing` shortcut inside the Campus Tasks & MoE Alerts card with a `Continue in Modal` handoff and a non-crashing `Gojo is not configured` banner when `503` is returned.
+- **Topbar & Pane Gojo Buttons (`GojoAiButton.tsx`, `Topbar.tsx`)**: icon-only Gojo triggers in the Topbar and across operational panes open the right-sidebar Gojo chat drawer automatically scoped to the active `pane` route, preserving the in-session thread and any in-progress SMS draft across pane switches.
+- **Gojo Right-Sidebar Chat Drawer (`AiAssistModal.tsx`)**: full-height frosted right-sidebar drawer (`min(100%, 30rem)`) with distinct user/Gojo chat bubbles, animated thinking indicator, auto-scroll, per-message Copy action, `"New chat"` button, active-pane badge, persistent in-session conversation across pane switches, role-filtered actions (preserved mid-thread/draft), inline pane-contextual suggestions (shown both in empty state and after the latest assistant bubble), SMS-concise notice drafting with live `160/153`-character segment counting (kept visible whenever a draft is present), `Open in Announcements` handoff for Principal and Registrar, and a pinned `Enter`-to-send composer.
+- **Dashboard Gojo Query Bar (`DashboardScreen.tsx`)**: single-shot query input and `Briefing` shortcut inside the Campus Tasks & MoE Alerts card with a `Continue in Gojo` handoff (deduplicating identical consecutive handoffs and appending to any existing thread) and a non-crashing `Gojo is not configured` banner when `503` is returned.
+
+## Caching & Invalidation
+
+Short-TTL server caching in `demo/helpers/cache_utils.py` caches reference metadata (`get_or_set_ref`), dashboard payloads (`get_or_set_dashboard`), and Gojo school metadata (`get_or_set_ai_meta` for campuses, divisions, and the leadership directory). Signal handlers in `demo/signals.py` automatically invalidate:
+
+- Dashboard caches on domain model writes (`DASHBOARD_MODELS`).
+- Reference, dashboard, and AI metadata caches on reference model writes (`SchoolConfig`, `Campus`, `Division`, `AcademicYear`, `GradeLevel`, `Department`).
+- AI leadership metadata and dashboard caches on `StaffProfile` writes (`invalidate_ai_meta_cache()`).
