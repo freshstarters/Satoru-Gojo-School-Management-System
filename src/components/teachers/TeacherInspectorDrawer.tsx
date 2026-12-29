@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useAuth } from '../../auth/useAuth.ts'
+import { usePreferences } from '../../hooks/usePreferences.ts'
+import { useSchoolProfile } from '../../school/school-profile.ts'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
@@ -7,6 +11,8 @@ import { Subtabs } from '../Subtabs.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import { PortalAccountBlock } from '../account/PortalAccountBlock.tsx'
+import { MyPayslipsCard } from './MyPayslipsCard.tsx'
+import { formatLrd, formatUsdEquivalent } from '../../utils/money.ts'
 import {
   deactivateTeacher,
   reactivateTeacher,
@@ -66,6 +72,12 @@ export function TeacherInspectorDrawer({
   onClose: () => void
   onSaved: () => void
 }) {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const preferences = usePreferences()
+  const profile = useSchoolProfile()
+  const fxRate = profile.lrdPerUsd ?? 192
+  const isSelf = Boolean(user && staff.user_id && user.id === staff.user_id)
   const [fullName, setFullName] = useState(staff.full_name)
   const [role, setRole] = useState(staff.role)
   const [jobTitle, setJobTitle] = useState(staff.job_title)
@@ -304,6 +316,68 @@ export function TeacherInspectorDrawer({
                 </ul>
               )}
             </div>
+            <div>
+              <div className="mb-2 text-[11px] font-semibold uppercase text-sub">Linked Wards</div>
+              {(staff.linked_wards ?? []).length === 0 ? (
+                <p className="text-xs text-sub">No linked Teacher&apos;s Wards.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {(staff.linked_wards ?? []).map((ward) => (
+                    <li
+                      key={ward.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border crm-border px-3 py-2"
+                    >
+                      <div>
+                        <div className="font-medium text-main">{ward.student_name}</div>
+                        <div className="text-[11px] text-sub">
+                          {ward.student_code}
+                          {ward.monthly_installment_lrd != null
+                            ? ` · ${formatLrd(ward.monthly_installment_lrd)} / mo`
+                            : ''}
+                        </div>
+                      </div>
+                      <Badge
+                        tone={
+                          ward.status === 'ACTIVE'
+                            ? 'success'
+                            : ward.status === 'STAFF_INACTIVE_REVIEW'
+                              ? 'warn'
+                              : 'neutral'
+                        }
+                      >
+                        {ward.status_label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {staff.ward_deduction_summary &&
+              staff.ward_deduction_summary.has_compensation ? (
+                <div className="mt-2 rounded-lg border crm-border p-2.5 space-y-1">
+                  <div className="flex justify-between text-[11px] text-sub num-tabular">
+                    <span>
+                      Monthly Deduction:{' '}
+                      {formatLrd(staff.ward_deduction_summary.current_monthly_deduction_lrd)}
+                    </span>
+                    <span>
+                      Cap: {formatLrd(staff.ward_deduction_summary.max_monthly_deduction_lrd)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        staff.ward_deduction_summary.usage_pct >= 90
+                          ? 'bg-amber-500'
+                          : 'bg-blue-600'
+                      }`}
+                      style={{
+                        width: `${Math.min(100, staff.ward_deduction_summary.usage_pct)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
             <p className="text-xs text-sub">Assignments are managed in Classes &amp; Timetable.</p>
           </div>
         ) : null}
@@ -330,6 +404,73 @@ export function TeacherInspectorDrawer({
               }}
               onSaved={onSaved}
             />
+            {staff.compensation ? (
+              <div className="rounded-lg border crm-border p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-semibold uppercase text-sub">
+                    Compensation Summary
+                  </div>
+                  <Button
+                    variant="plain"
+                    className="text-[11px]"
+                    onClick={() => {
+                      onClose()
+                      navigate('/fees?tab=payroll')
+                    }}
+                  >
+                    Manage Payroll
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs num-tabular">
+                  <div>
+                    <div className="text-[11px] text-sub">Base Salary</div>
+                    <div className="font-semibold text-main">
+                      {formatLrd(staff.compensation.base_salary_lrd)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-sub">Allowances</div>
+                    <div className="text-main">
+                      {formatLrd(staff.compensation.allowances_lrd)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-sub">LRA / NASSCORP</div>
+                    <div className="text-main">
+                      {formatLrd(
+                        staff.compensation.flat_lra_tax_lrd +
+                          staff.compensation.flat_nasscorp_lrd,
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-sub">Est. Net Pay</div>
+                    <div className="font-semibold text-main">
+                      {formatLrd(staff.compensation.estimated_net_pay_lrd)}
+                      {preferences.showUsd ? (
+                        <div className="text-[10px] font-normal text-sub">
+                          {formatUsdEquivalent(staff.compensation.estimated_net_pay_lrd, fxRate)}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 border-t crm-border pt-2 text-[11px] text-sub">
+                  <span>
+                    Method: {staff.compensation.payment_method_label || 'Not specified'}
+                    {staff.compensation.account_reference
+                      ? ` · ${staff.compensation.account_reference}`
+                      : ''}
+                  </span>
+                  {staff.compensation.effective_date ? (
+                    <span className="num-tabular">
+                      Effective {staff.compensation.effective_date}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {isSelf ? <MyPayslipsCard showUsd={preferences.showUsd} /> : null}
             {canEdit ? (
               <div className="flex flex-wrap gap-2">
                 {employmentStatus === 'inactive' ? (

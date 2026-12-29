@@ -117,7 +117,7 @@ function InvoiceInspectorDrawerContent({
       .then((row) => {
         if (cancelled) return
         setInvoice(row)
-        setDiscount(String(row.discount_lrd ?? 0))
+        setDiscount(String(row.manual_discount_lrd ?? row.discount_lrd ?? 0))
         setDiscountReason(row.discount_reason || '')
         setDueDate(row.due_date || '')
         setOverrideStatus(row.exam_clearance)
@@ -220,7 +220,22 @@ function InvoiceInspectorDrawerContent({
             <Badge tone={invoiceTone(invoice.status)}>{invoice.status_label}</Badge>
             <Badge tone={clearanceTone(invoice.exam_clearance)}>
               {invoice.exam_clearance_detail.status_label}
+              {invoice.is_staff_ward_protected ? ' (Staff-Backed)' : ''}
             </Badge>
+            {invoice.staff_ward ? (
+              <Badge
+                tone={
+                  invoice.staff_ward.status === 'STAFF_INACTIVE_REVIEW' ? 'warn' : 'info'
+                }
+              >
+                Teacher&apos;s Ward
+              </Badge>
+            ) : null}
+            {(invoice.scholarships ?? []).map((sch) => (
+              <Badge key={sch.id} tone="success">
+                {sch.program_name}
+              </Badge>
+            ))}
             {invoice.session_label ? <Badge tone="neutral">{invoice.session_label}</Badge> : null}
           </div>
           <p className="text-sub">

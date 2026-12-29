@@ -8,7 +8,9 @@ import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { BatchInvoiceModal } from '../components/finance/BatchInvoiceModal.tsx'
 import { FeeScheduleModal, type DivisionOption } from '../components/finance/FeeScheduleModal.tsx'
 import { InvoiceInspectorDrawer } from '../components/finance/InvoiceInspectorDrawer.tsx'
+import { PayrollTab } from '../components/finance/PayrollTab.tsx'
 import { RecordPaymentModal } from '../components/finance/RecordPaymentModal.tsx'
+import { ScholarshipsWardsTab } from '../components/finance/ScholarshipsWardsTab.tsx'
 import { VoidReceiptModal } from '../components/finance/VoidReceiptModal.tsx'
 import { Select } from '../components/Select.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
@@ -50,7 +52,12 @@ export function FeesScreen() {
 
   const rawSubtab = searchParams.get('tab') || 'invoices'
   const subtab =
-    rawSubtab === 'schedule' || rawSubtab === 'ledger' ? rawSubtab : 'invoices'
+    rawSubtab === 'schedule' ||
+    rawSubtab === 'ledger' ||
+    rawSubtab === 'scholarships' ||
+    rawSubtab === 'payroll'
+      ? rawSubtab
+      : 'invoices'
 
   const studentDeepLink = searchParams.get('student') || ''
   const invoiceDeepLink = searchParams.get('invoice') || ''
@@ -262,9 +269,11 @@ export function FeesScreen() {
     const base = [
       { id: 'invoices', label: 'Student Invoices' },
       { id: 'schedule', label: 'Fee Schedule' },
+      { id: 'scholarships', label: 'Scholarships & Wards' },
     ]
     if (!financialMasked) {
       base.push({ id: 'ledger', label: 'Payment Ledger' })
+      base.push({ id: 'payroll', label: 'Payroll' })
     }
     return base
   }, [financialMasked])
@@ -750,6 +759,26 @@ export function FeesScreen() {
             </div>
           )}
         </Card>
+      ) : null}
+
+      {subtab === 'scholarships' ? (
+        <ScholarshipsWardsTab
+          academicYearId={academicYearId}
+          fxRate={fxRate}
+          showUsd={preferences.showUsd}
+          search={search}
+          onChanged={loadData}
+        />
+      ) : null}
+
+      {subtab === 'payroll' && !financialMasked ? (
+        <PayrollTab
+          campuses={campuses}
+          fxRate={fxRate}
+          showUsd={preferences.showUsd}
+          search={search}
+          onChanged={loadData}
+        />
       ) : null}
 
       <InvoiceInspectorDrawer

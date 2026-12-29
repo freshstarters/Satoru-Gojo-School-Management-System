@@ -1182,6 +1182,22 @@ function StudentInspectorDrawer({
           <span className="text-xs font-medium text-sub">{student.student_code}</span>
           {student.division ? <Badge tone="info">{student.division}</Badge> : null}
           <Badge tone={statusTone(student.status)}>{student.status_label}</Badge>
+          {(student.scholarships ?? []).map((sch) => (
+            <Badge key={sch.id} tone="success">
+              {sch.program_name}
+            </Badge>
+          ))}
+          {student.staff_ward ? (
+            <Badge
+              tone={
+                student.staff_ward.status === 'STAFF_INACTIVE_REVIEW' ? 'warn' : 'info'
+              }
+            >
+              {student.staff_ward.status === 'STAFF_INACTIVE_REVIEW'
+                ? 'Ward Review Needed'
+                : "Teacher's Ward"}
+            </Badge>
+          ) : null}
           {(student.overdue_loans_count ?? 0) > 0 ||
           studentLoans.some((loan) => loan.status === 'OVERDUE') ? (
             <button type="button" onClick={() => onTab('library')}>
