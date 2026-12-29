@@ -77,6 +77,22 @@ const PANE_SUGGESTIONS: Record<string, string[]> = {
   ],
 }
 
+const PANE_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
+  students: 'Students',
+  admissions: 'Admissions',
+  fees: 'Tuition & Fees',
+  classes: 'Classes',
+  attendance: 'Attendance',
+  grades: 'Grades & WAEC',
+  teachers: 'Teachers',
+  parents: 'Parents',
+  library: 'Library',
+  transport: 'Transport',
+  announcements: 'Announcements',
+  settings: 'Settings',
+}
+
 const MAX_FOLLOW_UPS = 3
 
 type ChatEntry = AiChatMessage & {
@@ -86,10 +102,12 @@ type ChatEntry = AiChatMessage & {
 
 export function AiAssistModal({
   open,
+  currentPane = 'dashboard',
   seed,
   onClose,
 }: {
   open: boolean
+  currentPane?: string
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
@@ -98,6 +116,7 @@ export function AiAssistModal({
     <GojoChatSidebar
       key={user?.id ?? 'anon'}
       open={open}
+      currentPane={currentPane}
       seed={seed}
       onClose={onClose}
     />
@@ -106,10 +125,12 @@ export function AiAssistModal({
 
 function GojoChatSidebar({
   open,
+  currentPane = 'dashboard',
   seed,
   onClose,
 }: {
   open: boolean
+  currentPane?: string
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
@@ -120,7 +141,7 @@ function GojoChatSidebar({
 
   const [status, setStatus] = useState<AiAssistStatus | null>(null)
   const [actionType, setActionType] = useState<AiActionType>('custom_query')
-  const [activePane, setActivePane] = useState<string>('dashboard')
+  const [activePane, setActivePane] = useState<string>(currentPane)
   const [prompt, setPrompt] = useState('')
   const [smsMode, setSmsMode] = useState(true)
   const [thread, setThread] = useState<ChatEntry[]>([])
@@ -129,22 +150,44 @@ function GojoChatSidebar({
   const [unconfiguredDetail, setUnconfiguredDetail] = useState('')
   const [errorDetail, setErrorDetail] = useState('')
   const [appliedSeed, setAppliedSeed] = useState<AiModalSeed | null>(null)
+  const [wasOpen, setWasOpen] = useState(false)
+  const [seedCounter, setSeedCounter] = useState(0)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const statusLoadedRef = useRef(false)
 
-  // Synchronize incoming seed when opened from a specific pane or dashboard handoff
+  // Sync activePane to the current route when opened from Topbar, and handle pane/dashboard seeds
+  if (open && !wasOpen) {
+    setWasOpen(true)
+    const nextPane = seed?.pane ?? currentPane
+    if (nextPane && nextPane !== activePane) {
+      setActivePane(nextPane)
+    }
+    setErrorDetail('')
+  } else if (!open && wasOpen) {
+    setWasOpen(false)
+  }
+
   if (seed && seed !== appliedSeed) {
     setAppliedSeed(seed)
-    setActivePane(seed.pane ?? 'dashboard')
-    setActionType(seed.actionType)
+    setActivePane(seed.pane ?? currentPane)
     setErrorDetail('')
+    const hasActiveContext = thread.length > 0 || Boolean(draftText.trim())
+    if (!hasActiveContext || seed.actionType !== 'custom_query') {
+      setActionType(seed.actionType)
+    }
     if (seed.answer) {
-      setThread([
-        { id: `seed-u-${seed.prompt.length}`, role: 'user', content: seed.prompt },
-        { id: `seed-a-${seed.answer.length}`, role: 'assistant', content: seed.answer },
-      ])
+      const lastAssistant = [...thread].reverse().find((item) => item.role === 'assistant')
+      if (lastAssistant?.content !== seed.answer) {
+        const nextId = seedCounter + 1
+        setSeedCounter(nextId)
+        setThread((prev) => [
+          ...prev,
+          { id: `seed-u-${nextId}`, role: 'user', content: seed.prompt },
+          { id: `seed-a-${nextId}`, role: 'assistant', content: seed.answer ?? '' },
+        ])
+      }
       if (seed.actionType === 'draft_parent_notice') {
         setDraftText(seed.answer)
       }
@@ -211,6 +254,7 @@ function GojoChatSidebar({
   const hasConversation = thread.length > 0
   const followUpCapReached = hasConversation && followUpsUsed >= MAX_FOLLOW_UPS
   const suggestions = PANE_SUGGESTIONS[activePane] ?? PANE_SUGGESTIONS.dashboard
+  const activePaneLabel = PANE_LABELS[activePane] ?? 'Dashboard'
 
   function handleActionChange(nextAction: AiActionType) {
     setActionType(nextAction)
@@ -347,7 +391,7 @@ function GojoChatSidebar({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {hasConversation ? (
+            {hasConversation || draftText ? (
               <Button variant="secondary" className="px-2.5 py-1 text-[11px]" onClick={handleNewChat}>
                 New chat
               </Button>
@@ -363,12 +407,17 @@ function GojoChatSidebar({
 
         {/* Mode & Options Bar */}
         <div className="shrink-0 space-y-2 border-b crm-border px-4 py-2.5 text-xs">
-          <Select
-            ariaLabel="Gojo mode"
-            value={effectiveAction}
-            options={allowedActions.map((item) => ({ value: item, label: ACTION_LABELS[item] }))}
-            onChange={(value) => handleActionChange(value as AiActionType)}
-          />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Select
+                ariaLabel="Gojo mode"
+                value={effectiveAction}
+                options={allowedActions.map((item) => ({ value: item, label: ACTION_LABELS[item] }))}
+                onChange={(value) => handleActionChange(value as AiActionType)}
+              />
+            </div>
+            <Badge tone="neutral">{activePaneLabel}</Badge>
+          </div>
           {effectiveAction === 'draft_parent_notice' ? (
             <label className="crm-checkbox w-full justify-between rounded-lg p-2 crm-subtle">
               <span className="text-[11px] font-medium text-main">SMS-concise (160/153-char segments)</span>
@@ -480,7 +529,27 @@ function GojoChatSidebar({
             </div>
           ) : null}
 
-          {effectiveAction === 'draft_parent_notice' && draftText ? (
+          {hasConversation && !busy && !followUpCapReached ? (
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-sub">
+                Suggested for {activePaneLabel}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    className="btn-secondary px-2.5 py-1 text-left text-[11px] leading-snug"
+                    onClick={() => void handleSubmit(suggestion, 'custom_query')}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {draftText ? (
             <div className="space-y-2 rounded-xl border crm-border p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-main">Editable Parent Notice Draft</span>

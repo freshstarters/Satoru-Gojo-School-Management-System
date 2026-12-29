@@ -415,7 +415,7 @@ export function DashboardScreen() {
                         })
                       }
                     >
-                      Continue in Modal
+                      Continue in Gojo
                     </Button>
                   </div>
                 </div>

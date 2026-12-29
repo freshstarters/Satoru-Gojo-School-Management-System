@@ -229,12 +229,14 @@ export function revalidateGetInBackground(
   path: string,
   previousData: unknown,
   fetcher: () => Promise<{ data: unknown; syncTimestamp: string | null }>,
+  onUpdated?: (data: unknown) => void,
 ) {
   if (!activeUser || isOfflineNow()) return
   const resource = resourceForPath(path)
   void fetcher()
     .then(async (result) => {
       await persistGetResponse(path, result.data, result.syncTimestamp)
+      onUpdated?.(result.data)
       let changed = false
       try {
         changed = JSON.stringify(previousData) !== JSON.stringify(result.data)

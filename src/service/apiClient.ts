@@ -112,10 +112,12 @@ let refreshTask: Promise<SessionPayload | null> | null = null
 
 const responseCache = new Map<string, { data: unknown; expiresAt: number }>()
 const inflightGets = new Map<string, Promise<unknown>>()
+const inflightRevalidations = new Map<string, Promise<{ data: unknown; syncTimestamp: string | null }>>()
 
 export function clearApiCache() {
   responseCache.clear()
   inflightGets.clear()
+  inflightRevalidations.clear()
   resetNetworkSyncState()
 }
 
@@ -231,10 +233,29 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     if (idbCached.hit) {
       if (idbCached.syncTimestamp) notifySynced(idbCached.syncTimestamp)
-      revalidateGetInBackground(path, idbCached.data, async () => {
-        const res = await fetchRaw(path, { ...options, method: 'GET' })
-        return { data: res.data, syncTimestamp: res.syncTimestamp }
-      })
+      if (cacheKey && ttl > 0) {
+        responseCache.set(cacheKey, { data: idbCached.data, expiresAt: Date.now() + ttl })
+      }
+      revalidateGetInBackground(
+        path,
+        idbCached.data,
+        () => {
+          const existingReval = cacheKey ? inflightRevalidations.get(cacheKey) : undefined
+          if (existingReval) return existingReval
+          const revalTask = fetchRaw(path, { ...options, method: 'GET' })
+            .then((res) => ({ data: res.data, syncTimestamp: res.syncTimestamp }))
+            .finally(() => {
+              if (cacheKey) inflightRevalidations.delete(cacheKey)
+            })
+          if (cacheKey) inflightRevalidations.set(cacheKey, revalTask)
+          return revalTask
+        },
+        (freshData) => {
+          if (cacheKey && ttl > 0 && freshData !== null && freshData !== undefined) {
+            responseCache.set(cacheKey, { data: freshData, expiresAt: Date.now() + ttl })
+          }
+        },
+      )
       return idbCached.data as T
     }
   }

@@ -597,6 +597,7 @@ export function Topbar({
       </div>
       <AiAssistModal
         open={aiOpen}
+        currentPane={pane?.id ?? 'dashboard'}
         seed={aiSeed}
         onClose={() => {
           setAiOpen(false)
