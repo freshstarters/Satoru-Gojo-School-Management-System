@@ -9,6 +9,7 @@ import { Card } from '../components/Card.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Subtabs } from '../components/Subtabs.tsx'
+import { MyPayslipsCard } from '../components/teachers/MyPayslipsCard.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
 import { canSeeAi, canSeeAudit, roleLabel } from '../navigation.ts'
 import { runAiAssist, type AiActionType } from '../service/ai.ts'
@@ -604,6 +605,7 @@ export function DashboardScreen() {
           </div>
         </Card>
       </div>
+      <MyPayslipsCard showUsd={preferences.showUsd} />
     </div>
   )
 }
