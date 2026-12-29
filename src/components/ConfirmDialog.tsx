@@ -35,7 +35,7 @@ export function ConfirmDialog({
             variant={destructive ? 'danger' : 'primary'}
             className="px-3 py-1.5 text-xs"
             onClick={onConfirm}
-            disabled={busy}
+            loading={busy}
           >
             {confirmLabel}
           </Button>

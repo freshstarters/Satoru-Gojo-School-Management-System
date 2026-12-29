@@ -1652,3 +1652,60 @@ body,
 #root {
   height: 100%;
 }
+
+/* Loading Indicators (Spinner & Skeleton) */
+@keyframes crmSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes crmShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+.crm-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border-style: solid;
+  border-color: currentColor;
+  border-right-color: transparent;
+  animation: crmSpin 0.72s linear infinite;
+}
+.crm-spinner-sm {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-width: 2px;
+}
+.crm-spinner-md {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-width: 2px;
+}
+.crm-spinner-lg {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-width: 2.5px;
+}
+.crm-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle) 25%,
+    var(--bg-hover) 50%,
+    var(--bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: crmShimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-spinner {
+    animation-duration: 1.8s;
+  }
+  .crm-skeleton {
+    animation: none;
+  }
+}
