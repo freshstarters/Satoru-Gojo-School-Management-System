@@ -16,6 +16,7 @@ export type SchoolSettings = {
   sem1_clearance_threshold_pct: string
   sem2_clearance_threshold_pct: string
   conditional_clearance_threshold_pct: string
+  fx_override_tolerance_pct?: string
   updated_at: string
 }
 

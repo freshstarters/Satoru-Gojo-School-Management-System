@@ -144,8 +144,8 @@ export function SettingsScreen() {
               onReload={load}
             />
           ) : null}
-          {tab === 'grading' ? <GradingSection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
-          {tab === 'currency' ? <CurrencySection settings={settings} canEdit={rules} onSettings={setSettings} /> : null}
+          {tab === 'grading' ? <GradingSection settings={settings} canEdit={principal} onSettings={setSettings} /> : null}
+          {tab === 'currency' ? <CurrencySection settings={settings} canEdit={rules} isPrincipal={principal} onSettings={setSettings} /> : null}
           {tab === 'health' && health ? <HealthSection health={health} /> : null}
         </>
       ) : null}
@@ -882,15 +882,18 @@ function GradingSection({
 function CurrencySection({
   settings,
   canEdit,
+  isPrincipal,
   onSettings,
 }: {
   settings: SchoolSettings
   canEdit: boolean
+  isPrincipal: boolean
   onSettings: (settings: SchoolSettings) => void
 }) {
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const [rate, setRateInput] = useState(settings.lrd_per_usd)
+  const [fxTolerance, setFxTolerance] = useState(settings.fx_override_tolerance_pct ?? '15.00')
   const [holdBlocks, setHoldBlocks] = useState(Boolean(settings.hold_blocks_portal_report_card))
   const [sem1Pct, setSem1Pct] = useState(settings.sem1_clearance_threshold_pct ?? '50.00')
   const [sem2Pct, setSem2Pct] = useState(settings.sem2_clearance_threshold_pct ?? '100.00')
@@ -904,18 +907,25 @@ function CurrencySection({
     setBusy(true)
     setError('')
     try {
-      const saved = await saveSettings({
+      const payload: Partial<SchoolSettings> = {
         lrd_per_usd: rate,
         hold_blocks_portal_report_card: holdBlocks,
         sem1_clearance_threshold_pct: sem1Pct,
         sem2_clearance_threshold_pct: sem2Pct,
         conditional_clearance_threshold_pct: condPct,
-      })
+      }
+      if (isPrincipal) {
+        payload.fx_override_tolerance_pct = fxTolerance
+      }
+      const saved = await saveSettings(payload)
       onSettings(saved)
       setHoldBlocks(Boolean(saved.hold_blocks_portal_report_card))
       setSem1Pct(saved.sem1_clearance_threshold_pct)
       setSem2Pct(saved.sem2_clearance_threshold_pct)
       setCondPct(saved.conditional_clearance_threshold_pct)
+      if (saved.fx_override_tolerance_pct != null) {
+        setFxTolerance(saved.fx_override_tolerance_pct)
+      }
       const next = Number(saved.lrd_per_usd)
       if (Number.isFinite(next) && next > 0) profile.setRate(next)
       pushToast(`Updated FX & exam clearance settings (1 USD = ${saved.lrd_per_usd} LRD).`, 'success')
@@ -950,6 +960,21 @@ function CurrencySection({
           value={rate}
           disabled={!canEdit}
           onChange={(event) => setRateInput(event.target.value)}
+        />
+      </label>
+      <label className="block text-xs">
+        <span className="mb-1 block font-medium text-body">
+          USD FX override tolerance band (%){isPrincipal ? '' : ' — Principal only'}
+        </span>
+        <input
+          className="crm-input num-tabular w-full px-3 py-2"
+          type="number"
+          min="0"
+          max="100"
+          step="0.5"
+          value={fxTolerance}
+          disabled={!isPrincipal}
+          onChange={(event) => setFxTolerance(event.target.value)}
         />
       </label>
       <label className="crm-switch justify-between p-2.5 text-xs">

@@ -75,6 +75,21 @@ export type PaymentReceiptRecord = {
   created_at: string
 }
 
+export type CreditEventRecord = {
+  id: string
+  kind: 'carry_forward' | 'refund'
+  kind_label: string
+  amount_lrd: number
+  source_invoice_id: string
+  source_invoice_number: string
+  target_invoice_id: string | null
+  target_invoice_number: string | null
+  refund_method: string
+  notes: string
+  recorded_by_name: string
+  created_at: string
+}
+
 export type StudentInvoiceRecord = {
   id: string
   invoice_number: string
@@ -98,6 +113,7 @@ export type StudentInvoiceRecord = {
   discount_reason: string
   net_total_lrd: number | null
   paid_lrd: number | null
+  credit_applied_lrd?: number | null
   balance_lrd: number | null
   credit_lrd: number | null
   payment_progress_pct: number
@@ -108,6 +124,7 @@ export type StudentInvoiceRecord = {
   exam_clearance: 'cleared' | 'conditional' | 'hold'
   exam_clearance_detail: ExamClearanceDetail
   receipts?: PaymentReceiptRecord[]
+  credit_events?: CreditEventRecord[]
   created_at: string
   updated_at: string
 }
@@ -117,6 +134,9 @@ export type InvoiceSummary = {
   total_billed_lrd: number | null
   total_collected_lrd: number | null
   total_outstanding_lrd: number | null
+  total_waived_lrd?: number | null
+  total_credit_lrd?: number | null
+  total_refunded_lrd?: number | null
   cleared_count: number
   total_students_count: number
 }
@@ -126,16 +146,28 @@ export type InvoiceListResponse = {
   academic_year_label: string
   lrd_per_usd: number
   can_write: boolean
+  can_void?: boolean
   financial_masked: boolean
   summary: InvoiceSummary
   count: number
+  page?: number
+  page_size?: number
+  total_pages?: number
+  has_next?: boolean
+  has_previous?: boolean
   results: StudentInvoiceRecord[]
 }
 
 export type PaymentListResponse = {
   academic_year_id: string
   can_write: boolean
+  can_void?: boolean
   count: number
+  page?: number
+  page_size?: number
+  total_pages?: number
+  has_next?: boolean
+  has_previous?: boolean
   results: PaymentReceiptRecord[]
 }
 
@@ -222,6 +254,8 @@ export function fetchInvoices(params: {
   status?: string
   clearance?: string
   q?: string
+  page?: number
+  page_size?: number
 } = {}) {
   const q = new URLSearchParams()
   if (params.academic_year_id) q.set('academic_year_id', params.academic_year_id)
@@ -231,8 +265,28 @@ export function fetchInvoices(params: {
   if (params.status) q.set('status', params.status)
   if (params.clearance) q.set('clearance', params.clearance)
   if (params.q) q.set('q', params.q)
+  if (params.page) q.set('page', String(params.page))
+  if (params.page_size) q.set('page_size', String(params.page_size))
   const suffix = q.toString() ? `?${q.toString()}` : ''
   return apiRequest<InvoiceListResponse>(`/fees/invoices/${suffix}`)
+}
+
+export function applyOrRefundCredit(
+  invoiceId: string,
+  body: {
+    kind: 'carry_forward' | 'refund'
+    amount_lrd: string | number
+    target_invoice_id?: string
+    refund_method?: string
+    notes?: string
+  },
+  idempotencyKey = key(),
+) {
+  return apiRequest<CreditEventRecord>(`/fees/invoices/${invoiceId}/credit/`, {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
 }
 
 export function fetchInvoiceDetail(id: string) {
@@ -284,6 +338,8 @@ export function fetchPayments(params: {
   method?: string
   currency?: string
   q?: string
+  page?: number
+  page_size?: number
 } = {}) {
   const q = new URLSearchParams()
   if (params.academic_year_id) q.set('academic_year_id', params.academic_year_id)
@@ -291,6 +347,8 @@ export function fetchPayments(params: {
   if (params.method) q.set('method', params.method)
   if (params.currency) q.set('currency', params.currency)
   if (params.q) q.set('q', params.q)
+  if (params.page) q.set('page', String(params.page))
+  if (params.page_size) q.set('page_size', String(params.page_size))
   const suffix = q.toString() ? `?${q.toString()}` : ''
   return apiRequest<PaymentListResponse>(`/fees/payments/${suffix}`)
 }

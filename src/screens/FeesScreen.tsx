@@ -68,11 +68,18 @@ export function FeesScreen() {
   const [academicYearLabel, setAcademicYearLabel] = useState('')
   const [fxRate, setFxRate] = useState(profile.lrdPerUsd ?? 192)
   const [canWrite, setCanWrite] = useState(false)
+  const [canVoid, setCanVoid] = useState(false)
   const [financialMasked, setFinancialMasked] = useState(false)
   const [summary, setSummary] = useState<InvoiceSummary | null>(null)
   const [invoices, setInvoices] = useState<StudentInvoiceRecord[]>([])
+  const [invoicePage, setInvoicePage] = useState(1)
+  const [invoiceTotalPages, setInvoiceTotalPages] = useState(1)
+  const [invoiceCount, setInvoiceCount] = useState(0)
   const [schedules, setSchedules] = useState<FeeScheduleRecord[]>([])
   const [payments, setPayments] = useState<PaymentReceiptRecord[]>([])
+  const [paymentPage, setPaymentPage] = useState(1)
+  const [paymentTotalPages, setPaymentTotalPages] = useState(1)
+  const [paymentCount, setPaymentCount] = useState(0)
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
   const [divisions, setDivisions] = useState<DivisionOption[]>([])
 
@@ -125,6 +132,8 @@ export function FeesScreen() {
         status: statusFilter || undefined,
         clearance: clearanceFilter || undefined,
         q: search.trim() || undefined,
+        page: invoicePage,
+        page_size: 50,
       }),
       fetchFeeSchedules({
         campus_id: campusId || undefined,
@@ -136,9 +145,12 @@ export function FeesScreen() {
         setAcademicYearLabel(invRes.academic_year_label)
         setFxRate(invRes.lrd_per_usd)
         setCanWrite(invRes.can_write)
+        setCanVoid(Boolean(invRes.can_void ?? invRes.can_write))
         setFinancialMasked(invRes.financial_masked)
         setSummary(invRes.summary)
         setInvoices(invRes.results)
+        setInvoiceTotalPages(invRes.total_pages ?? 1)
+        setInvoiceCount(invRes.count)
         setSchedules(schRes.results)
 
         if (studentDeepLink && invRes.results.length > 0 && autoOpenedStudentRef.current !== studentDeepLink) {
@@ -148,8 +160,10 @@ export function FeesScreen() {
 
         if (!invRes.financial_masked) {
           try {
-            const payRes = await fetchPayments({ q: search.trim() || undefined })
+            const payRes = await fetchPayments({ q: search.trim() || undefined, page: paymentPage, page_size: 50 })
             setPayments(payRes.results)
+            setPaymentTotalPages(payRes.total_pages ?? 1)
+            setPaymentCount(payRes.count)
           } catch {
             setPayments([])
           }
@@ -169,6 +183,8 @@ export function FeesScreen() {
     statusFilter,
     clearanceFilter,
     search,
+    invoicePage,
+    paymentPage,
   ])
 
   useEffect(() => {
@@ -181,6 +197,8 @@ export function FeesScreen() {
         status: statusFilter || undefined,
         clearance: clearanceFilter || undefined,
         q: search.trim() || undefined,
+        page: invoicePage,
+        page_size: 50,
       }),
       fetchFeeSchedules({
         campus_id: campusId || undefined,
@@ -194,9 +212,12 @@ export function FeesScreen() {
         setAcademicYearLabel(invRes.academic_year_label)
         setFxRate(invRes.lrd_per_usd)
         setCanWrite(invRes.can_write)
+        setCanVoid(Boolean(invRes.can_void ?? invRes.can_write))
         setFinancialMasked(invRes.financial_masked)
         setSummary(invRes.summary)
         setInvoices(invRes.results)
+        setInvoiceTotalPages(invRes.total_pages ?? 1)
+        setInvoiceCount(invRes.count)
         setSchedules(schRes.results)
 
         if (studentDeepLink && invRes.results.length > 0 && autoOpenedStudentRef.current !== studentDeepLink) {
@@ -206,8 +227,12 @@ export function FeesScreen() {
 
         if (!invRes.financial_masked) {
           try {
-            const payRes = await fetchPayments({ q: search.trim() || undefined })
-            if (!cancelled) setPayments(payRes.results)
+            const payRes = await fetchPayments({ q: search.trim() || undefined, page: paymentPage, page_size: 50 })
+            if (!cancelled) {
+              setPayments(payRes.results)
+              setPaymentTotalPages(payRes.total_pages ?? 1)
+              setPaymentCount(payRes.count)
+            }
           } catch {
             if (!cancelled) setPayments([])
           }
@@ -500,6 +525,31 @@ export function FeesScreen() {
                   ))}
                 </tbody>
               </table>
+              {invoiceTotalPages > 1 ? (
+                <div className="flex items-center justify-between border-t crm-border px-4 py-2.5 text-xs text-sub">
+                  <span className="num-tabular">
+                    Page {invoicePage} of {invoiceTotalPages} ({invoiceCount} invoices)
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-[11px]"
+                      disabled={invoicePage <= 1}
+                      onClick={() => setInvoicePage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-[11px]"
+                      disabled={invoicePage >= invoiceTotalPages}
+                      onClick={() => setInvoicePage((p) => Math.min(invoiceTotalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </Card>
@@ -658,7 +708,7 @@ export function FeesScreen() {
                             PDF
                           </Button>
                         )}
-                        {canWrite && rcp.status !== 'voided' && !rcp.id.startsWith('offline-') ? (
+                        {canVoid && rcp.status !== 'voided' && !rcp.id.startsWith('offline-') ? (
                           <Button
                             variant="danger"
                             className="px-2 py-0.5 text-[11px]"
@@ -672,6 +722,31 @@ export function FeesScreen() {
                   ))}
                 </tbody>
               </table>
+              {paymentTotalPages > 1 ? (
+                <div className="flex items-center justify-between border-t crm-border px-4 py-2.5 text-xs text-sub">
+                  <span className="num-tabular">
+                    Page {paymentPage} of {paymentTotalPages} ({paymentCount} receipts)
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-[11px]"
+                      disabled={paymentPage <= 1}
+                      onClick={() => setPaymentPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="px-2.5 py-1 text-[11px]"
+                      disabled={paymentPage >= paymentTotalPages}
+                      onClick={() => setPaymentPage((p) => Math.min(paymentTotalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </Card>
@@ -681,6 +756,7 @@ export function FeesScreen() {
         open={inspectedInvoiceId !== null}
         invoiceId={inspectedInvoiceId}
         canWrite={canWrite}
+        canVoid={canVoid}
         activeFxRate={fxRate}
         onClose={() => setInspectedInvoiceId(null)}
         onRecordPayment={(inv) => setPayingInvoice(inv)}

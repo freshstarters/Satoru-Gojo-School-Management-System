@@ -9,6 +9,7 @@ import { Select } from '../Select.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
+  applyOrRefundCredit,
   downloadReceiptPdf,
   fetchInvoiceDetail,
   overrideExamClearance,
@@ -47,6 +48,7 @@ export function InvoiceInspectorDrawer(props: {
   open: boolean
   invoiceId: string | null
   canWrite: boolean
+  canVoid?: boolean
   activeFxRate: number
   onClose: () => void
   onRecordPayment: (invoice: StudentInvoiceRecord) => void
@@ -58,6 +60,7 @@ export function InvoiceInspectorDrawer(props: {
     <InvoiceInspectorDrawerContent
       key={props.invoiceId}
       open={props.open}
+      canVoid={props.canVoid ?? props.canWrite}
       invoiceId={props.invoiceId}
       canWrite={props.canWrite}
       activeFxRate={props.activeFxRate}
@@ -73,6 +76,7 @@ function InvoiceInspectorDrawerContent({
   open,
   invoiceId,
   canWrite,
+  canVoid,
   activeFxRate,
   onClose,
   onRecordPayment,
@@ -82,12 +86,16 @@ function InvoiceInspectorDrawerContent({
   open: boolean
   invoiceId: string
   canWrite: boolean
+  canVoid: boolean
   activeFxRate: number
   onClose: () => void
   onRecordPayment: (invoice: StudentInvoiceRecord) => void
   onVoidReceipt: (receipt: PaymentReceiptRecord) => void
   onUpdated: () => void
 }) {
+  const [creditAmount, setCreditAmount] = useState('')
+  const [creditNotes, setCreditNotes] = useState('')
+  const [creditBusy, setCreditBusy] = useState(false)
   const [invoice, setInvoice] = useState<StudentInvoiceRecord | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -273,11 +281,76 @@ function InvoiceInspectorDrawerContent({
                   </span>
                 </div>
                 {(invoice.credit_lrd ?? 0) > 0 ? (
-                  <div className="flex justify-between">
-                    <span className="text-sub">Account Credit</span>
-                    <span className="num-tabular font-semibold text-main">
-                      {formatLrd(invoice.credit_lrd ?? 0)}
-                    </span>
+                  <div className="space-y-2 pt-1">
+                    <div className="flex justify-between">
+                      <span className="text-sub">Available Account Credit</span>
+                      <span className="num-tabular font-semibold text-main">
+                        {formatLrd(invoice.credit_lrd ?? 0)}
+                      </span>
+                    </div>
+                    {canWrite ? (
+                      <div className="rounded-lg p-2.5 crm-subtle space-y-2">
+                        <div className="font-medium text-main">Refund Overpayment Credit</div>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          className="crm-input num-tabular w-full px-2.5 py-1.5"
+                          placeholder={`Amount (max ${(invoice.credit_lrd ?? 0).toFixed(2)})`}
+                          value={creditAmount}
+                          onChange={(e) => setCreditAmount(e.target.value)}
+                        />
+                        <input
+                          className="crm-input w-full px-2.5 py-1.5"
+                          placeholder="Refund reason / reference"
+                          value={creditNotes}
+                          onChange={(e) => setCreditNotes(e.target.value)}
+                        />
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-[11px]"
+                          loading={creditBusy}
+                          onClick={() => {
+                            setCreditBusy(true)
+                            void applyOrRefundCredit(invoice.id, {
+                              kind: 'refund',
+                              amount_lrd: creditAmount || (invoice.credit_lrd ?? 0),
+                              notes: creditNotes.trim() || 'Overpayment refund',
+                            })
+                              .then(() => {
+                                pushToast('Recorded overpayment credit refund.', 'success')
+                                setCreditAmount('')
+                                setCreditNotes('')
+                                onUpdated()
+                                void fetchInvoiceDetail(invoice.id).then(setInvoice)
+                              })
+                              .catch((caught) => {
+                                pushToast(
+                                  isApiError(caught) ? caught.detail : 'Could not refund credit.',
+                                  'danger',
+                                )
+                              })
+                              .finally(() => setCreditBusy(false))
+                          }}
+                        >
+                          Record Credit Refund
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+                {(invoice.credit_events?.length ?? 0) > 0 ? (
+                  <div className="space-y-1 border-t crm-border pt-2">
+                    <div className="text-[11px] font-semibold uppercase text-sub">Credit History</div>
+                    {invoice.credit_events?.map((ev) => (
+                      <div key={ev.id} className="flex justify-between text-[11px] text-body">
+                        <span>
+                          {ev.kind_label}
+                          {ev.target_invoice_number ? ` → ${ev.target_invoice_number}` : ''}
+                        </span>
+                        <span className="num-tabular">{formatLrd(ev.amount_lrd)}</span>
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </div>
@@ -331,7 +404,7 @@ function InvoiceInspectorDrawerContent({
                           >
                             PDF Receipt
                           </Button>
-                          {canWrite && rcp.status !== 'voided' ? (
+                          {canVoid && rcp.status !== 'voided' ? (
                             <Button
                               variant="danger"
                               className="px-2.5 py-1 text-[11px]"
