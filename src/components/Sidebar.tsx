@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import type { PublicUser } from '../service/apiClient.ts'
-import { sampleWorkspace } from '../fixtures/sampleWorkspace.ts'
 import { canSeeSmsWallet, canTopUp, dashboardTitle, panesForRole, roleLabel, type Pane, type PaneId } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fetchAdmissions } from '../service/admissions.ts'
@@ -53,8 +52,7 @@ export function Sidebar({
   })
   const showWallet = canSeeSmsWallet(user.role)
   const sections = ['Campus Core', 'Academics', 'People & Welfare', 'Operations'] as const
-  const school = sampleWorkspace
-  const schoolName = profile.schoolName.trim() || school.schoolName
+  const schoolName = profile.schoolName.trim() || 'School Workspace'
 
   useEffect(() => {
     let cancelled = false
@@ -165,7 +163,7 @@ export function Sidebar({
               <div className="truncate text-xs text-sub">Monrovia, Liberia</div>
             </div>
           </div>
-          <span className="sb-label ml-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" data-tooltip={school.statusTooltip} />
+          <span className="sb-label ml-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" data-tooltip={`${schoolName} · Active workspace`} />
         </div>
         {sections.map((section) => {
           const items = panes.filter((pane) => pane.section === section)

@@ -1,5 +1,3 @@
-import { sampleWorkspace } from './fixtures/sampleWorkspace.ts'
-
 export type PaneId =
   | 'dashboard'
   | 'students'
@@ -28,9 +26,6 @@ export type Pane = {
   subtitle: string
 }
 
-const counts = sampleWorkspace.counts
-const amounts = sampleWorkspace.amounts
-
 export const PANES: Pane[] = [
   {
     id: 'dashboard',
@@ -39,8 +34,8 @@ export const PANES: Pane[] = [
     breadcrumb: 'Principal Dashboard',
     section: 'Campus Core',
     count: null,
-    money: amounts.dashboard,
-    subtitle: sampleWorkspace.dashboardSubtitle,
+    money: null,
+    subtitle: 'Overview of campus operations.',
   },
   {
     id: 'students',
@@ -68,8 +63,8 @@ export const PANES: Pane[] = [
     tooltip: 'Tuition & LRD Fees',
     breadcrumb: 'Tuition & LRD Fees',
     section: 'Campus Core',
-    count: counts.fees,
-    money: amounts.fees,
+    count: null,
+    money: null,
     subtitle: 'Liberian dollar fees and receipts.',
   },
   {

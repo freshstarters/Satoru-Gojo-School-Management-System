@@ -109,6 +109,18 @@ let accessToken: string | null = null
 let csrfToken: string | null = null
 let csrfTask: Promise<string> | null = null
 let refreshTask: Promise<SessionPayload | null> | null = null
+const passwordChangeListeners = new Set<() => void>()
+
+export function setAccessToken(token: string | null) {
+  accessToken = token
+}
+
+export function onPasswordChangeRequired(listener: () => void) {
+  passwordChangeListeners.add(listener)
+  return () => {
+    passwordChangeListeners.delete(listener)
+  }
+}
 
 const responseCache = new Map<string, { data: unknown; expiresAt: number }>()
 const inflightGets = new Map<string, Promise<unknown>>()
@@ -334,6 +346,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       if (error.code === 'csrf_failed') {
         csrfToken = null
         return apiRequest(path, { ...options, _csrfRetry: true, skipCache: true })
+      }
+      if (error.code === 'password_change_required') {
+        for (const listener of passwordChangeListeners) listener()
       }
       throw error
     }

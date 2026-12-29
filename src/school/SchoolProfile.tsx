@@ -6,7 +6,6 @@ import { SchoolProfileContext } from './school-profile.ts'
 const READERS = new Set([
   'principal',
   'registrar',
-  'vice_principal_instruction',
   'vice_principal_administration',
   'business_manager',
 ])

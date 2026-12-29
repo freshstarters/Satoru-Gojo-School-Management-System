@@ -5,7 +5,9 @@ import {
   loginWithGoogle,
   loginWithPassword,
   logoutRequest,
+  onPasswordChangeRequired,
   refreshSession,
+  setAccessToken,
   type AuthConfig,
   type PublicUser,
   type SessionPayload,
@@ -93,6 +95,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    return onPasswordChangeRequired(() => {
+      setUser((prev) => (prev ? { ...prev, password_change_required: true } : prev))
+    })
+  }, [])
+
   async function login(loginValue: string, password: string) {
     const session = await loginWithPassword(loginValue, password)
     setSessionHint(true)
@@ -120,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function changePassword(currentPassword: string, newPassword: string) {
     const response = await changePasswordRequest(currentPassword, newPassword)
+    if (response.access) setAccessToken(response.access)
     setUser(response.user)
     return response.user
   }

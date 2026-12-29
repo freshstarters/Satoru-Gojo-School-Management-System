@@ -4,7 +4,7 @@ import type { StudentRecord } from './students.ts'
 import type { StaffRecord } from './teachers.ts'
 
 export function changePassword(current_password: string, new_password: string) {
-  return apiRequest<{ user: PublicUser }>('/auth/password/', {
+  return apiRequest<{ access?: string; user: PublicUser }>('/auth/password/', {
     method: 'POST',
     body: { current_password, new_password },
     idempotencyKey: crypto.randomUUID(),
