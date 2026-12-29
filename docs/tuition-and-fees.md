@@ -58,10 +58,25 @@ Receipts are never hard-deleted. `POST /api/demo/v1/fees/payments/<id>/void/` re
 
 ## Exam Clearance Engine
 
-Exam Clearance (`cleared`, `conditional`, `hold`) is automatically evaluated from the student's academic-year payment progress against `SchoolConfig` thresholds (`sem1_clearance_threshold_pct`, `sem2_clearance_threshold_pct`, and `conditional_clearance_threshold_pct`).
+Exam Clearance (`cleared`, `conditional`, `hold`) is automatically evaluated from the student's academic-year payment progress against `SchoolConfig` thresholds (`sem1_clearance_threshold_pct`, `sem2_clearance_threshold_pct`, and `conditional_clearance_threshold_pct`). When `StaffWardPolicy.auto_clear_exams` is enabled, students with an active Teacher's Ward assignment sponsored by an active staff member automatically receive `cleared` (staff-backed) status.
 
 `POST /api/demo/v1/fees/clearance/override/` allows the Business Manager or Principal to issue a time-bound manual override (`cleared`, `conditional`, `hold`, mandatory `reason`, optional `expires_at`) or restore automatic calculation (`status: "auto"`). Expired overrides automatically revert to the computed status on read across Finance and portal report card checks (`hold_blocks_portal_report_card`).
 
+## Named Scholarships & Fee Concessions
+
+The Principal and Business Manager can define reusable named scholarship programs under `/api/demo/v1/fees/scholarships/programs/` (`FIXED_LRD`, `PERCENT_TUITION`, or `PERCENT_TOTAL`). Programs referenced by existing awards are deactivated rather than deleted.
+
+Assigning or revoking a student scholarship (`/api/demo/v1/fees/scholarships/assignments/` and `/api/demo/v1/fees/scholarships/assignments/<id>/revoke/`) requires an active (non-void, non-waived) `StudentInvoice` for the target academic year, stacks cleanly with manual discounts (`manual_discount_lrd`) and other distinct programs (non-compounding against base Tuition or Total Fees), rejects any concession that would create a negative balance or post-payment orphan credit, recalculates `StudentInvoice` and `ExamClearance` atomically, and writes an `AuditEvent`.
+
+## Hybrid Teacher's Ward Program
+
+The school configures Teacher's Ward policy rules under `/api/demo/v1/fees/staff-wards/policy/`: maximum wards per staff member, maximum monthly salary deduction percentage of `StaffCompensation.base_salary_lrd`, optional ward discount percentage, discount scope (`TUITION_ONLY` or `TOTAL_FEES`), installment months, and `auto_clear_exams`.
+
+- Assigning a ward (`/api/demo/v1/fees/staff-wards/assignments/`) validates active staff status, ward-count cap, and combined monthly deduction ceiling against `StaffCompensation.base_salary_lrd` (configurable via `PATCH /api/demo/v1/fees/staff-wards/compensation/<staff_id>/`).
+- Deactivating a staff member immediately transitions their active ward assignments to `STAFF_INACTIVE_REVIEW`, removes staff-backed exam clearance protection while keeping the applied discount pending review, and logs an `AuditEvent` per ward.
+- Business Manager or Principal resolves `STAFF_INACTIVE_REVIEW` via `POST /api/demo/v1/fees/staff-wards/assignments/<id>/resolve/` to either transition the ward to standard guardian billing (with an option to keep or remove the ward discount), settle via final pay (atomically posting a confirmed `payroll_deduction` `PaymentReceipt`), or reactivate the ward once the staff member is active again.
+- On the Teachers directory and inspector, linked ward names and status badges are visible to staff readers, while base salary and LRD deduction figures are restricted strictly to Principal and Business Manager.
+
 ## Local Seed
 
-`python manage.py seed_gojo_demo` (when `DEBUG=True` and `SEED_GOJO_PASSWORD` is set) idempotently seeds Morning and Evening `FeeSchedule` rows for every campus and division (with lower Evening amounts for the same lines), `paid`/`partial`/`open` `StudentInvoice` rows, LRD and USD-tendered `CONFIRMED` receipts, one `VOIDED` receipt with audit metadata, and mixed `ExamClearance` statuses (`cleared`, `conditional` including a manual override, and `hold`).
+`python manage.py seed_gojo_demo` (when `DEBUG=True` and `SEED_GOJO_PASSWORD` is set) idempotently seeds Morning and Evening `FeeSchedule` rows for every campus and division (with lower Evening amounts for the same lines), `paid`/`partial`/`open` `StudentInvoice` rows, LRD and USD-tendered `CONFIRMED` receipts, one `VOIDED` receipt with audit metadata, mixed `ExamClearance` statuses (`cleared`, `conditional` including a manual override, and `hold`), default `StaffWardPolicy`, staff base salaries (`StaffCompensation`), 5 named `ScholarshipProgram` rows, sample `StudentScholarship` grants, and sample active `StaffWardAssignment` rows.
