@@ -4,14 +4,18 @@ Gojo Institute bills tuition and school fees in Liberian Dollars (LRD) with opti
 
 ## Roles & Access
 
-| Action | Principal | Business Manager | Registrar | Parent | Other roles |
-|---|---|---|---|---|---|
-| View Fee Schedules | Yes | Yes | Yes | Yes | No |
-| Create / edit / deactivate Fee Schedules | Yes | Yes | No | No | No |
-| View Student Invoices & Exam Clearance | Yes | Yes | Yes (LRD amounts masked) | Own children only | No |
-| Generate batch invoices, apply discounts/waivers, or void invoices | Yes | Yes | No | No | No |
-| View Payment Ledger & download Receipt PDFs | Yes | Yes | No | Own children only | No |
-| Record LRD/USD payments, void receipts, or override Exam Clearance | Yes | Yes | No | No | No |
+| Action | Principal | Business Manager | Registrar | Parent | Student | Other roles |
+|---|---|---|---|---|---|---|
+| View Fee Schedules | Yes | Yes | Yes | No | No | No |
+| Create / edit / deactivate Fee Schedules | No | Yes (assigned campus) | No | No | No | No |
+| View Student Invoices & Exam Clearance | Yes | Yes | Yes (LRD amounts masked) | Own children only | Own only | No |
+| Generate batch invoices, apply discounts/waivers, or void invoices | No | Yes | No | No | No | No |
+| Carry forward or refund overpayment credit | No | Yes (assigned campus) | No | No | No | No |
+| View Payment Ledger & download Receipt PDFs | Yes | Yes | No | Own children only | Own only | No |
+| Record LRD/USD payments or override Exam Clearance | No | Yes | No | No | No | No |
+| Void confirmed receipts (mandatory reason + audit) | Yes | Yes | No | No | No | No |
+
+Only the Principal can edit academic grading thresholds/weights and `fx_override_tolerance_pct` in School Settings; the Business Manager can edit only FX rate, clearance thresholds, and portal hold gating.
 
 ## Fee Schedules (Morning & Evening)
 
@@ -30,24 +34,27 @@ Morning and Evening schedules store independent amounts so Evening classes can b
 
 ## Student Invoices, Discounts & Overdue Status
 
-`GET` and `POST /api/demo/v1/fees/invoices/`, and `GET` and `PATCH /api/demo/v1/fees/invoices/<id>/`, track `total_lrd`, `discount_lrd`, `paid_lrd`, `balance_lrd`, `credit_lrd`, `payment_progress_pct`, `due_date`, and `status` (`open`, `partial`, `overdue`, `paid`, `waived`, `void`).
+`GET` and `POST /api/demo/v1/fees/invoices/`, and `GET` and `PATCH /api/demo/v1/fees/invoices/<id>/`, track `total_lrd`, `discount_lrd`, `paid_lrd`, `credit_applied_lrd`, `balance_lrd`, `credit_lrd`, `payment_progress_pct`, `due_date`, and `status` (`open`, `partial`, `overdue`, `paid`, `waived`, `void`). Lists support `page` and `page_size` (default `50`, max `200`).
 
-- Invoices with `balance_lrd > 0` and `due_date < today` are automatically marked `overdue`.
+- Invoices with `balance_lrd > 0` and `due_date < today` are transitioned to `overdue` by a scheduled daily Celery Beat task (`demo.tasks.sync_overdue_invoices`) rather than during `GET` requests.
 - Applying a discount (`discount_lrd > 0`) or `waived` status requires a written `discount_reason`.
-- An invoice cannot be marked `void` while confirmed (unvoided) payment receipts exist on it.
+- An invoice cannot be marked `void` or `waived` while confirmed (unvoided) payment receipts exist on it.
+- Discounts cannot reduce the net invoice below already-settled payments (`paid_lrd + credit_applied_lrd`).
+- Summary totals exclude `void` and `waived` invoices from billed/collected/outstanding figures and report `total_waived_lrd`, `total_credit_lrd`, and `total_refunded_lrd` for reconciliation.
 
 ## Dual-Currency Payments, Immutable FX Snapshots & PDF Receipts
 
-`GET` and `POST /api/demo/v1/fees/payments/` record payments via `cash`, `bank_deposit` (requires `bank_name` and `reference_number`), `lonestar_mtn_momo` (requires `reference_number`), or `orange_money` (requires `reference_number`).
+`GET` and `POST /api/demo/v1/fees/payments/` (paginated with `page` and `page_size`) record payments via `cash`, `bank_deposit` (requires `bank_name` and `reference_number`), `lonestar_mtn_momo` (requires `reference_number`), or `orange_money` (requires `reference_number`).
 
+- **Duplicate reference protection:** confirmed non-cash receipts (`bank_deposit`, `lonestar_mtn_momo`, `orange_money`) enforce case-insensitive uniqueness on `(method, reference_number)` via both pre-check and a partial database `UniqueConstraint`, returning `400 duplicate_reference`.
 - **LRD payments:** settle 1:1 into `settled_amount_lrd` and store the active `fx_rate_lrd_per_usd` for reference.
-- **USD payments:** convert using the active school FX rate (or an explicit positive `fx_rate_lrd_per_usd` override) and store `tendered_currency`, `tendered_amount`, `fx_rate_lrd_per_usd`, and `settled_amount_lrd` immutably so later FX rate changes never alter historical receipts.
-- **Overpayment guard:** payments exceeding `balance_lrd` are rejected unless `allow_overpayment` is `true`, in which case `balance_lrd` floors at `0.00` and the excess is tracked in `credit_lrd`.
-- **Receipts & PDFs:** sequential receipt numbers (`RCP-YYYY-NNNNN`) are generated automatically. `GET /api/demo/v1/fees/receipts/<id>.pdf` renders a printable WeasyPrint PDF receipt.
+- **USD payments:** convert using the active school FX rate (or an explicit positive `fx_rate_lrd_per_usd` override within `SchoolConfig.fx_override_tolerance_pct`, defaulting to `FX_OVERRIDE_TOLERANCE_PCT=15%`, around `SchoolConfig.lrd_per_usd`) and store `tendered_currency`, `tendered_amount`, `fx_rate_lrd_per_usd`, and `settled_amount_lrd` immutably so later FX rate changes never alter historical receipts.
+- **Overpayment credit ledger:** payments exceeding `balance_lrd` are rejected unless `allow_overpayment` is `true`, in which case `balance_lrd` floors at `0.00` and the excess is tracked in `credit_lrd`. `POST /api/demo/v1/fees/invoices/<id>/credit/` records immutable `InvoiceCreditEvent` rows to either `carry_forward` credit to another open invoice of the same student (updating `credit_applied_lrd` without inflating cash collections) or `refund` it.
+- **Receipts & PDFs:** sequential invoice (`INV-<YEAR>-NNNNN`) and receipt (`RCP-YYYY-NNNNN`) numbers are allocated under PostgreSQL transaction-scoped advisory locks (`pg_advisory_xact_lock`). `GET /api/demo/v1/fees/receipts/<id>.pdf` renders a printable WeasyPrint PDF receipt.
 
-## Destructive Receipt Voiding
+## Non-Destructive Receipt Voiding
 
-Receipts are never hard-deleted. `POST /api/demo/v1/fees/payments/<id>/void/` requires a mandatory `reason`, marks the receipt `voided` with `voided_by` and `voided_at`, recomputes `paid_lrd`, `balance_lrd`, `credit_lrd`, and invoice `status`, re-evaluates `ExamClearance` and `WaecCandidate.exam_fee_status`, and writes a high-priority `AuditEvent`.
+Receipts are never hard-deleted. `POST /api/demo/v1/fees/payments/<id>/void/` requires a mandatory `reason`, refuses voiding if overpayment credit from that invoice has already been carried forward or refunded (`400 credit_already_settled`), marks the receipt `voided` with `voided_by` and `voided_at`, recomputes `paid_lrd`, `credit_applied_lrd`, `balance_lrd`, `credit_lrd`, and invoice `status`, re-evaluates `ExamClearance` and `WaecCandidate.exam_fee_status`, and writes a high-priority `AuditEvent`.
 
 ## Exam Clearance Engine
 

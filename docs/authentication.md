@@ -66,7 +66,11 @@ When SMTP is configured, invites are sent through SMTP. When `DEBUG` is true, th
 
 Staff may also reset a password after a role check. The principal may reset anyone in the school. The registrar may reset students and parents. The Vice Principal for Administration may reset teachers and support staff. Instruction and Student Affairs cannot reset passwords. Only the principal may reset a principal, a vice principal, the registrar, or the business manager. Staff reset can send the link (`mode=link`) when email or phone exists, or set a temporary password (`mode=password`) in every case. A temporary password sets `password_change_required` and revokes sessions. It revokes unused reset links. It does not revoke a live parent invite.
 
-`POST .../auth/password/` takes `current_password` and `new_password` for the signed-in user, clears `password_change_required`, and keeps this browser's refresh cookie. The client shows a change-password screen before the app shell while the flag is set. School APIs still accept the access token during that time.
+`POST .../auth/password/` takes `current_password` and `new_password` for the signed-in user, clears `password_change_required`, revokes all prior sessions via `User.tokens_valid_after`, and immediately issues a fresh access token and refresh cookie for the current browser. While `password_change_required` is true, every API endpoint except `/auth/me/`, `/auth/password/`, `/auth/logout/`, and `/auth/refresh/` returns `403 password_change_required` server-side, and the client routes directly to the change-password screen.
+
+Audit and AI IP logging validate `REMOTE_ADDR` against `TRUSTED_PROXIES` (comma-separated IPs/CIDRs) before reading `HTTP_X_FORWARDED_FOR`, walking right-to-left to select the first untrusted client hop. When `TRUSTED_PROXIES` is empty or the direct peer is not trusted, `HTTP_X_FORWARDED_FOR` is ignored.
+
+Deactivating a staff member, guardian, or student immediately calls `revoke_all_sessions(user)`, invalidating both refresh cookies and active access JWTs via `tokens_valid_after`. The Vice Principal for Administration can update, reset passwords for, deactivate, or reactivate only teachers and support staff on their assigned campus(es) and cannot manage the Principal, Vice Principals, Registrar, Business Manager, or their own account.
 
 Request, confirm, and invite accept are limited to 5 requests per minute per IP and use the same CSRF check as login.
 

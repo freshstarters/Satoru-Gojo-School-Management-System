@@ -17,7 +17,8 @@ All notification attempts are recorded in `core.models.NotificationLog` with `ch
 - **WhatsApp Business Cloud API (`whatsapp_adapter.py`)**: Uses `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, and optional `WHATSAPP_DEFAULT_TEMPLATE` (defaults to `school_announcement`). Fails closed as `UNCONFIGURED` when credentials are absent.
 - **WhatsApp Webhook (`/api/v1/webhooks/whatsapp/`)**:
   - `GET`: Verifies `hub.mode=subscribe` and `hub.verify_token` against `WHATSAPP_VERIFY_TOKEN`, echoing `hub.challenge`.
-  - `POST`: Updates `NotificationLog.status` (`SENT`, `DELIVERED`, `FAILED`) matched by `provider_message_id`.
+  - `POST`: Verifies Meta's `X-Hub-Signature-256` HMAC-SHA256 digest over raw `request.body` using `hmac.compare_digest` and `WHATSAPP_APP_SECRET`. Fails closed with `403 invalid_webhook_signature` when the secret is absent, the header is missing/malformed, or verification fails, modifying zero `NotificationLog` rows. When valid, updates `NotificationLog.status` (`SENT`, `DELIVERED`, `FAILED`) matched by `provider_message_id`.
+- **Audience & Campus Isolation**: Parents see published announcements matching `all_campus`, `parents_only`, or their linked children's campuses, divisions, grade levels, and WAEC candidate status. Teachers see published announcements matching `all_campus`, `teachers_only`, or their assigned campus, division, and classrooms. Staff creating, editing, or deleting campus-targeted announcements are validated against their assigned campus.
 - **Phone Password Reset**: When a password reset is requested for an account with a phone number, the reset link email is always dispatched and an SMS is also sent when the SMS gateway is configured. Missing SMS credentials never block the email.
 
 ## Announcements & SMS Wallet (`demo`)
