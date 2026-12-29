@@ -56,7 +56,7 @@ export type PaymentReceiptRecord = {
   student_code: string
   student_name: string
   campus_name: string
-  method: 'cash' | 'bank_deposit' | 'lonestar_mtn_momo' | 'orange_money'
+  method: 'cash' | 'bank_deposit' | 'lonestar_mtn_momo' | 'orange_money' | 'payroll_deduction'
   method_label: string
   bank_name: string
   reference_number: string
@@ -109,6 +109,7 @@ export type StudentInvoiceRecord = {
   fee_schedule_id: string | null
   itemized: Record<string, string | OtherFeeItem[]>
   total_lrd: number | null
+  manual_discount_lrd?: number | null
   discount_lrd: number | null
   discount_reason: string
   net_total_lrd: number | null
@@ -123,6 +124,23 @@ export type StudentInvoiceRecord = {
   fx_rate_snapshot: number | null
   exam_clearance: 'cleared' | 'conditional' | 'hold'
   exam_clearance_detail: ExamClearanceDetail
+  is_staff_ward_protected?: boolean
+  scholarships?: {
+    id: string
+    program_name: string
+    program_code: string
+    computed_amount_lrd: number
+    status: string
+  }[]
+  staff_ward?: {
+    id: string
+    staff_id: string
+    staff_name: string
+    discount_amount_lrd: number
+    monthly_installment_lrd: number
+    status: string
+    status_label: string
+  } | null
   receipts?: PaymentReceiptRecord[]
   credit_events?: CreditEventRecord[]
   created_at: string
@@ -356,7 +374,7 @@ export function fetchPayments(params: {
 export function recordPayment(
   body: {
     invoice_id: string
-    method: 'cash' | 'bank_deposit' | 'lonestar_mtn_momo' | 'orange_money'
+    method: 'cash' | 'bank_deposit' | 'lonestar_mtn_momo' | 'orange_money' | 'payroll_deduction'
     bank_name?: string
     reference_number?: string
     tendered_currency: 'LRD' | 'USD'
@@ -410,4 +428,307 @@ export async function downloadReceiptPdf(receiptId: string, fallbackName = 'rece
     fallbackName,
   )
   triggerBrowserDownload(blob, filename)
+}
+
+export type ConcessionType = 'FIXED_LRD' | 'PERCENT_TUITION' | 'PERCENT_TOTAL'
+
+export type ScholarshipProgramRecord = {
+  id: string
+  name: string
+  code: string
+  concession_type: ConcessionType
+  concession_type_label: string
+  value: number
+  is_active: boolean
+  active_assignments_count?: number | null
+  created_at: string
+  updated_at: string
+}
+
+export type StudentScholarshipRecord = {
+  id: string
+  student_id: string
+  student_code: string
+  student_name: string
+  campus_id: string
+  campus_name: string
+  academic_year_id: string
+  academic_year_label: string
+  invoice_id: string | null
+  invoice_number: string | null
+  program_id: string
+  program_name: string
+  program_code: string
+  concession_type: ConcessionType
+  concession_type_label: string
+  custom_amount_lrd: number | null
+  computed_amount_lrd: number | null
+  reason: string
+  status: 'ACTIVE' | 'REVOKED'
+  status_label: string
+  approved_by_name: string
+  revoked_by_name: string
+  revoked_reason: string
+  revoked_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type StaffWardPolicyRecord = {
+  id: string
+  max_wards_per_staff: number
+  max_salary_deduction_pct: number
+  ward_discount_pct: number
+  discount_scope: 'TUITION_ONLY' | 'TOTAL_FEES'
+  discount_scope_label: string
+  auto_clear_exams: boolean
+  installment_months: number
+  can_write?: boolean
+  updated_at: string
+}
+
+export type StaffWardAssignmentRecord = {
+  id: string
+  staff_id: string
+  staff_code: string
+  staff_name: string
+  staff_role_label: string
+  staff_employment_status: string
+  student_id: string
+  student_code: string
+  student_name: string
+  campus_id: string
+  campus_name: string
+  academic_year_id: string
+  academic_year_label: string
+  invoice_id: string | null
+  invoice_number: string | null
+  invoice_balance_lrd: number | null
+  discount_amount_lrd: number | null
+  monthly_installment_lrd: number | null
+  total_covered_lrd: number | null
+  settled_via_payroll_lrd: number | null
+  remaining_covered_lrd: number | null
+  status: 'ACTIVE' | 'STAFF_INACTIVE_REVIEW' | 'COMPLETED' | 'REVOKED'
+  status_label: string
+  notes: string
+  approved_by_name: string
+  revoked_by_name: string
+  revoked_reason: string
+  revoked_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type StaffWardCapSummaryRecord = {
+  staff_id: string
+  staff_name: string
+  staff_code: string
+  employment_status: string
+  has_compensation: boolean
+  base_salary_lrd: number
+  max_salary_deduction_pct: number
+  max_monthly_deduction_lrd: number
+  current_monthly_deduction_lrd: number
+  remaining_monthly_capacity_lrd: number
+  usage_pct: number
+  active_ward_count: number
+  max_wards_per_staff: number
+}
+
+export function fetchScholarshipPrograms(params: { q?: string; is_active?: string } = {}) {
+  const q = new URLSearchParams()
+  if (params.q) q.set('q', params.q)
+  if (params.is_active) q.set('is_active', params.is_active)
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  return apiRequest<{ can_write: boolean; results: ScholarshipProgramRecord[] }>(
+    `/fees/scholarships/programs/${suffix}`,
+  )
+}
+
+export function createScholarshipProgram(
+  body: {
+    name: string
+    code: string
+    concession_type: ConcessionType
+    value: string | number
+    is_active?: boolean
+  },
+  idempotencyKey = key(),
+) {
+  return apiRequest<ScholarshipProgramRecord>('/fees/scholarships/programs/', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function updateScholarshipProgram(
+  id: string,
+  body: Partial<{
+    name: string
+    code: string
+    concession_type: ConcessionType
+    value: string | number
+    is_active: boolean
+  }>,
+  idempotencyKey = key(),
+) {
+  return apiRequest<ScholarshipProgramRecord>(`/fees/scholarships/programs/${id}/`, {
+    method: 'PATCH',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function deleteScholarshipProgram(id: string, idempotencyKey = key()) {
+  return apiRequest<{ deleted?: boolean; deactivated?: boolean }>(
+    `/fees/scholarships/programs/${id}/`,
+    { method: 'DELETE', idempotencyKey },
+  )
+}
+
+export function fetchStudentScholarships(params: {
+  academic_year_id?: string
+  student_id?: string
+  status?: string
+  q?: string
+} = {}) {
+  const q = new URLSearchParams()
+  if (params.academic_year_id) q.set('academic_year_id', params.academic_year_id)
+  if (params.student_id) q.set('student_id', params.student_id)
+  if (params.status) q.set('status', params.status)
+  if (params.q) q.set('q', params.q)
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  return apiRequest<{
+    academic_year_id: string
+    academic_year_label: string
+    can_write: boolean
+    financial_masked: boolean
+    results: StudentScholarshipRecord[]
+  }>(`/fees/scholarships/assignments/${suffix}`)
+}
+
+export function grantStudentScholarship(
+  body: {
+    student_id: string
+    program_id: string
+    academic_year_id?: string
+    invoice_id?: string
+    custom_amount_lrd?: string | number
+    reason: string
+  },
+  idempotencyKey = key(),
+) {
+  return apiRequest<StudentScholarshipRecord>('/fees/scholarships/assignments/', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function revokeStudentScholarship(
+  id: string,
+  reason: string,
+  idempotencyKey = key(),
+) {
+  return apiRequest<StudentScholarshipRecord>(`/fees/scholarships/assignments/${id}/revoke/`, {
+    method: 'POST',
+    body: { reason },
+    idempotencyKey,
+  })
+}
+
+export function fetchStaffWardPolicy() {
+  return apiRequest<StaffWardPolicyRecord>('/fees/staff-wards/policy/')
+}
+
+export function updateStaffWardPolicy(
+  body: Partial<{
+    max_wards_per_staff: number
+    max_salary_deduction_pct: number | string
+    ward_discount_pct: number | string
+    discount_scope: 'TUITION_ONLY' | 'TOTAL_FEES'
+    auto_clear_exams: boolean
+    installment_months: number
+  }>,
+  idempotencyKey = key(),
+) {
+  return apiRequest<StaffWardPolicyRecord>('/fees/staff-wards/policy/', {
+    method: 'PATCH',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function fetchStaffWardAssignments(params: {
+  academic_year_id?: string
+  staff_id?: string
+  student_id?: string
+  status?: string
+  q?: string
+} = {}) {
+  const q = new URLSearchParams()
+  if (params.academic_year_id) q.set('academic_year_id', params.academic_year_id)
+  if (params.staff_id) q.set('staff_id', params.staff_id)
+  if (params.student_id) q.set('student_id', params.student_id)
+  if (params.status) q.set('status', params.status)
+  if (params.q) q.set('q', params.q)
+  const suffix = q.toString() ? `?${q.toString()}` : ''
+  return apiRequest<{
+    academic_year_id: string
+    academic_year_label: string
+    can_write: boolean
+    financial_masked: boolean
+    policy: StaffWardPolicyRecord
+    results: StaffWardAssignmentRecord[]
+    staff_summaries: StaffWardCapSummaryRecord[]
+  }>(`/fees/staff-wards/assignments/${suffix}`)
+}
+
+export function createStaffWardAssignment(
+  body: {
+    staff_id: string
+    student_id: string
+    academic_year_id?: string
+    invoice_id?: string
+    monthly_installment_lrd?: string | number
+    notes?: string
+  },
+  idempotencyKey = key(),
+) {
+  return apiRequest<StaffWardAssignmentRecord>('/fees/staff-wards/assignments/', {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function resolveStaffWardAssignment(
+  id: string,
+  body: {
+    action: 'transition_guardian' | 'final_pay' | 'reactivate'
+    reason?: string
+    keep_discount?: boolean
+    settlement_amount_lrd?: string | number
+  },
+  idempotencyKey = key(),
+) {
+  return apiRequest<StaffWardAssignmentRecord>(`/fees/staff-wards/assignments/${id}/resolve/`, {
+    method: 'POST',
+    body,
+    idempotencyKey,
+  })
+}
+
+export function upsertStaffCompensation(
+  staffId: string,
+  body: { base_salary_lrd: string | number; academic_year_id?: string },
+  idempotencyKey = key(),
+) {
+  return apiRequest<StaffWardCapSummaryRecord>(`/fees/staff-wards/compensation/${staffId}/`, {
+    method: 'PATCH',
+    body,
+    idempotencyKey,
+  })
 }

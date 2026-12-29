@@ -48,6 +48,19 @@ export type StudentRecord = {
   academic_yearly_avg_pct?: number | null
   exam_clearance: string | null
   lrd_balance_lrd: number | null
+  scholarships?: {
+    id: string
+    program_name: string
+    program_code: string
+    status: string
+  }[]
+  staff_ward?: {
+    id: string
+    staff_id: string
+    staff_name: string
+    status: string
+    status_label: string
+  } | null
   active_loans_count?: number
   overdue_loans_count?: number
   bus_assignment?: StudentBusSummary | null

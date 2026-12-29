@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient.ts'
+import type { StaffCompensationSummary } from './payroll.ts'
 
 export type StaffHomeroom = {
   id: string
@@ -11,6 +12,33 @@ export type StaffSubject = {
   subject: string
   classroom: string
   campus_name: string
+}
+
+export type LinkedWardRecord = {
+  id: string
+  student_id: string
+  student_code: string
+  student_name: string
+  status: string
+  status_label: string
+  monthly_installment_lrd?: number
+  discount_amount_lrd?: number
+}
+
+export type WardDeductionSummary = {
+  staff_id: string
+  staff_name: string
+  staff_code: string
+  employment_status: string
+  has_compensation: boolean
+  base_salary_lrd: number
+  max_salary_deduction_pct: number
+  max_monthly_deduction_lrd: number
+  current_monthly_deduction_lrd: number
+  remaining_monthly_capacity_lrd: number
+  usage_pct: number
+  active_ward_count: number
+  max_wards_per_staff: number
 }
 
 export type StaffRecord = {
@@ -34,6 +62,9 @@ export type StaffRecord = {
   avatar_url?: string | null
   homerooms: StaffHomeroom[]
   subjects: StaffSubject[]
+  linked_wards?: LinkedWardRecord[]
+  ward_deduction_summary?: WardDeductionSummary | null
+  compensation?: StaffCompensationSummary | null
   updated_at: string
 }
 
