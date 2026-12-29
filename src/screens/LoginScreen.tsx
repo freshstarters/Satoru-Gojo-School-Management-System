@@ -111,7 +111,7 @@ export function LoginScreen() {
             <FieldErrors messages={fieldText(error, 'password') ? [fieldText(error, 'password')] : []} />
           </div>
           {detail ? <p className="text-xs text-sub">{detail}</p> : null}
-          <Button type="submit" className="flex w-full items-center justify-center gap-2 py-2.5 text-xs font-semibold" disabled={busy}>
+          <Button type="submit" className="flex w-full items-center justify-center gap-2 py-2.5 text-xs font-semibold" loading={busy}>
             <span>{busy ? 'Signing in' : `Sign in to ${schoolName}`}</span>
           </Button>
         </form>

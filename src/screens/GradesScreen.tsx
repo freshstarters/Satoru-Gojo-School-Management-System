@@ -17,6 +17,7 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus.ts'
 import { useUnsavedGuard } from '../hooks/unsavedGuardContext.ts'
 import { isApiError } from '../service/apiClient.ts'
 import { fetchClassrooms, type ClassroomRecord } from '../service/classes.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 import {
   SCORE_COLUMNS,
   downloadClassGradeSheetCsv,
@@ -827,7 +828,7 @@ export function GradesScreen() {
               {canWrite ? (
                 <Button
                   className="px-3 py-1.5 text-xs"
-                  disabled={busy}
+                  loading={busy}
                   onClick={() => void saveScores()}
                 >
                   Save scores
@@ -986,7 +987,7 @@ export function GradesScreen() {
             </div>
           ) : null}
 
-          {!ready ? <p className="text-xs text-sub">Loading gradebook…</p> : null}
+          {!ready ? <LoadingState variant="table" rows={6} label="Loading gradebook..." /> : null}
 
           {hasStaleUpdate ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-main">

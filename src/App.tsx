@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { LoadingState } from './components/LoadingState.tsx'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 import { useAuth } from './auth/useAuth.ts'
@@ -36,7 +37,7 @@ export default function App() {
               <Route
                 index
                 element={
-                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                  <Suspense fallback={<div className="p-6"><LoadingState variant="card" label="Loading portal..." /></div>}>
                     <ParentPortalLayout />
                   </Suspense>
                 }
@@ -44,7 +45,7 @@ export default function App() {
               <Route
                 path=":tab"
                 element={
-                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                  <Suspense fallback={<div className="p-6"><LoadingState variant="card" label="Loading portal..." /></div>}>
                     <ParentPortalLayout />
                   </Suspense>
                 }
@@ -54,7 +55,7 @@ export default function App() {
               <Route
                 index
                 element={
-                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                  <Suspense fallback={<div className="p-6"><LoadingState variant="card" label="Loading portal..." /></div>}>
                     <StudentPortalLayout />
                   </Suspense>
                 }
@@ -62,7 +63,7 @@ export default function App() {
               <Route
                 path=":tab"
                 element={
-                  <Suspense fallback={<div className="p-6 text-xs text-sub">Loading portal…</div>}>
+                  <Suspense fallback={<div className="p-6"><LoadingState variant="card" label="Loading portal..." /></div>}>
                     <StudentPortalLayout />
                   </Suspense>
                 }

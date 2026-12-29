@@ -10,6 +10,7 @@ import { DatePicker } from '../components/DatePicker.tsx'
 import { PortalAccountBlock } from '../components/account/PortalAccountBlock.tsx'
 import { Drawer } from '../components/Drawer.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
+import { LoadingState } from '../components/LoadingState.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
 import { ArrowRightIcon } from '../components/Icons.tsx'
 import { Modal } from '../components/Modal.tsx'
@@ -597,22 +598,31 @@ export function StudentsScreen() {
         }}
       />
 
-      {active && active.id === studentId ? (
-        <StudentInspectorDrawer
-          key={active.id}
-          open={Boolean(studentId)}
-          student={active}
-          tab={inspectorTab}
-          onTab={setInspectorTab}
-          canEditProfile={canEditProfile}
-          campuses={campuses}
-          classrooms={classrooms}
-          onClose={closeInspector}
-          onSaved={() => {
-            refreshList()
-            setReloadKey((value) => value + 1)
-          }}
-        />
+      {studentId ? (
+        active && active.id === studentId ? (
+          <StudentInspectorDrawer
+            key={active.id}
+            open={Boolean(studentId)}
+            student={active}
+            tab={inspectorTab}
+            onTab={setInspectorTab}
+            canEditProfile={canEditProfile}
+            campuses={campuses}
+            classrooms={classrooms}
+            onClose={closeInspector}
+            onSaved={() => {
+              refreshList()
+              setReloadKey((value) => value + 1)
+            }}
+          />
+        ) : (
+          <Drawer open title="Student details" onClose={closeInspector}>
+            <div className="space-y-4">
+              <LoadingState variant="inline" label="Loading student record..." />
+              <LoadingState variant="skeleton" rows={7} label="Loading student record..." />
+            </div>
+          </Drawer>
+        )
       ) : null}
     </section>
   )
@@ -719,7 +729,7 @@ function EnrollModal({
           <Button variant="secondary" className="px-4 py-1.5 text-xs" onClick={onClose}>
             Cancel
           </Button>
-          <Button className="px-4 py-1.5 text-xs" disabled={busy} onClick={submit}>
+          <Button className="px-4 py-1.5 text-xs" loading={busy} onClick={submit}>
             Enroll Student
           </Button>
         </>
@@ -1507,7 +1517,7 @@ function StudentInspectorDrawer({
                 </Button>
               </>
             ) : (
-              <EmptyState>Loading welfare.</EmptyState>
+              <LoadingState variant="skeleton" rows={4} label="Loading welfare..." />
             )}
 
             <div className="border-t crm-border pt-3 space-y-2">

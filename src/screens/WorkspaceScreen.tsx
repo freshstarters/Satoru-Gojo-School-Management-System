@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { Card } from '../components/Card.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
+import { LoadingState } from '../components/LoadingState.tsx'
 import { usePreferences } from '../hooks/usePreferences.ts'
 import { firstPane, paneById, panesForRole } from '../navigation.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
@@ -93,7 +94,7 @@ export function WorkspaceScreen() {
           ) : null}
         </Card>
       ) : null}
-      <Suspense fallback={<p className="text-xs text-sub">Loading workspace…</p>}>
+      <Suspense fallback={<LoadingState variant="table" rows={6} label="Loading workspace..." />}>
         {pane.id === 'dashboard' ? (
           <DashboardScreen />
         ) : pane.id === 'settings' ? (

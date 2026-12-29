@@ -2,11 +2,12 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { AuthLayout } from './AuthLayout.tsx'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 export function PrivacyNotice() {
   const { config, configError, reloadConfig } = useAuth()
   if (configError) return <ErrorState onRetry={() => void reloadConfig()}>{configError}</ErrorState>
-  if (!config) return <p className="text-xs text-sub">Loading the privacy notice.</p>
+  if (!config) return <LoadingState variant="card" label="Loading privacy notice..." />
   const notice = config.privacy_notice
   return (
     <div className="space-y-3 text-xs text-body">

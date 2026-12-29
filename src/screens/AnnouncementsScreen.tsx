@@ -127,6 +127,8 @@ export function AnnouncementsScreen() {
   const [draftInitialBody, setDraftInitialBody] = useState(initialDraftBody)
   const [draftInitialSmsMode] = useState(initialNavState?.draftSmsMode ?? true)
   const [inspecting, setInspecting] = useState<AnnouncementRecord | null>(null)
+  const [inspectingOpen, setInspectingOpen] = useState(false)
+  const [inspectingLoading, setInspectingLoading] = useState(false)
   const [publishingTarget, setPublishingTarget] = useState<AnnouncementRecord | null>(null)
   const [publishingBusy, setPublishingBusy] = useState(false)
   const [publishError, setPublishError] = useState('')
@@ -214,11 +216,16 @@ export function AnnouncementsScreen() {
   }, [canWriteNotice])
 
   async function openInspector(row: AnnouncementRecord) {
+    setInspecting(row)
+    setInspectingOpen(true)
+    setInspectingLoading(true)
     try {
       const detail = await fetchAnnouncementDetail(row.id)
       setInspecting(detail)
     } catch (err) {
       pushToast(isApiError(err) ? err.detail : 'Unable to load announcement details.', 'danger')
+    } finally {
+      setInspectingLoading(false)
     }
   }
 
@@ -618,10 +625,16 @@ export function AnnouncementsScreen() {
       />
 
       <AnnouncementInspectorDrawer
+        open={inspectingOpen}
+        loading={inspectingLoading}
         announcement={inspecting}
         canWrite={canWriteNotice}
-        onClose={() => setInspecting(null)}
+        onClose={() => {
+          setInspectingOpen(false)
+          setInspecting(null)
+        }}
         onEdit={(record) => {
+          setInspectingOpen(false)
           setInspecting(null)
           setEditing(record)
           setFormOpen(true)

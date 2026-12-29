@@ -6,7 +6,7 @@ import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DatePicker } from '../components/DatePicker.tsx'
-import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
+import { ErrorState } from '../components/EmptyState.tsx'
 import { Select } from '../components/Select.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
@@ -22,6 +22,7 @@ import {
 } from '../service/attendance.ts'
 import { fetchClassrooms, type ClassroomRecord } from '../service/classes.ts'
 import { fetchCampuses, type CampusRecord } from '../service/settings.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 type DraftMark = {
   status: AttendanceStatus | null
@@ -406,7 +407,7 @@ export function AttendanceScreen() {
       </div>
 
       {failed ? <ErrorState onRetry={boot}>Attendance could not be loaded.</ErrorState> : null}
-      {!failed && !ready ? <EmptyState>Loading attendance.</EmptyState> : null}
+      {!failed && !ready ? <LoadingState variant="table" rows={6} label="Loading attendance..." /> : null}
 
       {!failed && ready ? (
         <>

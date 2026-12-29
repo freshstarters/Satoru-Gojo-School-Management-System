@@ -96,7 +96,7 @@ export function InviteScreen() {
           </label>
           <FieldErrors messages={formMessages} />
           {detail ? <p className="text-xs text-sub">{detail}</p> : null}
-          <Button type="submit" className="w-full px-3 py-1.5 text-xs" disabled={busy}>
+          <Button type="submit" className="w-full px-3 py-1.5 text-xs" loading={busy}>
             {busy ? 'Activating' : 'Complete setup'}
           </Button>
         </form>

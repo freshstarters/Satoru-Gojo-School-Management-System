@@ -17,6 +17,7 @@ import { setUsdReference, usePreferences } from '../hooks/usePreferences.ts'
 import { useSchoolProfile } from '../school/school-profile.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
 import { cloneAcademicYearStructure } from '../service/promotions.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 import {
   createAcademicYear,
   createCampus,
@@ -118,7 +119,7 @@ export function SettingsScreen() {
       </Card>
       <Subtabs tabs={TABS} value={tab} onChange={setTab} />
       {failed ? <ErrorState onRetry={load}>Settings could not be loaded.</ErrorState> : null}
-      {!failed && !ready ? <EmptyState>Loading school settings.</EmptyState> : null}
+      {!failed && !ready ? <LoadingState variant="skeleton" rows={6} label="Loading school settings..." /> : null}
       {!failed && ready && settings ? (
         <>
           {tab === 'school' ? (
@@ -255,7 +256,7 @@ function SchoolSection({
         </label>
         {error ? <p className="text-xs text-sub">{error}</p> : null}
         {canEdit ? (
-          <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void saveProfile()}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void saveProfile()}>
             Save profile
           </Button>
         ) : null}
@@ -539,7 +540,7 @@ function CampusDialog({
           <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose}>
             Cancel
           </Button>
-          <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void save()}>
             Save
           </Button>
         </>
@@ -725,7 +726,7 @@ function CalendarSection({
       {error ? <p className="text-xs text-sub">{error}</p> : null}
       {canEdit && selected ? (
         <div className="flex flex-wrap gap-2">
-          <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void save()}>
             Save calendar
           </Button>
           {!selected.is_current && canPromote ? (
@@ -870,7 +871,7 @@ function GradingSection({
       <p className="text-xs text-sub">Current total {Number.isFinite(sum) ? (sum / 100).toFixed(2) : '—'}%</p>
       {error ? <p className="text-xs text-sub">{error}</p> : null}
       {canEdit ? (
-        <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
+        <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void save()}>
           Save grading
         </Button>
       ) : null}
@@ -1003,7 +1004,7 @@ function CurrencySection({
 
       {error ? <FieldErrors messages={[error]} /> : null}
       {canEdit ? (
-        <Button className="px-3 py-1.5 text-xs" disabled={busy} onClick={() => void save()}>
+        <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void save()}>
           Save FX &amp; clearance
         </Button>
       ) : null}

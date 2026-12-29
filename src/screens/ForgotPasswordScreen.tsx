@@ -54,7 +54,7 @@ export function ForgotPasswordScreen() {
           </div>
           {message ? <p className="text-xs text-sub">{message}</p> : null}
           {isApiError(error) ? <p className="text-xs text-sub">{error.detail}</p> : null}
-          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" disabled={busy}>
+          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" loading={busy}>
             {busy ? 'Sending' : 'Send reset link'}
           </Button>
         </form>

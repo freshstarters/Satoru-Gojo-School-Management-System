@@ -7,7 +7,9 @@ import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
+import { Drawer } from '../components/Drawer.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
+import { LoadingState } from '../components/LoadingState.tsx'
 import { Select } from '../components/Select.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { NewStaffModal } from '../components/teachers/NewStaffModal.tsx'
@@ -369,24 +371,40 @@ export function TeachersScreen() {
         onOpen={(target) => navigate(`/teachers/${target.id}`)}
       />
 
-      {active && active.id === teacherId ? (
-        <TeacherInspectorDrawer
-          key={active.id}
-          open={Boolean(teacherId)}
-          staff={active}
-          tab={inspectorTab}
-          onTab={setInspectorTab}
-          canEdit={canEdit}
-          canChangeRole={canChangeRole}
-          canInvite={canCreate}
-          campuses={campuses}
-          divisions={divisions}
-          onClose={() => {
-            setActive(null)
-            navigate('/teachers')
-          }}
-          onSaved={() => setReloadKey((value) => value + 1)}
-        />
+      {teacherId ? (
+        active && active.id === teacherId ? (
+          <TeacherInspectorDrawer
+            key={active.id}
+            open={Boolean(teacherId)}
+            staff={active}
+            tab={inspectorTab}
+            onTab={setInspectorTab}
+            canEdit={canEdit}
+            canChangeRole={canChangeRole}
+            canInvite={canCreate}
+            campuses={campuses}
+            divisions={divisions}
+            onClose={() => {
+              setActive(null)
+              navigate('/teachers')
+            }}
+            onSaved={() => setReloadKey((value) => value + 1)}
+          />
+        ) : (
+          <Drawer
+            open
+            title="Staff details"
+            onClose={() => {
+              setActive(null)
+              navigate('/teachers')
+            }}
+          >
+            <div className="space-y-4">
+              <LoadingState variant="inline" label="Loading staff record..." />
+              <LoadingState variant="skeleton" rows={6} label="Loading staff record..." />
+            </div>
+          </Drawer>
+        )
       ) : null}
     </section>
   )

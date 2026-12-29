@@ -73,7 +73,7 @@ export function ChangePasswordScreen() {
             />
           </label>
           {detail ? <p className="text-xs text-sub">{detail}</p> : null}
-          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" disabled={busy}>
+          <Button type="submit" className="w-full py-2.5 text-xs font-semibold" loading={busy}>
             {busy ? 'Updating' : 'Update password'}
           </Button>
         </form>

@@ -28,6 +28,7 @@ import {
 } from '../service/finance.ts'
 import { fetchCampuses, fetchGradeLevels, type CampusRecord } from '../service/settings.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 function clearanceTone(status: string) {
   if (status === 'cleared') return 'success'
@@ -399,7 +400,7 @@ export function FeesScreen() {
       </div>
 
       {error ? <ErrorState onRetry={loadData}>{error}</ErrorState> : null}
-      {!error && !ready ? <EmptyState>Loading tuition and fee records...</EmptyState> : null}
+      {!error && !ready ? <LoadingState variant="table" rows={6} label="Loading tuition and fee records..." /> : null}
 
       {!error && ready && subtab === 'invoices' ? (
         <Card className="overflow-hidden">

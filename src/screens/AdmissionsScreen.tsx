@@ -23,6 +23,7 @@ import {
 } from '../service/admissions.ts'
 import { isApiError } from '../service/apiClient.ts'
 import { fetchCampuses, fetchGradeLevels, type CampusRecord, type GradeLevel } from '../service/settings.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 const BOARD_STAGES: { id: AdmissionStage; label: string }[] = [
   { id: 'inquiry', label: 'Inquiry' },
@@ -254,7 +255,7 @@ export function AdmissionsScreen() {
           <p className="text-xs text-rose-600 dark:text-rose-400">{errorText}</p>
         </Card>
       ) : loading && !data ? (
-        <p className="text-xs text-sub">Loading admissions pipeline...</p>
+        <LoadingState variant="table" rows={6} label="Loading admissions pipeline..." />
       ) : view === 'kanban' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-5">

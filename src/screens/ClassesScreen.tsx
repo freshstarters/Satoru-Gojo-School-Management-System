@@ -13,6 +13,7 @@ import { Subtabs } from '../components/Subtabs.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../service/apiClient.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 import {
   assignSubstitute,
   createClassroom,
@@ -223,7 +224,7 @@ export function ClassesScreen() {
   const teacherOptions = teachers.map((row) => ({ value: row.id, label: row.display_name }))
   const selectedClassroom = classrooms.find((row) => row.id === selectedClassroomId) ?? null
 
-  if (!ready) return <p className="text-xs text-sub">Loading classes.</p>
+  if (!ready) return <LoadingState variant="table" rows={6} label="Loading classes..." />
   if (failed) return <ErrorState onRetry={loadBase}>Could not load classes.</ErrorState>
 
   return (

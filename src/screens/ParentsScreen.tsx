@@ -7,7 +7,9 @@ import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { DirectoryRowMenu, type DirectoryRowMenuTarget } from '../components/DirectoryRowMenu.tsx'
+import { Drawer } from '../components/Drawer.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
+import { LoadingState } from '../components/LoadingState.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { NewParentModal } from '../components/parents/NewParentModal.tsx'
 import { ParentInspectorDrawer } from '../components/parents/ParentInspectorDrawer.tsx'
@@ -323,22 +325,38 @@ export function ParentsScreen() {
         onOpen={(target) => navigate(`/parents/${target.id}`)}
       />
 
-      {active && active.id === parentId ? (
-        <ParentInspectorDrawer
-          key={active.id}
-          open={Boolean(parentId)}
-          guardian={active}
-          tab={inspectorTab}
-          onTab={setInspectorTab}
-          canEdit={canEdit}
-          canSeeBalance={canSeeBalance}
-          students={students}
-          onClose={() => {
-            setActive(null)
-            navigate('/parents')
-          }}
-          onSaved={() => setReloadKey((value) => value + 1)}
-        />
+      {parentId ? (
+        active && active.id === parentId ? (
+          <ParentInspectorDrawer
+            key={active.id}
+            open={Boolean(parentId)}
+            guardian={active}
+            tab={inspectorTab}
+            onTab={setInspectorTab}
+            canEdit={canEdit}
+            canSeeBalance={canSeeBalance}
+            students={students}
+            onClose={() => {
+              setActive(null)
+              navigate('/parents')
+            }}
+            onSaved={() => setReloadKey((value) => value + 1)}
+          />
+        ) : (
+          <Drawer
+            open
+            title="Guardian details"
+            onClose={() => {
+              setActive(null)
+              navigate('/parents')
+            }}
+          >
+            <div className="space-y-4">
+              <LoadingState variant="inline" label="Loading guardian record..." />
+              <LoadingState variant="skeleton" rows={6} label="Loading guardian record..." />
+            </div>
+          </Drawer>
+        )
       ) : null}
     </section>
   )

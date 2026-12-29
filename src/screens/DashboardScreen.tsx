@@ -20,6 +20,7 @@ import {
   type DashboardPayload,
 } from '../service/dashboard.ts'
 import { formatLrd, formatUsdEquivalent } from '../utils/money.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 const COMBO_TABS = [
   { id: 'sem1', label: 'Sem 1' },
@@ -120,7 +121,7 @@ export function DashboardScreen() {
   }, [])
 
   if (error) return <ErrorState onRetry={loadDashboard}>{error}</ErrorState>
-  if (!data) return <p className="text-xs text-sub">Loading campus metrics…</p>
+  if (!data) return <LoadingState variant="card" label="Loading campus metrics..." />
 
   const fx = data.meta.lrd_per_usd
   const showUsd = preferences.showUsd && fx != null

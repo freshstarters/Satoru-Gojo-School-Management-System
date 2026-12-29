@@ -33,6 +33,7 @@ import {
 } from '../service/library.ts'
 import { fetchCampuses, fetchGradeLevels, type CampusRecord, type GradeLevel } from '../service/settings.ts'
 import { formatIsoDate, formatMonroviaDate } from '../utils/datetime.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 
 type LibraryTab = 'catalog' | 'loans' | 'materials'
 
@@ -531,7 +532,7 @@ export function LibraryScreen() {
       <Subtabs tabs={tabs} value={activeTab} onChange={switchTab} />
 
       {!ready ? (
-        <p className="text-xs text-sub">Loading library workspace…</p>
+        <LoadingState variant="table" rows={6} label="Loading library workspace..." />
       ) : activeTab === 'catalog' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">

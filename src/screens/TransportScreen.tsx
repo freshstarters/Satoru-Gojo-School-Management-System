@@ -17,6 +17,7 @@ import {
   type AcademicYear,
   type CampusRecord,
 } from '../service/settings.ts'
+import { LoadingState } from '../components/LoadingState.tsx'
 import {
   fetchBusAssignments,
   fetchBusRouteDetail,
@@ -202,7 +203,7 @@ export function TransportScreen() {
         {error ? <ErrorState>{error}</ErrorState> : null}
 
         {!ready ? (
-          <EmptyState>Loading bus routes…</EmptyState>
+          <LoadingState variant="table" rows={5} label="Loading bus routes..." />
         ) : (
           <>
             <div className="space-y-3">
@@ -522,7 +523,7 @@ export function TransportScreen() {
       {error ? <ErrorState>{error}</ErrorState> : null}
 
       {!ready ? (
-        <EmptyState>Loading bus routes…</EmptyState>
+        <LoadingState variant="table" rows={5} label="Loading bus routes..." />
       ) : routes.length === 0 ? (
         <Card className="p-6">
           <EmptyState>No bus routes match your filters.</EmptyState>
