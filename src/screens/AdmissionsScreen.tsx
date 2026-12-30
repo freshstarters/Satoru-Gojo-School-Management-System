@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { AdmissionsTrendsTab } from '../components/admissions/AdmissionsTrendsTab.tsx'
 import { ApplicantFormModal } from '../components/admissions/ApplicantFormModal.tsx'
 import { ApplicantInspectorDrawer } from '../components/admissions/ApplicantInspectorDrawer.tsx'
 import { stageTone } from '../components/admissions/admissionsBadges.ts'
@@ -22,7 +23,14 @@ import {
   type AdmissionStage,
 } from '../service/admissions.ts'
 import { isApiError } from '../service/apiClient.ts'
-import { fetchCampuses, fetchGradeLevels, type CampusRecord, type GradeLevel } from '../service/settings.ts'
+import {
+  fetchAcademicYears,
+  fetchCampuses,
+  fetchGradeLevels,
+  type AcademicYear,
+  type CampusRecord,
+  type GradeLevel,
+} from '../service/settings.ts'
 import { LoadingState } from '../components/LoadingState.tsx'
 
 const BOARD_STAGES: { id: AdmissionStage; label: string }[] = [
@@ -36,14 +44,31 @@ const BOARD_STAGES: { id: AdmissionStage; label: string }[] = [
 export function AdmissionsScreen() {
   const { applicantId } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [view, setView] = useState<'kanban' | 'table'>('kanban')
-  const [search, setSearch] = useState('')
-  const [campusId, setCampusId] = useState('')
-  const [showArchived, setShowArchived] = useState(false)
+  const rawTab = searchParams.get('tab') || 'kanban'
+  const view: 'kanban' | 'table' | 'trends' =
+    rawTab === 'table' || rawTab === 'trends' ? rawTab : 'kanban'
+  const search = searchParams.get('q') || ''
+  const campusId = searchParams.get('campus') || ''
+  const yearId = searchParams.get('year') || ''
+  const showArchived = searchParams.get('archived') === '1'
+
+  function patchQuery(patch: Record<string, string | null | undefined>) {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value == null || value === '' || (key === 'tab' && value === 'kanban')) {
+        next.delete(key)
+      } else {
+        next.set(key, value)
+      }
+    }
+    setSearchParams(next, { replace: true })
+  }
 
   const [data, setData] = useState<AdmissionsListResponse | null>(null)
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
+  const [years, setYears] = useState<AcademicYear[]>([])
   const [grades, setGrades] = useState<GradeLevel[]>([])
   const [loading, setLoading] = useState(true)
   const [errorText, setErrorText] = useState('')
@@ -87,10 +112,11 @@ export function AdmissionsScreen() {
   }, [search, campusId, showArchived, listReloadKey])
 
   useEffect(() => {
-    void Promise.all([fetchCampuses(), fetchGradeLevels()])
-      .then(([campusRows, gradeRows]) => {
+    void Promise.all([fetchCampuses(), fetchGradeLevels(), fetchAcademicYears()])
+      .then(([campusRows, gradeRows, yearRows]) => {
         setCampuses(campusRows)
         setGrades(gradeRows)
+        setYears(yearRows)
       })
       .catch(() => {})
   }, [])
@@ -98,7 +124,8 @@ export function AdmissionsScreen() {
   const openInspector = useCallback(
     async (id: string, syncRoute = true) => {
       if (syncRoute && applicantId !== id) {
-        navigate(`/admissions/${id}`)
+        const qs = searchParams.toString()
+        navigate(qs ? `/admissions/${id}?${qs}` : `/admissions/${id}`)
       }
       setDrawerOpen(true)
       setDetailLoading(true)
@@ -112,7 +139,7 @@ export function AdmissionsScreen() {
         setDetailLoading(false)
       }
     },
-    [applicantId, navigate],
+    [applicantId, navigate, searchParams],
   )
 
   useEffect(() => {
@@ -140,7 +167,8 @@ export function AdmissionsScreen() {
     setDrawerOpen(false)
     setSelectedDetail(null)
     if (applicantId) {
-      navigate('/admissions')
+      const qs = searchParams.toString()
+      navigate(qs ? `/admissions?${qs}` : '/admissions')
     }
   }
 
@@ -184,7 +212,7 @@ export function AdmissionsScreen() {
   const canWrite = data?.permissions.can_write ?? false
   const applicants = data?.applicants ?? []
   const archivedRows = applicants.filter((a) => a.is_archived)
-  const hasFilters = Boolean(search.trim() || campusId || showArchived)
+  const hasFilters = Boolean(search.trim() || campusId || yearId || showArchived)
 
   return (
     <div className="space-y-5">
@@ -201,42 +229,59 @@ export function AdmissionsScreen() {
             tabs={[
               { id: 'kanban', label: 'Board' },
               { id: 'table', label: 'Table' },
+              { id: 'trends', label: 'Trends' },
             ]}
             value={view}
-            onChange={(id) => setView(id as 'kanban' | 'table')}
+            onChange={(id) => patchQuery({ tab: id })}
           />
           <GojoAiButton pane="admissions" variant="secondary" tooltip="Ask Gojo about admissions" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search applicants..."
-            className="crm-input w-44 px-3 py-1.5 text-xs"
-          />
-          <Select
-            ariaLabel="Filter by Campus"
-            value={campusId}
-            onChange={setCampusId}
-            className="w-44"
-            options={[
-              { value: '', label: 'All campuses' },
-              ...campuses.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-          <Button
-            variant={showArchived ? 'primary' : 'secondary'}
-            className="px-2.5 py-1.5 text-xs"
-            onClick={() => setShowArchived((prev) => !prev)}
-          >
-            {showArchived ? 'Hide Archived' : `Archived (${data?.summary.archived ?? 0})`}
-          </Button>
+          {view !== 'trends' ? (
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => patchQuery({ q: e.target.value || null })}
+              placeholder="Search applicants..."
+              className="crm-input w-44 px-3 py-1.5 text-xs"
+            />
+          ) : null}
+          <div className="w-44">
+            <Select
+              ariaLabel="Filter by Campus"
+              value={campusId}
+              onChange={(value) => patchQuery({ campus: value || null })}
+              options={[
+                { value: '', label: 'All campuses' },
+                ...campuses.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </div>
+          {view === 'trends' ? (
+            <div className="w-40">
+              <Select
+                ariaLabel="Filter by Academic Year"
+                value={yearId}
+                onChange={(value) => patchQuery({ year: value || null })}
+                options={[
+                  { value: '', label: 'All years' },
+                  ...years.map((y) => ({
+                    value: y.id,
+                    label: y.is_current ? `${y.label} (Current)` : y.label,
+                  })),
+                ]}
+              />
+            </div>
+          ) : (
+            <Button
+              variant={showArchived ? 'primary' : 'secondary'}
+              className="px-2.5 py-1.5 text-xs"
+              onClick={() => patchQuery({ archived: showArchived ? null : '1' })}
+            >
+              {showArchived ? 'Hide Archived' : `Archived (${data?.summary.archived ?? 0})`}
+            </Button>
+          )}
           <ClearFiltersButton
             visible={hasFilters}
-            onClick={() => {
-              setSearch('')
-              setCampusId('')
-              setShowArchived(false)
-            }}
+            onClick={() => patchQuery({ q: null, campus: null, year: null, archived: null })}
           />
           {canWrite ? (
             <Button
@@ -250,7 +295,13 @@ export function AdmissionsScreen() {
         </div>
       </div>
 
-      {errorText ? (
+      {view === 'trends' ? (
+        <AdmissionsTrendsTab
+          campusId={campusId}
+          academicYearId={yearId}
+          reloadKey={listReloadKey}
+        />
+      ) : errorText ? (
         <Card className="p-4">
           <p className="text-xs text-rose-600 dark:text-rose-400">{errorText}</p>
         </Card>

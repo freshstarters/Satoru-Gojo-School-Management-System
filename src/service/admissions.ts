@@ -28,6 +28,8 @@ export type AdmissionApplicant = {
   target_grade_id: string
   target_grade_name: string
   target_division_name: string
+  academic_year_id: string | null
+  academic_year_label: string | null
   previous_school: string
   guardian_name: string
   guardian_phone: string
@@ -190,5 +192,80 @@ export function enrollApplicant(applicantId: string, payload: EnrollApplicantPay
 export function deleteApplicant(applicantId: string) {
   return apiRequest<void>(`/admissions/${applicantId}/`, {
     method: 'DELETE',
+  })
+}
+
+export type AdmissionsTrendsResponse = {
+  filters: {
+    campus_id: string | null
+    campus_name: string | null
+    academic_year_id: string | null
+    academic_year_label: string | null
+  }
+  kpis: {
+    total_applications: number
+    active_pipeline_count: number
+    accepted_only_count: number
+    accepted_count: number
+    enrolled_count: number
+    waitlisted_count: number
+    declined_count: number
+    approval_rate_pct: number
+    enrollment_conversion_rate_pct: number
+    acceptance_to_enrollment_rate_pct: number
+    avg_placement_score: number | null
+  }
+  gender_distribution: {
+    gender: AdmissionGender
+    label: string
+    count: number
+    pct: number
+  }[]
+  stage_funnel: {
+    stage: AdmissionStage
+    label: string
+    count: number
+    pct_of_total: number
+    is_archived: boolean
+  }[]
+  campus_breakdown: {
+    campus_id: string
+    campus_name: string
+    total: number
+    accepted: number
+    enrolled: number
+    approval_rate_pct: number
+    conversion_rate_pct: number
+    share_pct: number
+  }[]
+  division_breakdown: {
+    division_id: string
+    division_name: string
+    total: number
+    accepted: number
+    enrolled: number
+    approval_rate_pct: number
+    conversion_rate_pct: number
+    share_pct: number
+  }[]
+  monthly_intake: {
+    month: string
+    label: string
+    applications: number
+    accepted: number
+    enrolled: number
+  }[]
+}
+
+export function fetchAdmissionsTrends(params: {
+  campus_id?: string
+  academic_year_id?: string
+} = {}) {
+  const qs = new URLSearchParams()
+  if (params.campus_id) qs.set('campus_id', params.campus_id)
+  if (params.academic_year_id) qs.set('academic_year_id', params.academic_year_id)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiRequest<AdmissionsTrendsResponse>(`/admissions/trends/${suffix}`, {
+    skipCache: true,
   })
 }
