@@ -24,6 +24,7 @@ export type AiAssistRequest = {
   action_type: AiActionType
   prompt?: string
   pane?: string
+  subtab?: string
   history?: AiChatMessage[]
   sms_mode?: boolean
 }

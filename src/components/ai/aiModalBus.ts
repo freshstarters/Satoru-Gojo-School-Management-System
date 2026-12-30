@@ -5,6 +5,7 @@ export type AiModalSeed = {
   prompt: string
   answer?: string
   pane?: string
+  subtab?: string
 }
 
 type Listener = (seed: AiModalSeed | null) => void
@@ -17,8 +18,13 @@ export function openAiModalWithSeed(seed: AiModalSeed) {
   }
 }
 
-export function openAiModalForPane(pane: string, prompt = '', actionType: AiActionType = 'custom_query') {
-  openAiModalWithSeed({ actionType, prompt, pane })
+export function openAiModalForPane(
+  pane: string,
+  prompt = '',
+  actionType: AiActionType = 'custom_query',
+  subtab?: string,
+) {
+  openAiModalWithSeed({ actionType, prompt, pane, subtab })
 }
 
 export function subscribeAiModalOpen(listener: Listener) {

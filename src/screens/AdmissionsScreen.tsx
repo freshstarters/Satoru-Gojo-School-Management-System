@@ -234,7 +234,7 @@ export function AdmissionsScreen() {
             value={view}
             onChange={(id) => patchQuery({ tab: id })}
           />
-          <GojoAiButton pane="admissions" variant="secondary" tooltip="Ask Gojo about admissions" />
+          <GojoAiButton pane="admissions" subtab={view} variant="secondary" tooltip="Ask Gojo about admissions" />
           {view !== 'trends' ? (
             <input
               type="search"

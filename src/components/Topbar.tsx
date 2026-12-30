@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.ts'
 import { pushToast } from '../hooks/useToasts.ts'
 import { useSyncState } from '../hooks/useSyncState.ts'
@@ -45,6 +45,15 @@ export function Topbar({
   const preferences = usePreferences()
   const profile = useSchoolProfile()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const currentSubtab =
+    pane?.id === 'fees'
+      ? searchParams.get('tab') || 'invoices'
+      : pane?.id === 'students'
+        ? searchParams.get('view') || 'roster'
+        : pane?.id === 'admissions'
+          ? searchParams.get('tab') || 'kanban'
+          : undefined
   const { confirmNavigation } = useUnsavedGuard()
   const searchWrapRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -598,6 +607,7 @@ export function Topbar({
       <AiAssistModal
         open={aiOpen}
         currentPane={pane?.id ?? 'dashboard'}
+        currentSubtab={currentSubtab}
         seed={aiSeed}
         onClose={() => {
           setAiOpen(false)

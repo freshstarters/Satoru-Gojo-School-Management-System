@@ -33,15 +33,39 @@ const PANE_SUGGESTIONS: Record<string, string[]> = {
   ],
   students: [
     'How many students are currently enrolled and at risk?',
-    'Summarize student distribution across campuses.',
+    'Summarize recent campus clinic alerts and allergy visits.',
+  ],
+  'students:clinic': [
+    'Summarize today’s clinic visits, sent-home cases, and hospital referrals.',
+    'Are there unnotified critical clinic visits or allergy alerts?',
   ],
   admissions: [
     'Summarize the open admissions pipeline by stage.',
     'How many applicants are awaiting acceptance or enrollment?',
   ],
+  'admissions:trends': [
+    'Summarize the open admissions pipeline by stage and demand.',
+    'How many applicants are awaiting acceptance or enrollment?',
+  ],
   fees: [
     'Summarize overdue LRD balances and exam clearance holds.',
     'Draft a polite fee reminder SMS for parents.',
+  ],
+  'fees:invoices': [
+    'Summarize overdue LRD balances and exam clearance holds.',
+    'Draft a polite fee reminder SMS for parents.',
+  ],
+  'fees:scholarships': [
+    'Summarize active named scholarship programs and total concessions awarded.',
+    'Are any Teacher’s Wards flagged STAFF_INACTIVE_REVIEW?',
+  ],
+  'fees:payroll': [
+    'Summarize current payroll run statuses and pending payroll adjustments.',
+    'How many active Teacher’s Ward monthly installments are scheduled?',
+  ],
+  'fees:cashbook': [
+    'What is our Net Cashflow this month and academic year?',
+    'Break down our top cash-out expense categories and payroll burn.',
   ],
   classes: [
     'Which bell slots are currently uncovered?',
@@ -77,6 +101,20 @@ const PANE_SUGGESTIONS: Record<string, string[]> = {
   ],
 }
 
+const SUBTAB_LABELS: Record<string, string> = {
+  invoices: 'Invoices',
+  schedule: 'Fee Schedule',
+  scholarships: 'Scholarships & Wards',
+  ledger: 'Ledger',
+  payroll: 'Payroll',
+  cashbook: 'Cashbook',
+  roster: 'Roster',
+  clinic: 'Clinic',
+  kanban: 'Board',
+  table: 'Table',
+  trends: 'Trends',
+}
+
 const PANE_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
   students: 'Students',
@@ -103,11 +141,13 @@ type ChatEntry = AiChatMessage & {
 export function AiAssistModal({
   open,
   currentPane = 'dashboard',
+  currentSubtab,
   seed,
   onClose,
 }: {
   open: boolean
   currentPane?: string
+  currentSubtab?: string
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
@@ -117,6 +157,7 @@ export function AiAssistModal({
       key={user?.id ?? 'anon'}
       open={open}
       currentPane={currentPane}
+      currentSubtab={currentSubtab}
       seed={seed}
       onClose={onClose}
     />
@@ -126,11 +167,13 @@ export function AiAssistModal({
 function GojoChatSidebar({
   open,
   currentPane = 'dashboard',
+  currentSubtab,
   seed,
   onClose,
 }: {
   open: boolean
   currentPane?: string
+  currentSubtab?: string
   seed?: AiModalSeed | null
   onClose: () => void
 }) {
@@ -142,6 +185,7 @@ function GojoChatSidebar({
   const [status, setStatus] = useState<AiAssistStatus | null>(null)
   const [actionType, setActionType] = useState<AiActionType>('custom_query')
   const [activePane, setActivePane] = useState<string>(currentPane)
+  const [activeSubtab, setActiveSubtab] = useState<string | undefined>(currentSubtab)
   const [prompt, setPrompt] = useState('')
   const [smsMode, setSmsMode] = useState(true)
   const [thread, setThread] = useState<ChatEntry[]>([])
@@ -157,12 +201,16 @@ function GojoChatSidebar({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const statusLoadedRef = useRef(false)
 
-  // Sync activePane to the current route when opened from Topbar, and handle pane/dashboard seeds
+  // Sync activePane/activeSubtab to the current route when opened from Topbar, and handle pane/dashboard seeds
   if (open && !wasOpen) {
     setWasOpen(true)
     const nextPane = seed?.pane ?? currentPane
+    const nextSubtab = seed?.subtab ?? currentSubtab
     if (nextPane && nextPane !== activePane) {
       setActivePane(nextPane)
+    }
+    if (nextSubtab !== activeSubtab) {
+      setActiveSubtab(nextSubtab)
     }
     setErrorDetail('')
   } else if (!open && wasOpen) {
@@ -172,6 +220,7 @@ function GojoChatSidebar({
   if (seed && seed !== appliedSeed) {
     setAppliedSeed(seed)
     setActivePane(seed.pane ?? currentPane)
+    setActiveSubtab(seed.subtab ?? currentSubtab)
     setErrorDetail('')
     const hasActiveContext = thread.length > 0 || Boolean(draftText.trim())
     if (!hasActiveContext || seed.actionType !== 'custom_query') {
@@ -253,8 +302,16 @@ function GojoChatSidebar({
   const followUpsUsed = Math.max(0, Math.floor(thread.length / 2) - 1)
   const hasConversation = thread.length > 0
   const followUpCapReached = hasConversation && followUpsUsed >= MAX_FOLLOW_UPS
-  const suggestions = PANE_SUGGESTIONS[activePane] ?? PANE_SUGGESTIONS.dashboard
-  const activePaneLabel = PANE_LABELS[activePane] ?? 'Dashboard'
+  const subtabKey = activeSubtab ? `${activePane}:${activeSubtab}` : ''
+  const suggestions =
+    (subtabKey && PANE_SUGGESTIONS[subtabKey]) ||
+    PANE_SUGGESTIONS[activePane] ||
+    PANE_SUGGESTIONS.dashboard
+  const basePaneLabel = PANE_LABELS[activePane] ?? 'Dashboard'
+  const activePaneLabel =
+    activeSubtab && SUBTAB_LABELS[activeSubtab]
+      ? `${basePaneLabel} · ${SUBTAB_LABELS[activeSubtab]}`
+      : basePaneLabel
 
   function handleActionChange(nextAction: AiActionType) {
     setActionType(nextAction)
@@ -305,6 +362,7 @@ function GojoChatSidebar({
         action_type: targetAction,
         prompt: trimmed || undefined,
         pane: activePane,
+        subtab: activeSubtab,
         history: priorHistory.length ? priorHistory : undefined,
         sms_mode: targetAction === 'draft_parent_notice' ? smsMode : undefined,
       })
@@ -447,7 +505,7 @@ function GojoChatSidebar({
                   Hello{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}. How can I help?
                 </p>
                 <p className="text-xs leading-relaxed text-sub">
-                  Ask about school leadership, attendance, fees, WAEC readiness, library loans, bus routes, or draft parent notices.
+                  Ask about school leadership, attendance, fees, scholarships, Teacher&apos;s Wards, payroll, cashbook cashflow, clinic alerts, WAEC readiness, or draft parent notices.
                 </p>
               </div>
               <div className="space-y-2">

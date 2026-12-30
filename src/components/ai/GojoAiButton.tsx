@@ -21,6 +21,7 @@ export function GojoAiIcon({ className = 'h-4 w-4' }: { className?: string }) {
 
 export function GojoAiButton({
   pane,
+  subtab,
   prompt = '',
   actionType = 'custom_query',
   tooltip = 'Ask Gojo',
@@ -29,6 +30,7 @@ export function GojoAiButton({
   onOpen,
 }: {
   pane?: string
+  subtab?: string
   prompt?: string
   actionType?: AiActionType
   tooltip?: string
@@ -56,7 +58,7 @@ export function GojoAiButton({
           onOpen()
           return
         }
-        openAiModalForPane(pane ?? 'dashboard', prompt, actionType)
+        openAiModalForPane(pane ?? 'dashboard', prompt, actionType, subtab)
       }}
     >
       <GojoAiIcon />
