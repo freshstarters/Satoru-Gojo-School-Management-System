@@ -11,8 +11,10 @@ import { Drawer } from '../components/Drawer.tsx'
 import { ErrorState } from '../components/EmptyState.tsx'
 import { LoadingState } from '../components/LoadingState.tsx'
 import { Select } from '../components/Select.tsx'
+import { Subtabs } from '../components/Subtabs.tsx'
 import { GojoAiButton } from '../components/ai/GojoAiButton.tsx'
 import { NewStaffModal } from '../components/teachers/NewStaffModal.tsx'
+import { StaffWardsReadOnlyPanel } from '../components/teachers/StaffWardsReadOnlyPanel.tsx'
 import { TeacherInspectorDrawer } from '../components/teachers/TeacherInspectorDrawer.tsx'
 import { pushToast } from '../hooks/useToasts.ts'
 import { fetchCampuses, fetchGradeLevels, type CampusRecord } from '../service/settings.ts'
@@ -48,6 +50,12 @@ export function TeachersScreen() {
   const canEdit =
     user?.role === 'principal' || user?.role === 'vice_principal_administration'
   const canChangeRole = user?.role === 'principal'
+  const canSeeWards =
+    user?.role === 'principal' ||
+    user?.role === 'business_manager' ||
+    user?.role === 'registrar' ||
+    user?.role === 'vice_principal_administration'
+  const viewMode = canSeeWards && searchParams.get('view') === 'wards' ? 'wards' : 'directory'
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -182,6 +190,16 @@ export function TeachersScreen() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canSeeWards ? (
+            <Subtabs
+              tabs={[
+                { id: 'directory', label: 'Staff Directory' },
+                { id: 'wards', label: 'Staff Wards' },
+              ]}
+              value={viewMode}
+              onChange={(next) => patchFilters({ view: next === 'wards' ? 'wards' : null, page: 1 })}
+            />
+          ) : null}
           <input
             type="search"
             value={q}
@@ -233,6 +251,10 @@ export function TeachersScreen() {
         </div>
       </div>
 
+      {viewMode === 'wards' ? (
+        <StaffWardsReadOnlyPanel search={q} />
+      ) : (
+      <>
       {failed ? (
         <ErrorState
           onRetry={() => {
@@ -349,6 +371,8 @@ export function TeachersScreen() {
           </div>
         </div>
       </Card>
+      </>
+      )}
 
       {addOpen ? (
         <NewStaffModal

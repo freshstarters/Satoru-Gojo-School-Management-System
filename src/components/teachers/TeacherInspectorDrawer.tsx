@@ -331,9 +331,11 @@ export function TeacherInspectorDrawer({
                         <div className="font-medium text-main">{ward.student_name}</div>
                         <div className="text-[11px] text-sub">
                           {ward.student_code}
-                          {ward.monthly_installment_lrd != null
-                            ? ` · ${formatLrd(ward.monthly_installment_lrd)} / mo`
-                            : ''}
+                          {ward.monthly_installment_lrd != null ? (
+                            <span className="num-tabular">
+                              {` · ${formatLrd(ward.monthly_installment_lrd)} / mo`}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                       <Badge
@@ -363,7 +365,7 @@ export function TeacherInspectorDrawer({
                       Cap: {formatLrd(staff.ward_deduction_summary.max_monthly_deduction_lrd)}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full crm-subtle overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
                         staff.ward_deduction_summary.usage_pct >= 90

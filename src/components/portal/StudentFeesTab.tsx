@@ -92,40 +92,79 @@ export function StudentFeesTab({
         ) : (
           <>
             <div className="space-y-2 md:hidden">
-              {invoices.map((inv) => (
-                <Card key={inv.id} className="space-y-2 p-3.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="num-tabular font-semibold text-main">{inv.invoice_number}</span>
-                    <Badge tone={inv.status === 'Paid' ? 'success' : 'neutral'}>
-                      {inv.status_label}
-                    </Badge>
-                  </div>
-                  <div className="text-[11px] text-sub">
-                    {inv.academic_year}
-                    {inv.due_date ? ` · Due ${inv.due_date}` : ''}
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 border-t crm-border pt-2">
-                    <div>
-                      <div className="text-[10px] text-sub">Net</div>
-                      <div className="num-tabular font-medium text-main">
-                        {formatLrd(inv.net_total_lrd)}
+              {invoices.map((inv) => {
+                const st = inv.status.toLowerCase()
+                return (
+                  <Card key={inv.id} className="space-y-2 p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="num-tabular font-semibold text-main">{inv.invoice_number}</span>
+                      <Badge
+                        tone={
+                          st === 'paid' || st === 'waived'
+                            ? 'success'
+                            : st === 'overdue'
+                              ? 'danger'
+                              : st === 'partial'
+                                ? 'info'
+                                : 'warn'
+                        }
+                      >
+                        {inv.status_label}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] text-sub">
+                      {inv.academic_year}
+                      {inv.due_date ? ` · Due ${inv.due_date}` : ''}
+                    </div>
+                    {(inv.scholarships?.length ?? 0) > 0 || inv.staff_ward ? (
+                      <div className="flex flex-wrap gap-1">
+                        {inv.scholarships?.map((s) => (
+                          <Badge key={s.id} tone="info">
+                            {s.program_name}
+                          </Badge>
+                        ))}
+                        {inv.staff_ward ? (
+                          <Badge tone={inv.staff_ward.staff_backed ? 'success' : 'warn'}>
+                            {inv.staff_ward.staff_backed
+                              ? "Teacher's Ward (Staff-Backed)"
+                              : `Ward · ${inv.staff_ward.status_label}`}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <div className="grid grid-cols-3 gap-2 border-t crm-border pt-2">
+                      <div>
+                        <div className="text-[10px] text-sub">Net</div>
+                        <div className="num-tabular font-medium text-main">
+                          {formatLrd(inv.net_total_lrd)}
+                        </div>
+                        {inv.discount_lrd > 0 ? (
+                          <div className="num-tabular text-[10px] text-sub">
+                            -{formatLrd(inv.discount_lrd)}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-sub">Paid</div>
+                        <div className="num-tabular font-medium text-body">
+                          {formatLrd(inv.paid_lrd)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-sub">Balance</div>
+                        <div className="num-tabular font-semibold text-main">
+                          {formatLrd(inv.balance_lrd)}
+                        </div>
+                        {(inv.credit_lrd ?? 0) > 0 ? (
+                          <div className="num-tabular text-[10px]" style={{ color: 'var(--badge-success-text)' }}>
+                            Credit: {formatLrd(inv.credit_lrd)}
+                          </div>
+                        ) : null}
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[10px] text-sub">Paid</div>
-                      <div className="num-tabular font-medium text-body">
-                        {formatLrd(inv.paid_lrd)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-sub">Balance</div>
-                      <div className="num-tabular font-semibold text-main">
-                        {formatLrd(inv.balance_lrd)}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                )
+              })}
             </div>
 
             <div className="crm-card hidden overflow-hidden md:block">
@@ -134,7 +173,8 @@ export function StudentFeesTab({
                   <thead>
                     <tr className="border-b crm-border text-[11px] font-semibold uppercase text-sub">
                       <th className="px-4 py-3">Invoice</th>
-                      <th className="px-4 py-3">Academic Year</th>
+                      <th className="px-4 py-3">Academic Year &amp; Awards</th>
+                      <th className="px-4 py-3 text-right">Gross / Concession</th>
                       <th className="px-4 py-3 text-right">Net Total</th>
                       <th className="px-4 py-3 text-right">Paid</th>
                       <th className="px-4 py-3 text-right">Balance</th>
@@ -142,28 +182,83 @@ export function StudentFeesTab({
                     </tr>
                   </thead>
                   <tbody className="divide-y crm-border text-xs">
-                    {invoices.map((inv) => (
-                      <tr key={inv.id} className="crm-hover">
-                        <td className="num-tabular px-4 py-3 font-medium text-main">
-                          {inv.invoice_number}
-                        </td>
-                        <td className="px-4 py-3 text-body">{inv.academic_year}</td>
-                        <td className="num-tabular px-4 py-3 text-right text-body">
-                          {formatLrd(inv.net_total_lrd)}
-                        </td>
-                        <td className="num-tabular px-4 py-3 text-right text-body">
-                          {formatLrd(inv.paid_lrd)}
-                        </td>
-                        <td className="num-tabular px-4 py-3 text-right font-semibold text-main">
-                          {formatLrd(inv.balance_lrd)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge tone={inv.status === 'Paid' ? 'success' : 'neutral'}>
-                            {inv.status_label}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
+                    {invoices.map((inv) => {
+                      const st = inv.status.toLowerCase()
+                      return (
+                        <tr key={inv.id} className="crm-hover">
+                          <td className="num-tabular px-4 py-3 font-medium text-main align-top">
+                            {inv.invoice_number}
+                          </td>
+                          <td className="px-4 py-3 text-body align-top space-y-1">
+                            <div>{inv.academic_year}</div>
+                            {(inv.scholarships?.length ?? 0) > 0 || inv.staff_ward ? (
+                              <div className="flex flex-wrap gap-1">
+                                {inv.scholarships?.map((s) => (
+                                  <Badge key={s.id} tone="info">
+                                    {s.program_name}
+                                  </Badge>
+                                ))}
+                                {inv.staff_ward ? (
+                                  <Badge tone={inv.staff_ward.staff_backed ? 'success' : 'warn'}>
+                                    {inv.staff_ward.staff_backed
+                                      ? "Teacher's Ward (Staff-Backed)"
+                                      : `Ward · ${inv.staff_ward.status_label}`}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            {inv.staff_ward && inv.staff_ward.monthly_installment_lrd > 0 ? (
+                              <div className="text-[11px] text-sub num-tabular">
+                                Monthly installment: {formatLrd(inv.staff_ward.monthly_installment_lrd)} · Settled:{' '}
+                                {formatLrd(inv.staff_ward.settled_via_payroll_lrd)}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="num-tabular px-4 py-3 text-right text-body align-top">
+                            <div>{formatLrd(inv.total_lrd)}</div>
+                            {inv.discount_lrd > 0 ? (
+                              <div className="text-[11px] text-sub">
+                                -{formatLrd(inv.discount_lrd)} concession
+                              </div>
+                            ) : null}
+                            {(inv.credit_lrd ?? 0) > 0 ? (
+                              <div className="text-[11px]" style={{ color: 'var(--badge-success-text)' }}>
+                                Credit: {formatLrd(inv.credit_lrd)}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="num-tabular px-4 py-3 text-right text-body align-top">
+                            {formatLrd(inv.net_total_lrd)}
+                          </td>
+                          <td className="num-tabular px-4 py-3 text-right text-body align-top">
+                            <div>{formatLrd(inv.paid_lrd)}</div>
+                            {(inv.credit_applied_lrd ?? 0) > 0 ? (
+                              <div className="text-[11px] text-sub">
+                                +{formatLrd(inv.credit_applied_lrd ?? 0)} credit
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="num-tabular px-4 py-3 text-right font-semibold text-main align-top">
+                            {formatLrd(inv.balance_lrd)}
+                          </td>
+                          <td className="px-4 py-3 align-top">
+                            <Badge
+                              tone={
+                                st === 'paid' || st === 'waived'
+                                  ? 'success'
+                                  : st === 'overdue'
+                                    ? 'danger'
+                                    : st === 'partial'
+                                      ? 'info'
+                                      : 'warn'
+                              }
+                            >
+                              {inv.status_label}
+                            </Badge>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -6,6 +6,7 @@ import { Card } from '../components/Card.tsx'
 import { ClearFiltersButton } from '../components/ClearFiltersButton.tsx'
 import { EmptyState, ErrorState } from '../components/EmptyState.tsx'
 import { BatchInvoiceModal } from '../components/finance/BatchInvoiceModal.tsx'
+import { CashbookTab } from '../components/finance/CashbookTab.tsx'
 import { FeeScheduleModal, type DivisionOption } from '../components/finance/FeeScheduleModal.tsx'
 import { InvoiceInspectorDrawer } from '../components/finance/InvoiceInspectorDrawer.tsx'
 import { PayrollTab } from '../components/finance/PayrollTab.tsx'
@@ -55,7 +56,8 @@ export function FeesScreen() {
     rawSubtab === 'schedule' ||
     rawSubtab === 'ledger' ||
     rawSubtab === 'scholarships' ||
-    rawSubtab === 'payroll'
+    rawSubtab === 'payroll' ||
+    rawSubtab === 'cashbook'
       ? rawSubtab
       : 'invoices'
 
@@ -263,6 +265,8 @@ export function FeesScreen() {
     statusFilter,
     clearanceFilter,
     search,
+    invoicePage,
+    paymentPage,
   ])
 
   const tabs = useMemo(() => {
@@ -274,6 +278,7 @@ export function FeesScreen() {
     if (!financialMasked) {
       base.push({ id: 'ledger', label: 'Payment Ledger' })
       base.push({ id: 'payroll', label: 'Payroll' })
+      base.push({ id: 'cashbook', label: 'Cashbook' })
     }
     return base
   }, [financialMasked])
@@ -288,6 +293,8 @@ export function FeesScreen() {
     setSession('')
     setStatusFilter('')
     setClearanceFilter('')
+    setInvoicePage(1)
+    setPaymentPage(1)
     if (studentDeepLink || invoiceDeepLink) {
       const next = new URLSearchParams(searchParams)
       next.delete('student')
@@ -314,8 +321,16 @@ export function FeesScreen() {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search student or receipt..."
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setInvoicePage(1)
+              setPaymentPage(1)
+            }}
+            placeholder={
+              subtab === 'cashbook'
+                ? 'Search payee, desc, or ref...'
+                : 'Search student or receipt...'
+            }
             className="crm-input px-3 py-1.5 text-xs w-44"
           />
           {canWrite && subtab === 'invoices' ? (
@@ -338,42 +353,60 @@ export function FeesScreen() {
         </div>
       </div>
 
-      {summary ? (
+      {summary && subtab !== 'cashbook' ? (
         summary.financial_masked ? (
           <Card className="p-4 text-xs text-sub">
             Financial revenue summaries and receipt cash totals are masked under your current role.
             Student Exam Clearance statuses and published Fee Schedules remain visible.
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <SummaryCard
-              label={`Total Billed (AY ${academicYearLabel})`}
-              lrd={summary.total_billed_lrd ?? 0}
-              fxRate={fxRate}
-              showUsd={preferences.showUsd}
-            />
-            <SummaryCard
-              label="Collected to Date"
-              lrd={summary.total_collected_lrd ?? 0}
-              fxRate={fxRate}
-              showUsd={preferences.showUsd}
-            />
-            <SummaryCard
-              label="Outstanding Arrears"
-              lrd={summary.total_outstanding_lrd ?? 0}
-              fxRate={fxRate}
-              showUsd={preferences.showUsd}
-            />
-            <Card className="p-4">
-              <div className="text-xs text-sub">Cleared for Exams</div>
-              <div className="text-base font-bold text-main num-tabular mt-1">
-                {summary.cleared_count} / {summary.total_students_count}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <SummaryCard
+                label={`Total Billed (AY ${academicYearLabel})`}
+                lrd={summary.total_billed_lrd ?? 0}
+                fxRate={fxRate}
+                showUsd={preferences.showUsd}
+              />
+              <SummaryCard
+                label="Collected to Date"
+                lrd={summary.total_collected_lrd ?? 0}
+                fxRate={fxRate}
+                showUsd={preferences.showUsd}
+              />
+              <SummaryCard
+                label="Outstanding Arrears"
+                lrd={summary.total_outstanding_lrd ?? 0}
+                fxRate={fxRate}
+                showUsd={preferences.showUsd}
+              />
+              <Card className="p-4">
+                <div className="text-xs text-sub">Cleared for Exams</div>
+                <div className="text-base font-bold text-main num-tabular mt-1">
+                  {summary.cleared_count} / {summary.total_students_count}
+                </div>
+              </Card>
+            </div>
+            {(summary.total_credit_lrd ?? 0) > 0 ||
+            (summary.total_waived_lrd ?? 0) > 0 ||
+            (summary.total_refunded_lrd ?? 0) > 0 ? (
+              <div className="rounded-lg crm-subtle px-3.5 py-2 text-[11px] text-sub flex flex-wrap gap-x-5 gap-y-1 num-tabular">
+                {(summary.total_credit_lrd ?? 0) > 0 ? (
+                  <span>Available Account Credit: {formatLrd(summary.total_credit_lrd ?? 0)}</span>
+                ) : null}
+                {(summary.total_waived_lrd ?? 0) > 0 ? (
+                  <span>Waived Invoices: {formatLrd(summary.total_waived_lrd ?? 0)}</span>
+                ) : null}
+                {(summary.total_refunded_lrd ?? 0) > 0 ? (
+                  <span>Overpayment Refunds: {formatLrd(summary.total_refunded_lrd ?? 0)}</span>
+                ) : null}
               </div>
-            </Card>
+            ) : null}
           </div>
         )
       ) : null}
 
+      {subtab !== 'cashbook' ? (
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-44">
           <Select
@@ -432,9 +465,10 @@ export function FeesScreen() {
         ) : null}
         <ClearFiltersButton visible={hasFilters} onClick={clearFilters} />
       </div>
+      ) : null}
 
       {error ? <ErrorState onRetry={loadData}>{error}</ErrorState> : null}
-      {!error && !ready ? <LoadingState variant="table" rows={6} label="Loading tuition and fee records..." /> : null}
+      {!error && !ready && subtab !== 'cashbook' ? <LoadingState variant="table" rows={6} label="Loading tuition and fee records..." /> : null}
 
       {!error && ready && subtab === 'invoices' ? (
         <Card className="overflow-hidden">
@@ -777,6 +811,18 @@ export function FeesScreen() {
           fxRate={fxRate}
           showUsd={preferences.showUsd}
           search={search}
+          onChanged={loadData}
+        />
+      ) : null}
+
+      {subtab === 'cashbook' && !financialMasked ? (
+        <CashbookTab
+          academicYearId={academicYearId}
+          campuses={campuses}
+          fxRate={fxRate}
+          showUsd={preferences.showUsd}
+          search={search}
+          onClearSearch={() => setSearch('')}
           onChanged={loadData}
         />
       ) : null}

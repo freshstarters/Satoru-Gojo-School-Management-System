@@ -3,6 +3,7 @@ import { Button } from '../Button.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { usePreferences } from '../../hooks/usePreferences.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -52,6 +53,7 @@ function FeeScheduleModalContent({
   onClose: () => void
   onSaved: () => void
 }) {
+  const { showUsd } = usePreferences()
   const isEdit = schedule !== null
   const [campusId, setCampusId] = useState(schedule ? schedule.campus_id : (campuses[0]?.id ?? ''))
   const [divisionId, setDivisionId] = useState(schedule ? schedule.division_id : (divisions[0]?.id ?? ''))
@@ -260,7 +262,8 @@ function FeeScheduleModalContent({
         <div className="rounded-lg p-3 crm-subtle flex items-center justify-between">
           <span className="font-medium text-body">Annual Schedule Total</span>
           <span className="num-tabular font-bold text-main">
-            {formatLrd(totalLrd)} {formatUsdEquivalent(totalLrd, activeFxRate)}
+            {formatLrd(totalLrd)}
+            {showUsd ? ` ${formatUsdEquivalent(totalLrd, activeFxRate)}` : ''}
           </span>
         </div>
 

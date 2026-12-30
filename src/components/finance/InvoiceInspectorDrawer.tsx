@@ -6,12 +6,15 @@ import { Drawer } from '../Drawer.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { ArrowRightIcon } from '../Icons.tsx'
 import { Select } from '../Select.tsx'
+import { Subtabs } from '../Subtabs.tsx'
+import { usePreferences } from '../../hooks/usePreferences.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
   applyOrRefundCredit,
   downloadReceiptPdf,
   fetchInvoiceDetail,
+  fetchInvoices,
   overrideExamClearance,
   updateInvoice,
   type OtherFeeItem,
@@ -93,8 +96,13 @@ function InvoiceInspectorDrawerContent({
   onVoidReceipt: (receipt: PaymentReceiptRecord) => void
   onUpdated: () => void
 }) {
+  const { showUsd } = usePreferences()
+  const [creditMode, setCreditMode] = useState<'carry_forward' | 'refund'>('refund')
   const [creditAmount, setCreditAmount] = useState('')
   const [creditNotes, setCreditNotes] = useState('')
+  const [refundMethod, setRefundMethod] = useState('cash')
+  const [targetInvoiceId, setTargetInvoiceId] = useState('')
+  const [targetInvoices, setTargetInvoices] = useState<StudentInvoiceRecord[]>([])
   const [creditBusy, setCreditBusy] = useState(false)
   const [invoice, setInvoice] = useState<StudentInvoiceRecord | null>(null)
   const [loading, setLoading] = useState(true)
@@ -129,6 +137,27 @@ function InvoiceInspectorDrawerContent({
         )
         setDiscountError('')
         setOverrideError('')
+        if ((row.credit_lrd ?? 0) > 0 && canWrite) {
+          void fetchInvoices({ student_id: row.student_id, page_size: 50 })
+            .then((res) => {
+              if (cancelled) return
+              const candidates = res.results.filter(
+                (inv) =>
+                  inv.id !== row.id &&
+                  ['open', 'partial', 'overdue'].includes(inv.status) &&
+                  (inv.balance_lrd ?? 0) > 0,
+              )
+              setTargetInvoices(candidates)
+              setTargetInvoiceId((prev) =>
+                prev && candidates.some((c) => c.id === prev) ? prev : (candidates[0]?.id ?? ''),
+              )
+            })
+            .catch(() => {
+              if (!cancelled) setTargetInvoices([])
+            })
+        } else {
+          setTargetInvoices([])
+        }
       })
       .catch((caught) => {
         if (!cancelled) {
@@ -141,7 +170,7 @@ function InvoiceInspectorDrawerContent({
     return () => {
       cancelled = true
     }
-  }, [open, invoiceId])
+  }, [open, invoiceId, canWrite])
 
   async function saveDiscount(waive = false) {
     if (!invoice) return
@@ -280,6 +309,14 @@ function InvoiceInspectorDrawerContent({
                     </span>
                   </div>
                 ) : null}
+                {(invoice.credit_applied_lrd ?? 0) > 0 ? (
+                  <div className="flex justify-between">
+                    <span className="text-sub">Credit Applied</span>
+                    <span className="num-tabular font-semibold text-main">
+                      {formatLrd(invoice.credit_applied_lrd ?? 0)}
+                    </span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between">
                   <span className="text-sub">Paid to Date</span>
                   <span className="num-tabular font-semibold text-main">
@@ -289,10 +326,12 @@ function InvoiceInspectorDrawerContent({
                 <div className="flex justify-between border-t crm-border pt-1.5">
                   <span className="font-semibold text-main">Balance Due</span>
                   <span className="num-tabular font-bold text-main">
-                    {formatLrd(invoice.balance_lrd ?? 0)}{' '}
-                    <span className="font-normal text-sub">
-                      {formatUsdEquivalent(invoice.balance_lrd ?? 0, activeFxRate)}
-                    </span>
+                    {formatLrd(invoice.balance_lrd ?? 0)}
+                    {showUsd ? (
+                      <span className="ml-1 font-normal text-sub">
+                        {formatUsdEquivalent(invoice.balance_lrd ?? 0, activeFxRate)}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 {(invoice.credit_lrd ?? 0) > 0 ? (
@@ -305,7 +344,46 @@ function InvoiceInspectorDrawerContent({
                     </div>
                     {canWrite ? (
                       <div className="rounded-lg p-2.5 crm-subtle space-y-2">
-                        <div className="font-medium text-main">Refund Overpayment Credit</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-main">Manage Overpayment Credit</span>
+                          <Subtabs
+                            tabs={[
+                              { id: 'refund', label: 'Refund' },
+                              { id: 'carry_forward', label: 'Carry Forward' },
+                            ]}
+                            value={creditMode}
+                            onChange={(val) => setCreditMode(val as 'carry_forward' | 'refund')}
+                          />
+                        </div>
+                        {creditMode === 'carry_forward' ? (
+                          targetInvoices.length > 0 ? (
+                            <Select
+                              ariaLabel="Target open invoice"
+                              value={targetInvoiceId}
+                              onChange={setTargetInvoiceId}
+                              options={targetInvoices.map((cand) => ({
+                                value: cand.id,
+                                label: `${cand.invoice_number} (${cand.academic_year_label} · Bal ${formatLrd(cand.balance_lrd ?? 0)})`,
+                              }))}
+                            />
+                          ) : (
+                            <p className="text-[11px] text-sub">
+                              No other open invoices with a positive balance exist for this student.
+                            </p>
+                          )
+                        ) : (
+                          <Select
+                            ariaLabel="Refund method"
+                            value={refundMethod}
+                            onChange={setRefundMethod}
+                            options={[
+                              { value: 'cash', label: 'Campus Cash Desk' },
+                              { value: 'bank_deposit', label: 'Bank Transfer / Deposit' },
+                              { value: 'lonestar_mtn_momo', label: 'Lonestar Cell MTN MoMo' },
+                              { value: 'orange_money', label: 'Orange Money Liberia' },
+                            ]}
+                          />
+                        )}
                         <input
                           type="number"
                           min="0"
@@ -317,7 +395,11 @@ function InvoiceInspectorDrawerContent({
                         />
                         <input
                           className="crm-input w-full px-2.5 py-1.5"
-                          placeholder="Refund reason / reference"
+                          placeholder={
+                            creditMode === 'carry_forward'
+                              ? 'Note (optional)'
+                              : 'Refund reason / reference'
+                          }
                           value={creditNotes}
                           onChange={(e) => setCreditNotes(e.target.value)}
                         />
@@ -325,15 +407,32 @@ function InvoiceInspectorDrawerContent({
                           variant="secondary"
                           className="px-2.5 py-1 text-[11px]"
                           loading={creditBusy}
+                          disabled={creditMode === 'carry_forward' && !targetInvoiceId}
                           onClick={() => {
                             setCreditBusy(true)
-                            void applyOrRefundCredit(invoice.id, {
-                              kind: 'refund',
-                              amount_lrd: creditAmount || (invoice.credit_lrd ?? 0),
-                              notes: creditNotes.trim() || 'Overpayment refund',
-                            })
+                            void applyOrRefundCredit(
+                              invoice.id,
+                              creditMode === 'carry_forward'
+                                ? {
+                                    kind: 'carry_forward',
+                                    amount_lrd: creditAmount || (invoice.credit_lrd ?? 0),
+                                    target_invoice_id: targetInvoiceId,
+                                    notes: creditNotes.trim() || 'Credit carried forward',
+                                  }
+                                : {
+                                    kind: 'refund',
+                                    amount_lrd: creditAmount || (invoice.credit_lrd ?? 0),
+                                    refund_method: refundMethod,
+                                    notes: creditNotes.trim() || 'Overpayment refund',
+                                  },
+                            )
                               .then(() => {
-                                pushToast('Recorded overpayment credit refund.', 'success')
+                                pushToast(
+                                  creditMode === 'carry_forward'
+                                    ? 'Carried overpayment credit forward to target invoice.'
+                                    : 'Recorded overpayment credit refund.',
+                                  'success',
+                                )
                                 setCreditAmount('')
                                 setCreditNotes('')
                                 onUpdated()
@@ -341,14 +440,18 @@ function InvoiceInspectorDrawerContent({
                               })
                               .catch((caught) => {
                                 pushToast(
-                                  isApiError(caught) ? caught.detail : 'Could not refund credit.',
+                                  isApiError(caught)
+                                    ? caught.detail
+                                    : 'Could not update credit balance.',
                                   'danger',
                                 )
                               })
                               .finally(() => setCreditBusy(false))
                           }}
                         >
-                          Record Credit Refund
+                          {creditMode === 'carry_forward'
+                            ? 'Apply Credit Forward'
+                            : 'Record Credit Refund'}
                         </Button>
                       </div>
                     ) : null}
@@ -359,9 +462,14 @@ function InvoiceInspectorDrawerContent({
                     <div className="text-[11px] font-semibold uppercase text-sub">Credit History</div>
                     {invoice.credit_events?.map((ev) => (
                       <div key={ev.id} className="flex justify-between text-[11px] text-body">
-                        <span>
+                        <span className="inline-flex items-center">
                           {ev.kind_label}
-                          {ev.target_invoice_number ? ` → ${ev.target_invoice_number}` : ''}
+                          {ev.target_invoice_number ? (
+                            <>
+                              <ArrowRightIcon className="mx-1 h-2.5 w-2.5 shrink-0" />
+                              <span>{ev.target_invoice_number}</span>
+                            </>
+                          ) : null}
                         </span>
                         <span className="num-tabular">{formatLrd(ev.amount_lrd)}</span>
                       </div>
@@ -473,7 +581,7 @@ function InvoiceInspectorDrawerContent({
                     <Button
                       variant="secondary"
                       className="px-3 py-1.5 text-xs"
-                      disabled={discountBusy}
+                      loading={discountBusy}
                       onClick={() => void saveDiscount(false)}
                     >
                       Save Adjustments
@@ -482,7 +590,7 @@ function InvoiceInspectorDrawerContent({
                       <Button
                         variant="secondary"
                         className="px-3 py-1.5 text-xs"
-                        disabled={discountBusy}
+                        loading={discountBusy}
                         onClick={() => void saveDiscount(true)}
                       >
                         Waive Invoice
@@ -549,10 +657,10 @@ function InvoiceInspectorDrawerContent({
               <Button
                 variant="secondary"
                 className="px-3 py-1.5 text-xs"
-                disabled={overrideBusy}
+                loading={overrideBusy}
                 onClick={() => void submitClearanceOverride()}
               >
-                {overrideBusy ? 'Updating...' : 'Apply Clearance Setting'}
+                Apply Clearance Setting
               </Button>
             </div>
           ) : null}

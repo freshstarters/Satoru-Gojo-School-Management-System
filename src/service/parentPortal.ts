@@ -184,6 +184,7 @@ export type PortalChildFees = {
     itemized: Record<string, unknown>
     total_lrd: number
     discount_lrd: number
+    credit_applied_lrd?: number
     net_total_lrd: number
     paid_lrd: number
     balance_lrd: number
@@ -191,6 +192,23 @@ export type PortalChildFees = {
     status: string
     status_label: string
     due_date: string | null
+    scholarships?: {
+      id: string
+      program_name: string
+      program_code: string
+      concession_amount_lrd: number
+    }[]
+    staff_ward?: {
+      id: string
+      status: string
+      status_label: string
+      staff_backed: boolean
+      discount_amount_lrd: number
+      monthly_installment_lrd: number
+      total_covered_lrd: number
+      settled_via_payroll_lrd: number
+      remaining_covered_lrd: number
+    } | null
   }[]
   receipts: {
     id: string

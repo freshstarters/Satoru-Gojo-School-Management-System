@@ -16,7 +16,14 @@ export function resourceForPath(path: string): string {
   if (clean.startsWith('fees/schedules')) return 'fee_schedules'
   if (clean.startsWith('fees/invoices')) return 'invoices'
   if (clean.startsWith('fees/payments')) return 'payments'
+  if (clean.startsWith('fees/expenses')) return 'expenses'
+  if (clean.startsWith('fees/cashbook')) return 'cashbook'
+  if (clean.startsWith('fees/scholarships/programs')) return 'scholarship_programs'
+  if (clean.startsWith('fees/scholarships/assignments')) return 'scholarship_assignments'
+  if (clean.startsWith('fees/staff-wards/assignments')) return 'staff_wards'
   if (clean.startsWith('fees')) return 'fees'
+  if (clean.startsWith('payroll/runs')) return 'payroll_runs'
+  if (clean.startsWith('payroll')) return 'payroll'
   if (clean.startsWith('library/books')) return 'library_books'
   if (clean.startsWith('library/loans')) return 'library_loans'
   if (clean.startsWith('library/materials')) return 'library_materials'
@@ -34,7 +41,7 @@ export function resourceForPath(path: string): string {
   if (clean.startsWith('departments')) return 'departments'
   if (clean.startsWith('waec')) return 'waec'
   if (clean.startsWith('dashboard')) return 'dashboard'
-  if (clean.startsWith('school/settings')) return 'settings'
+  if (clean.startsWith('settings')) return 'settings'
   if (clean.startsWith('campuses')) return 'campuses'
   if (clean.startsWith('academic-years')) return 'academic_years'
   if (clean.startsWith('grade-levels')) return 'grade_levels'
@@ -93,7 +100,7 @@ export function mutationLabel(method: string, path: string, body: unknown): stri
   if (clean.startsWith('/library/books/')) return `${upper === 'POST' ? 'Add' : 'Update'} library book`
   if (clean === '/announcements/' && upper === 'POST') return `Draft announcement: ${String(payload.title ?? '').slice(0, 40)}`
   if (clean.startsWith('/announcements/')) return 'Update announcement'
-  if (clean.startsWith('/school/settings/')) return 'Update school settings'
+  if (clean.startsWith('/settings/')) return 'Update school settings'
   if (clean.startsWith('/portal/parent/preferences/')) return 'Update portal preferences'
   if (clean.startsWith('/portal/parent/inquiries')) return 'Submit parent inquiry'
   if (clean.startsWith('/inquiries/')) return 'Update parent inquiry'
@@ -145,6 +152,42 @@ export function classifyOfflineMutation(
       reason: 'Voiding a payment receipt requires an active online connection.',
     }
   }
+  if (/^\/fees\/expenses\/[^/]+\/void\/$/.test(clean)) {
+    return {
+      allowed: false,
+      reason: 'Voiding a cashbook expense requires an active online connection.',
+    }
+  }
+  if (clean === '/fees/expenses/' && upper === 'POST') {
+    return {
+      allowed: false,
+      reason: 'Recording a cashbook expense requires an active online connection.',
+    }
+  }
+  if (clean === '/fees/cashbook/export.csv') {
+    return {
+      allowed: false,
+      reason: 'Exporting the cashbook CSV requires an active online connection.',
+    }
+  }
+  if (clean.startsWith('/payroll/')) {
+    return {
+      allowed: false,
+      reason: 'Payroll management and pay-run settlement require an active online connection.',
+    }
+  }
+  if (clean.startsWith('/fees/scholarships/') || clean.startsWith('/fees/staff-wards/')) {
+    return {
+      allowed: false,
+      reason: "Scholarship and Teacher's Ward changes require an active online connection.",
+    }
+  }
+  if (/^\/fees\/invoices\/[^/]+\/credit\/$/.test(clean)) {
+    return {
+      allowed: false,
+      reason: 'Applying or refunding overpayment credits requires an active online connection.',
+    }
+  }
   if (clean === '/fees/payments/' && upper === 'POST') {
     const methodName =
       body && typeof body === 'object' ? String((body as Record<string, unknown>).method ?? '') : ''
@@ -188,6 +231,11 @@ export const DELTA_COLLECTION_RESOURCES: Record<string, string> = {
   '/fees/schedules/': 'fee_schedules',
   '/fees/invoices/': 'invoices',
   '/fees/payments/': 'payments',
+  '/fees/expenses/': 'expenses',
+  '/fees/scholarships/programs/': 'scholarship_programs',
+  '/fees/scholarships/assignments/': 'scholarship_assignments',
+  '/fees/staff-wards/assignments/': 'staff_wards',
+  '/payroll/runs/': 'payroll_runs',
   '/library/books/': 'library_books',
   '/library/loans/': 'library_loans',
   '/announcements/': 'announcements',

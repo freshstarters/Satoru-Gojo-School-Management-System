@@ -136,7 +136,7 @@ export function clearApiCache() {
 function cacheTtlMs(path: string): number {
   if (path.startsWith('/auth/') || path.startsWith('/reports/jobs/')) return 0
   if (
-    path.startsWith('/school/settings/') ||
+    path.startsWith('/settings/') ||
     path.startsWith('/campuses/') ||
     path.startsWith('/grade-levels/') ||
     path.startsWith('/academic-years/') ||
@@ -341,9 +341,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw await readError(response)
     }
 
-    if (response.status === 403 && !options._csrfRetry) {
+    if (response.status === 403) {
       const error = await readError(response)
-      if (error.code === 'csrf_failed') {
+      if (!options._csrfRetry && error.code === 'csrf_failed') {
         csrfToken = null
         return apiRequest(path, { ...options, _csrfRetry: true, skipCache: true })
       }
@@ -363,7 +363,13 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       }
       return undefined as T
     }
-    if (!response.ok) throw await readError(response)
+    if (!response.ok) {
+    const err = await readError(response)
+    if (response.status === 403 && err.code === 'password_change_required') {
+      for (const listener of passwordChangeListeners) listener()
+    }
+    throw err
+  }
     const syncTimestamp = response.headers.get('X-Sync-Timestamp')
     const payload = (await response.json()) as T
     if (!path.startsWith('/auth/')) {
@@ -418,6 +424,9 @@ async function fetchRaw(path: string, options: RequestOptions = {}) {
   }
   if (!response.ok) {
     const err = await readError(response)
+    if (response.status === 403 && err.code === 'password_change_required') {
+      for (const listener of passwordChangeListeners) listener()
+    }
     return {
       status: response.status,
       data: null,
@@ -614,7 +623,13 @@ export async function apiDownloadBlob(
     if (session) return apiDownloadBlob(path, fallbackFilename, true)
     throw await readError(response)
   }
-  if (!response.ok) throw await readError(response)
+  if (!response.ok) {
+    const err = await readError(response)
+    if (response.status === 403 && err.code === 'password_change_required') {
+      for (const listener of passwordChangeListeners) listener()
+    }
+    throw err
+  }
   const blob = await response.blob()
   const filename = parseFilename(response.headers.get('Content-Disposition'), fallbackFilename)
   return { blob, filename }

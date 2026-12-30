@@ -15,13 +15,13 @@ function wave1PathsForRole(role: string): string[] {
     return ['/portal/student/me/']
   }
   return [
-    '/dashboard/summary/',
-    '/school/settings/',
+    '/dashboard/',
+    '/settings/',
     '/campuses/',
     '/academic-years/',
     '/grade-levels/',
     '/departments/',
-    '/classrooms/',
+    '/classes/',
   ]
 }
 
@@ -40,9 +40,33 @@ function wave2PathsForRole(role: string): string[] {
     '/transport/routes/',
     '/transport/assignments/',
     '/waec/candidates/',
+    '/payroll/my-payslips/',
   ]
+  if (
+    role === 'principal' ||
+    role === 'registrar' ||
+    role === 'business_manager' ||
+    role === 'vice_principal_administration'
+  ) {
+    paths.push('/fees/staff-wards/assignments/')
+  }
   if (role === 'principal' || role === 'registrar' || role === 'business_manager') {
-    paths.push('/admissions/', '/fees/schedules/', '/fees/invoices/', '/fees/payments/')
+    paths.push(
+      '/admissions/',
+      '/fees/schedules/',
+      '/fees/invoices/',
+      '/fees/payments/',
+      '/fees/scholarships/programs/',
+      '/fees/scholarships/assignments/',
+    )
+  }
+  if (role === 'principal' || role === 'business_manager') {
+    paths.push(
+      '/payroll/runs/',
+      '/payroll/compensation/',
+      '/fees/cashbook/summary/',
+      '/fees/expenses/',
+    )
   }
   if (
     role === 'principal' ||

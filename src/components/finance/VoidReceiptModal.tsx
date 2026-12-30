@@ -74,10 +74,11 @@ function VoidReceiptModalContent({
           <Button
             variant="danger"
             className="px-4 py-1.5 text-xs"
-            disabled={busy || !reason.trim() || !isOnline}
+            loading={busy}
+            disabled={!reason.trim() || !isOnline}
             onClick={() => void submit()}
           >
-            {busy ? 'Voiding...' : 'Void receipt'}
+            Void receipt
           </Button>
         </>
       }

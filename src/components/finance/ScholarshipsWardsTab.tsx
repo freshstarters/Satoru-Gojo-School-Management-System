@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
+import { Checkbox } from '../Checkbox.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { LoadingState } from '../LoadingState.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { useNetworkStatus } from '../../hooks/useNetworkStatus.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -108,8 +110,40 @@ export function ScholarshipsWardsTab({
   }, [academicYearId, search])
 
   useEffect(() => {
-    void loadAll()
-  }, [loadAll])
+    let cancelled = false
+    void Promise.all([
+      fetchScholarshipPrograms(),
+      fetchStudentScholarships({
+        academic_year_id: academicYearId || undefined,
+        q: search.trim() || undefined,
+      }),
+      fetchStaffWardAssignments({
+        academic_year_id: academicYearId || undefined,
+        q: search.trim() || undefined,
+      }),
+    ])
+      .then(([progRes, schRes, wardRes]) => {
+        if (cancelled) return
+        setError('')
+        setPrograms(progRes.results)
+        setScholarships(schRes.results)
+        setPolicy(wardRes.policy)
+        setWards(wardRes.results)
+        setStaffSummaries(wardRes.staff_summaries || [])
+        setCanWrite(Boolean(schRes.can_write))
+        setMasked(Boolean(schRes.financial_masked))
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(isApiError(caught) ? caught.detail : 'Could not load scholarships and wards.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [academicYearId, search])
 
   useEffect(() => {
     let cancelled = false
@@ -360,7 +394,7 @@ export function ScholarshipsWardsTab({
                     <span>{formatLrd(summary.current_monthly_deduction_lrd)} / mo</span>
                     <span>Cap {formatLrd(summary.max_monthly_deduction_lrd)}</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full crm-subtle overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${
                         summary.usage_pct >= 90 ? 'bg-amber-500' : 'bg-blue-600'
@@ -508,6 +542,7 @@ function WardPolicyCard({
   canWrite: boolean
   onSaved: () => Promise<void>
 }) {
+  const { isOnline } = useNetworkStatus()
   const [maxWards, setMaxWards] = useState(String(policy.max_wards_per_staff))
   const [maxPct, setMaxPct] = useState(String(policy.max_salary_deduction_pct))
   const [discPct, setDiscPct] = useState(String(policy.ward_discount_pct))
@@ -612,17 +647,14 @@ function WardPolicyCard({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <label className="flex items-center gap-2 text-xs text-body cursor-pointer">
-          <input
-            type="checkbox"
-            disabled={!canWrite}
-            checked={autoClear}
-            onChange={(e) => setAutoClear(e.target.checked)}
-          />
-          Auto-clear exams for active Teacher&apos;s Wards (staff-backed clearance)
-        </label>
+        <Checkbox
+          disabled={!canWrite || !isOnline}
+          checked={autoClear}
+          onChange={setAutoClear}
+          label={<span className="text-xs text-body">Auto-clear exams for active Teacher&apos;s Wards (staff-backed clearance)</span>}
+        />
         {canWrite ? (
-          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={save}>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} disabled={!isOnline} onClick={save}>
             Save Policy
           </Button>
         ) : null}
@@ -752,10 +784,11 @@ function ProgramModal({
             />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-body">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Active (available for new student awards)
-        </label>
+        <Checkbox
+          checked={isActive}
+          onChange={setIsActive}
+          label="Active (available for new student awards)"
+        />
         {err ? <p className="text-rose-600">{err}</p> : null}
       </div>
     </Modal>
@@ -1087,7 +1120,7 @@ function AssignWardModal({
                     Remaining: {formatLrd(selectedSummary.remaining_monthly_capacity_lrd)} / mo
                   </span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                <div className="h-2 w-full rounded-full crm-subtle overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${
                       projectedMonthly > ceiling
@@ -1258,14 +1291,11 @@ function ResolveWardModal({
           />
         </div>
         {action === 'transition_guardian' ? (
-          <label className="flex items-center gap-2 text-body">
-            <input
-              type="checkbox"
-              checked={keepDiscount}
-              onChange={(e) => setKeepDiscount(e.target.checked)}
-            />
-            Keep previously applied ward discount ({formatLrd(ward.discount_amount_lrd ?? 0)})
-          </label>
+          <Checkbox
+            checked={keepDiscount}
+            onChange={setKeepDiscount}
+            label={`Keep previously applied ward discount (${formatLrd(ward.discount_amount_lrd ?? 0)})`}
+          />
         ) : null}
         {action === 'final_pay' ? (
           <div>

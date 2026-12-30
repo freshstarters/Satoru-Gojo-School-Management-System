@@ -1360,7 +1360,7 @@ function StudentInspectorDrawer({
               ) : null}
             </div>
             {reportNotice ? (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-main">
                 {reportNotice}
               </div>
             ) : null}

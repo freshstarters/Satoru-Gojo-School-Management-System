@@ -8,6 +8,7 @@ import { LoadingState } from '../LoadingState.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
+import { useNetworkStatus } from '../../hooks/useNetworkStatus.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -57,6 +58,7 @@ export function PayrollTab({
   search: string
   onChanged: () => void
 }) {
+  const { isOnline } = useNetworkStatus()
   const [section, setSection] = useState<'runs' | 'compensation'>('runs')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -301,12 +303,14 @@ export function PayrollTab({
                         <Button
                           variant="secondary"
                           className="px-2.5 py-1 text-xs text-rose-600"
+                          disabled={!isOnline}
                           onClick={() => setConfirmAction({ kind: 'delete_run', run: selectedRun })}
                         >
                           Delete Draft
                         </Button>
                         <Button
                           className="px-3 py-1 text-xs"
+                          disabled={!isOnline}
                           onClick={() => setConfirmAction({ kind: 'approve', run: selectedRun })}
                         >
                           Approve Run
@@ -318,12 +322,14 @@ export function PayrollTab({
                         <Button
                           variant="secondary"
                           className="px-2.5 py-1 text-xs"
+                          disabled={!isOnline}
                           onClick={() => setConfirmAction({ kind: 'reopen', run: selectedRun })}
                         >
                           Reopen to Draft
                         </Button>
                         <Button
                           className="px-3 py-1 text-xs"
+                          disabled={!isOnline}
                           onClick={() => setConfirmAction({ kind: 'paid', run: selectedRun })}
                         >
                           Mark Paid &amp; Settle Wards

@@ -88,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextUser = result.session?.user ?? null
       setUser(nextUser)
       setStatus(result.session ? 'authenticated' : 'anonymous')
-      if (nextUser) void hydrateOffline(nextUser)
+      if (nextUser && !nextUser.password_change_required) void hydrateOffline(nextUser)
     })
     return () => {
       cancelled = true
@@ -106,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
-    void hydrateOffline(session.user)
+    if (!session.user.password_change_required) void hydrateOffline(session.user)
     return session.user
   }
 
@@ -115,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(session.user)
     setStatus('authenticated')
-    void hydrateOffline(session.user)
+    if (!session.user.password_change_required) void hydrateOffline(session.user)
     return session.user
   }
 
@@ -123,13 +123,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionHint(true)
     setUser(next)
     setStatus('authenticated')
-    void hydrateOffline(next)
+    if (!next.password_change_required) void hydrateOffline(next)
   }
 
   async function changePassword(currentPassword: string, newPassword: string) {
     const response = await changePasswordRequest(currentPassword, newPassword)
     if (response.access) setAccessToken(response.access)
     setUser(response.user)
+    if (!response.user.password_change_required) void hydrateOffline(response.user)
     return response.user
   }
 

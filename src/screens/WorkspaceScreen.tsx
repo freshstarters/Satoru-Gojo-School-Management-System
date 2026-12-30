@@ -79,7 +79,7 @@ export function WorkspaceScreen() {
     pane.id === 'announcements'
 
   return (
-    <section className={`space-y-5 ${pane.id === 'settings' ? 'max-w-4xl' : 'w-full'}`}>
+    <section className={`space-y-5 ${pane.id === 'settings' ? 'w-full max-w-5xl mx-auto' : 'w-full'}`}>
       {ownsHeader ? null : (
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-main">{pane.breadcrumb}</h1>

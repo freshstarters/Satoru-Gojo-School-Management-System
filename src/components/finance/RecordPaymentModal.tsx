@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Button } from '../Button.tsx'
+import { Checkbox } from '../Checkbox.tsx'
 import { DatePicker } from '../DatePicker.tsx'
 import { FieldErrors } from '../EmptyState.tsx'
 import { Modal } from '../Modal.tsx'
 import { Select } from '../Select.tsx'
+import { Subtabs } from '../Subtabs.tsx'
 import { useNetworkStatus } from '../../hooks/useNetworkStatus.ts'
+import { usePreferences } from '../../hooks/usePreferences.ts'
 import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
@@ -65,6 +68,7 @@ function RecordPaymentModalContent({
   const [paidDate, setPaidDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
   const { isOnline } = useNetworkStatus()
+  const { showUsd } = usePreferences()
   const [allowOverpayment, setAllowOverpayment] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -129,10 +133,11 @@ function RecordPaymentModalContent({
           </Button>
           <Button
             className="px-4 py-1.5 text-xs"
-            disabled={busy || blockedOffline || !amount || Number(amount) <= 0}
+            loading={busy}
+            disabled={blockedOffline || !amount || Number(amount) <= 0}
             onClick={() => void submit()}
           >
-            {busy ? 'Saving...' : `Save ${currency} Receipt`}
+            {`Save ${currency} Receipt`}
           </Button>
         </>
       }
@@ -152,29 +157,23 @@ function RecordPaymentModalContent({
             {invoice.invoice_number} — {invoice.student_name}
           </div>
           <div className="num-tabular text-sub">
-            Balance Due: {formatLrd(remainingBalance)}{' '}
-            <span className="text-[11px]">{formatUsdEquivalent(remainingBalance, activeFxRate)}</span>
+            Balance Due: {formatLrd(remainingBalance)}
+            {showUsd ? (
+              <span className="ml-1 text-[11px]">{formatUsdEquivalent(remainingBalance, activeFxRate)}</span>
+            ) : null}
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <span className="font-medium text-body">Tendered Currency</span>
-          <div className="subtab-bar" role="tablist">
-            <button
-              type="button"
-              className={`subtab ${currency === 'LRD' ? 'is-active' : ''}`}
-              onClick={() => setCurrency('LRD')}
-            >
-              LRD
-            </button>
-            <button
-              type="button"
-              className={`subtab ${currency === 'USD' ? 'is-active' : ''}`}
-              onClick={() => setCurrency('USD')}
-            >
-              USD
-            </button>
-          </div>
+          <Subtabs
+            tabs={[
+              { id: 'LRD', label: 'LRD' },
+              { id: 'USD', label: 'USD' },
+            ]}
+            value={currency}
+            onChange={(val) => setCurrency(val as 'LRD' | 'USD')}
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -285,18 +284,15 @@ function RecordPaymentModalContent({
         </label>
 
         {exceedsBalance ? (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-900 space-y-2">
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-main space-y-2">
             <p className="num-tabular font-medium">
               {formatLrd(settledLrd)} exceeds remaining balance of {formatLrd(remainingBalance)}.
             </p>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowOverpayment}
-                onChange={(event) => setAllowOverpayment(event.target.checked)}
-              />
-              <span>Record excess as student account credit</span>
-            </label>
+            <Checkbox
+              checked={allowOverpayment}
+              onChange={setAllowOverpayment}
+              label="Record excess as student account credit"
+            />
           </div>
         ) : null}
 
