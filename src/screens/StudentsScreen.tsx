@@ -32,7 +32,14 @@ import {
   type BusRouteRecord,
 } from '../service/transport.ts'
 import { fetchParents, type GuardianRecord } from '../service/parents.ts'
-import { formatIsoDate, formatMonroviaDate } from '../utils/datetime.ts'
+import { formatIsoDate, formatMonroviaDate, formatMonroviaDateTime } from '../utils/datetime.ts'
+import { ClinicVisitsTab } from '../components/clinic/ClinicVisitsTab.tsx'
+import { LogClinicVisitModal } from '../components/clinic/LogClinicVisitModal.tsx'
+import { dispositionTone } from '../components/clinic/clinicBadges.ts'
+import {
+  fetchStudentClinicVisits,
+  type ClinicVisitRecord,
+} from '../service/clinic.ts'
 import {
   fetchClassrooms,
   type ClassroomRecord,
@@ -120,6 +127,11 @@ function statusTone(status: string) {
 
 const INSPECTOR_TAB_IDS = new Set(INSPECTOR_TABS.map((tab) => tab.id))
 
+const STUDENTS_VIEW_TABS = [
+  { id: 'roster', label: 'Roster' },
+  { id: 'clinic', label: 'Clinic' },
+]
+
 export function StudentsScreen() {
   const { studentId } = useParams()
   const navigate = useNavigate()
@@ -128,6 +140,7 @@ export function StudentsScreen() {
   const role = user?.role ?? ''
   const canEnroll = role === 'principal' || role === 'registrar'
   const canEditProfile = canEnroll
+  const view = searchParams.get('view') === 'clinic' ? 'clinic' : 'roster'
 
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -290,12 +303,23 @@ export function StudentsScreen() {
   }, [studentId, navigate, reloadKey])
 
   function openStudent(id: string) {
-    navigate(`/students/${id}`)
+    const next = searchParams.toString()
+    navigate(next ? `/students/${id}?${next}` : `/students/${id}`)
   }
 
   function closeInspector() {
     setActive(null)
-    navigate('/students')
+    const next = new URLSearchParams(searchParams)
+    next.delete('tab')
+    const qs = next.toString()
+    navigate(qs ? `/students?${qs}` : '/students')
+  }
+
+  function setViewTab(id: string) {
+    const next = new URLSearchParams(searchParams)
+    if (id === 'roster') next.delete('view')
+    else next.set('view', id)
+    setSearchParams(next, { replace: true })
   }
 
   useEffect(() => {
@@ -317,15 +341,17 @@ export function StudentsScreen() {
               clearance.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Subtabs tabs={STUDENTS_VIEW_TABS} value={view} onChange={setViewTab} />
             <GojoAiButton pane="students" variant="secondary" tooltip="Ask Gojo about students" />
-            {canEnroll ? (
+            {canEnroll && view === 'roster' ? (
               <Button className="shrink-0 px-3 py-1.5 text-xs" onClick={() => setEnrollOpen(true)}>
                 + Enroll Student
               </Button>
             ) : null}
           </div>
         </div>
+        {view === 'roster' ? (
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
@@ -410,8 +436,17 @@ export function StudentsScreen() {
             }}
           />
         </div>
+        ) : null}
       </div>
 
+      {view === 'clinic' ? (
+        <ClinicVisitsTab
+          campuses={campuses}
+          onOpenStudent={openStudent}
+          reloadSignal={reloadKey}
+        />
+      ) : (
+      <>
       {failed ? (
         <ErrorState
           onRetry={() => {
@@ -566,6 +601,8 @@ export function StudentsScreen() {
           </div>
         </div>
       </Card>
+      </>
+      )}
 
       {enrollOpen ? (
         <EnrollModal
@@ -890,6 +927,10 @@ function StudentInspectorDrawer({
   const [busRoutes, setBusRoutes] = useState<BusRouteRecord[]>([])
   const [busModalOpen, setBusModalOpen] = useState(false)
   const [busBusy, setBusBusy] = useState(false)
+  const [clinicVisits, setClinicVisits] = useState<ClinicVisitRecord[]>([])
+  const [canWriteClinic, setCanWriteClinic] = useState(false)
+  const [clinicModalOpen, setClinicModalOpen] = useState(false)
+  const [clinicReload, setClinicReload] = useState(0)
   const [pickupName, setPickupName] = useState('')
   const [pickupRelationship, setPickupRelationship] = useState('')
   const [pickupPhone, setPickupPhone] = useState('')
@@ -1055,6 +1096,24 @@ function StudentInspectorDrawer({
       cancelled = true
     }
   }, [student.id, canReadLibrary])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchStudentClinicVisits(student.id)
+      .then((res) => {
+        if (cancelled) return
+        setClinicVisits(res.results)
+        setCanWriteClinic(res.can_write)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setClinicVisits([])
+        setCanWriteClinic(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [student.id, clinicReload])
 
   async function handleReturnStudentLoan(loan: LibraryLoanRecord) {
     setReturningLoanId(loan.id)
@@ -1676,7 +1735,80 @@ function StudentInspectorDrawer({
                 <EmptyState>No school bus route assigned.</EmptyState>
               )}
             </div>
+
+            <div className="border-t crm-border pt-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-main">Campus Clinic / Infirmary History</div>
+                {canWriteClinic ? (
+                  <Button
+                    variant="primary"
+                    className="px-2.5 py-1 text-[11px]"
+                    onClick={() => setClinicModalOpen(true)}
+                  >
+                    + Log Clinic Visit
+                  </Button>
+                ) : null}
+              </div>
+              {welfare?.allergies?.trim() ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-[11px] text-rose-800 dark:text-rose-200"
+                >
+                  <span className="font-semibold">Allergy Alert:</span> {welfare.allergies}
+                  {welfare.blood_group ? ` · Blood Group ${welfare.blood_group}` : ''}
+                </div>
+              ) : null}
+              {clinicVisits.length === 0 ? (
+                <EmptyState>No clinic visits logged for this student.</EmptyState>
+              ) : (
+                <div className="space-y-2">
+                  {clinicVisits.map((visit) => (
+                    <div key={visit.id} className="space-y-1 rounded-lg p-2.5 crm-subtle">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <Badge tone={dispositionTone(visit.disposition)}>
+                          {visit.disposition_label}
+                        </Badge>
+                        <span className="num-tabular text-[11px] text-sub">
+                          {formatMonroviaDateTime(visit.visited_at)}
+                        </span>
+                      </div>
+                      <div className="font-medium text-main">{visit.complaint}</div>
+                      {visit.vital_notes ? (
+                        <div className="text-[11px] text-sub">Vitals: {visit.vital_notes}</div>
+                      ) : null}
+                      {visit.treatment ? (
+                        <div className="text-[11px] text-body">Care: {visit.treatment}</div>
+                      ) : null}
+                      <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 text-[10px] text-sub">
+                        <span>Logged by {visit.recorded_by_name}</span>
+                        <span>
+                          {visit.guardian_notified ? 'Guardian notified' : 'Guardian not notified'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
+        ) : null}
+
+        {clinicModalOpen ? (
+          <LogClinicVisitModal
+            open
+            preselectedStudent={{
+              id: student.id,
+              full_name: student.full_name,
+              student_code: student.student_code,
+              campus_name: student.campus_name,
+              classroom_name: student.classroom_name,
+            }}
+            onClose={() => setClinicModalOpen(false)}
+            onSaved={() => {
+              setClinicReload((k) => k + 1)
+              onSaved()
+            }}
+          />
         ) : null}
 
         <AssignStudentModal

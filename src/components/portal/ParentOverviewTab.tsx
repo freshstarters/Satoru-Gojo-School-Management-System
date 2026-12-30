@@ -11,6 +11,7 @@ import { Card } from '../Card.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { ClearanceBadge, DualMoney } from './portalShared.tsx'
 import { standingTone, waecTone } from './portalBadges.ts'
+import { dispositionTone } from '../clinic/clinicBadges.ts'
 import { LoadingState } from '../LoadingState.tsx'
 
 export function ParentOverviewTab({
@@ -58,7 +59,19 @@ export function ParentOverviewTab({
     return <EmptyState>No overview data available for this child.</EmptyState>
   }
 
-  const { student, term_summary: term, attendance, waec, report_card, bus_assignment, library, recent_conduct, lrd_per_usd } = data
+  const {
+    student,
+    term_summary: term,
+    attendance,
+    waec,
+    report_card,
+    bus_assignment,
+    library,
+    recent_conduct,
+    welfare_summary: welfare,
+    recent_clinic_visits: clinicVisits = [],
+    lrd_per_usd,
+  } = data
 
   return (
     <div className="space-y-4">
@@ -254,6 +267,48 @@ export function ParentOverviewTab({
                     </span>
                   </div>
                   <p className="mt-1.5 text-body">{note.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-main">Campus Clinic &amp; Welfare</h2>
+              <p className="text-[11px] text-sub">Read-only infirmary log and medical profile</p>
+            </div>
+            {welfare?.blood_group ? (
+              <Badge tone="info">Blood {welfare.blood_group}</Badge>
+            ) : null}
+          </div>
+          {welfare?.has_allergy_alert ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-800 dark:text-rose-200"
+            >
+              <span className="font-semibold">Recorded Allergies:</span> {welfare.allergies}
+            </div>
+          ) : null}
+          {clinicVisits.length === 0 ? (
+            <p className="text-xs text-sub">No clinic visits recorded for this student.</p>
+          ) : (
+            <div className="space-y-2 text-xs">
+              {clinicVisits.map((visit) => (
+                <div key={visit.id} className="crm-subtle rounded-lg p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone={dispositionTone(visit.disposition)}>
+                      {visit.disposition_label}
+                    </Badge>
+                    <span className="num-tabular text-[11px] text-sub">
+                      {formatMonroviaDateTime(visit.visited_at)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 font-medium text-main">{visit.complaint}</p>
+                  {visit.treatment ? (
+                    <p className="mt-0.5 text-[11px] text-body">Care: {visit.treatment}</p>
+                  ) : null}
                 </div>
               ))}
             </div>

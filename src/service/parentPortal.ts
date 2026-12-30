@@ -1,4 +1,5 @@
 import { apiRequest } from './apiClient.ts'
+import type { ClinicVisitRecord, ClinicWelfareSnapshot } from './clinic.ts'
 import type {
   ParentInquiryCategory,
   ParentInquiryListResponse,
@@ -119,6 +120,8 @@ export type PortalChildOverview = {
     description: string
     created_at: string
   }[]
+  welfare_summary?: ClinicWelfareSnapshot
+  recent_clinic_visits?: ClinicVisitRecord[]
   lrd_per_usd: number
 }
 
