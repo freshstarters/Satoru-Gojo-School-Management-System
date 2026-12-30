@@ -103,6 +103,7 @@ export type CashbookSummaryResponse = {
   operational_out_lrd: number
   net_cashflow_lrd: number
   payroll_ward_offsets_lrd: number
+  payroll_clawbacks_in_lrd?: number
   refunded_credits_lrd: number
   voided_expenses_count: number
   voided_expenses_lrd: number

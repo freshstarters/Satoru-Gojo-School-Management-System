@@ -79,6 +79,7 @@ export type StaffFilters = {
   q?: string
   campus?: string
   division?: string
+  employment_status?: string
   page?: number
   page_size?: number
 }
@@ -99,6 +100,7 @@ function query(filters: StaffFilters) {
   if (filters.q) params.set('q', filters.q)
   if (filters.campus) params.set('campus', filters.campus)
   if (filters.division) params.set('division', filters.division)
+  if (filters.employment_status) params.set('employment_status', filters.employment_status)
   if (filters.page) params.set('page', String(filters.page))
   if (filters.page_size) params.set('page_size', String(filters.page_size))
   const text = params.toString()
