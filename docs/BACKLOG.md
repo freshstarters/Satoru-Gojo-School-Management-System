@@ -623,15 +623,32 @@
   - Clinic visits respect campus isolation and RBAC (Principal, VP Student Affairs, and Support Staff/Nurse can log visits; Teachers have read-only access for assigned students; Parents see only linked children).
   - Admissions `Trends` charts render 100% live database counts (zero fixture fallbacks) and update cleanly when filtering by campus or academic year.
 
-### S6.13 — Sprint Seed for Scholarships, Teacher's Ward, Payroll, Cashbook, Clinic & Admissions Trends (`demo`)
-- **Goal:** Extend idempotent `seed_gojo_demo` after `S6.8`–`S6.12` tables exist so Scholarships, Teacher's Ward, Staff Payroll, Operational Cashbook, Campus Clinic, and Admissions Trend charts can be opened and verified on realistic local data without manual entry.
+### S6.13 — Finance UX Polish, Staff Payslips Hub, Gojo AI Operations Context & Payroll Adjustments (`demo` + Frontend)
+- **Goal:** Complete Gojo Institute's operational UX across Finance, Staff Self-Service, and Gojo AI before `core` multi-tenant parity — adding Finance URL persistence & inspector deep-links, an expanded Staff Payslips & Own-Wards Hub, Gojo AI context for finance & clinic operations, server-searched async student/staff pickers at scale, and append-only payroll adjustments with compensation revision history.
+- **Repos:** Backend (`demo`), Frontend
+- **PRD Acceptance:** AC-14, AC-60, AC-73, AC-74, AC-75, AC-76, AC-77
+- **SCOPE:** Milestone M6
+- **Deliverables:**
+  - **Finance URL Persistence & Inspector Deep-Links (Frontend):** Persist `FeesScreen`, `ScholarshipsWardsTab`, `PayrollTab` (including selected pay run), and `CashbookTab` filters/pagination/date presets in URL `searchParams`; make Scholarship/Teacher's Ward badges in `StudentInspectorDrawer` and Linked Wards rows in `TeacherInspectorDrawer` clickable deep-links to `/fees?tab=scholarships` and `/students/<id>`.
+  - **Staff Payslips & Own-Wards Hub (`demo` + Frontend):** Expand self-service `My Payslips` beyond 6 rows with pagination/show-all, Gross / Allowances / Ward Deduction / LRA / NASSCORP breakdown columns, explicit empty & error states, and a Teacher own-wards balance/installment summary (`R(own wards)`).
+  - **Gojo AI Finance & Clinic Context (`demo` + Frontend):** Extend `ai_context_service.py` and `AiAssistModal.tsx` subtab-aware quick prompts to cover named scholarships, `STAFF_INACTIVE_REVIEW` ward flags, payroll run status, Operational Cashbook Net Cashflow/category burn, and campus clinic alerts.
+  - **Async Pickers at Scale (Frontend):** Replace `page_size: 200` roster preloads in `GrantScholarshipModal` and `AssignWardModal` with server-searched async pickers capable of handling 10,000+ student rosters.
+  - **Append-Only Payroll Adjustments & Compensation History (`demo` + Frontend):** Add `PayrollAdjustment` (off-cycle payout/clawback or applied to the next `DRAFT` payroll run — never unlocking or mutating `PAID` runs; off-cycle entries post to the Operational Cashbook) and `StaffCompensationHistory` (effective-date append-only audit log of every salary/allowance/statutory change).
+- **Reviewer Checks:**
+  - Refreshing `FeesScreen` on any subtab preserves active filters, date ranges, page number, and selected pay run.
+  - A Teacher sees full paginated payslip history with itemized deduction columns and their own active ward installments; newly onboarded staff with zero payslips see an explicit empty state.
+  - Gojo AI answers questions about Net Cashflow, `STAFF_INACTIVE_REVIEW` wards, and clinic alerts strictly within the caller's role scope.
+  - Adjusting a `PAID` payroll error creates an append-only `PayrollAdjustment` (linked off-cycle or queued for next month's draft) without mutating any `PAID` `PayrollRun` or `PayrollLine`, and every compensation edit appends a `StaffCompensationHistory` record.
+
+### S6.14 — Sprint Seed for Scholarships, Teacher's Ward, Payroll, Cashbook, Clinic & Admissions Trends (`demo`)
+- **Goal:** Extend idempotent `seed_gojo_demo` after `S6.8`–`S6.13` tables exist so Scholarships, Teacher's Ward, Staff Payroll (including adjustments & history), Operational Cashbook, Campus Clinic, and Admissions Trend charts can be opened and verified on realistic local data without manual entry.
 - **Repos:** Backend (`demo`)
 - **PRD Acceptance:** AC-73, AC-74, AC-75, AC-76, AC-77, AC-78
 - **SCOPE:** Milestone M6
 - **Deliverables:**
   - Seed named scholarship programs (`Academic Merit 50%`, `Sibling Discount 15%`, `Mission Aid LRD 25,000`) and assign them to sample active students with updated invoices.
   - Seed `StaffWardPolicy` (e.g., max 2 wards, max 40% salary deduction cap, 25% tuition concession) and at least two active `StaffWardAssignment` records linked to seeded teachers and students.
-  - Seed `StaffCompensation` profiles for active staff and one finalized (`PAID`) monthly `PayrollRun` whose `PayrollLine`s automatically posted `Payroll Deduction` receipts onto linked wards' invoices and posted the matching `STAFF_PAYROLL` outflow into the Operational Cashbook.
+  - Seed `StaffCompensation` profiles (with `StaffCompensationHistory` baselines) for active staff and one finalized (`PAID`) monthly `PayrollRun` whose `PayrollLine`s automatically posted `Payroll Deduction` receipts onto linked wards' invoices and posted the matching `STAFF_PAYROLL` outflow into the Operational Cashbook.
   - Seed categorized operational `ExpenseEntry` rows (generator fuel, lab supplies, campus maintenance) including one `VOIDED` expense with reason.
   - Seed sample `ClinicVisit` records (including a student with documented allergies) and spread seeded `AdmissionApplicant` timestamps across multiple months so Admissions Trend charts display realistic multi-month curves.
   - Running `seed_gojo_demo` twice produces zero duplicate rows.
@@ -644,7 +661,7 @@
 ## Sprint 7 — General Multi-Tenant SMS (`core`) School Domain Parity & Tenant Lifecycle
 
 ### S7.1 — `core` Multi-Tenant School Domain Models & Services Parity
-- **Goal:** Implement the complete Liberian school domain models (`TenantScopedModel`) and services inside `core/` (Multi-Campus, Academic Calendar, Classes/Timetable, Students/Welfare/Conduct/Clinic, Teachers/Parents, Attendance, 6-Period Gradebook, WAEC Tracker, Report Cards, Promotion, Admissions & Trends, Dual-Currency LRD/USD Finance & Exam Clearance, Named Scholarships & Hybrid Teacher's Ward, Practical Staff Payroll, Lightweight Operational Cashbook, Library, Transport, Announcements/SMS Wallet, Portals, and all `S6.8` security/integrity guards) with zero imports from `demo`.
+- **Goal:** Implement the complete Liberian school domain models (`TenantScopedModel`) and services inside `core/` (Multi-Campus, Academic Calendar, Classes/Timetable, Students/Welfare/Conduct/Clinic, Teachers/Parents, Attendance, 6-Period Gradebook, WAEC Tracker, Report Cards, Promotion, Admissions & Trends, Dual-Currency LRD/USD Finance & Exam Clearance, Named Scholarships & Hybrid Teacher's Ward, Practical Staff Payroll with `PayrollAdjustment` & `StaffCompensationHistory`, full self-service Payslips/Own-Wards API, Lightweight Operational Cashbook including Tuition Refunds, Library, Transport, Announcements/SMS Wallet, Gojo AI Finance/Clinic context, Portals, and all `S6.8` security/integrity guards) with zero imports from `demo`.
 - **Repos:** Backend (`core`)
 - **PRD Acceptance:** AC-09, AC-68
 - **SCOPE:** Milestone M7
@@ -708,7 +725,7 @@
   - `core/integrations/mtn_momo.py`: Request-to-Pay initiation (`POST`), transaction status polling, and HMAC/signature-verified webhook verification; fails closed (`503`) whenever `MTN_MOMO_*` credentials are missing.
   - `MobileMoneyTransaction` model tracking `PENDING`, `SUCCESSFUL`, `FAILED`, `EXPIRED`, linked to `StudentInvoice` and `PaymentReceipt` (created idempotently on verified success).
   - Endpoints: `POST /api/demo/v1/fees/momo/initiate/`, `POST /api/demo/v1/webhooks/mtn-momo/` (and mirrored `/api/v1/...`).
-  - Frontend `Pay with MTN MoMo` flow in `FeesScreen`, `ParentPortal`, and `StudentPortal` (disabled cleanly when `/integrations/status/` reports unconfigured).
+  - Frontend `Pay with MTN MoMo` flow in `FeesScreen`, `ParentPortal`, and `StudentPortal` (disabled cleanly when `/integrations/status/` reports unconfigured), warning payers if the invoice has an active `StaffWardAssignment` (scheduled payroll deductions) or available `credit_lrd` balance and capping payment at live `balance_lrd` to prevent double-payment.
 - **Reviewer Checks:**
   - Missing `MTN_MOMO_*` env keys cause initiate and webhook endpoints to fail closed (`503`).
   - Invalid webhook signature returns `401` and creates zero receipts.
@@ -722,18 +739,18 @@
 - **Deliverables:**
   - `core/integrations/orange_money.py`: OAuth token exchange, Web Payment initiation, status check, and signature/token-verified callback handler; fails closed (`503`) when `ORANGE_MONEY_*` credentials are missing.
   - Endpoints: `POST /api/demo/v1/fees/orange-money/initiate/`, `POST /api/demo/v1/webhooks/orange-money/` (and mirrored `/api/v1/...`).
-  - Frontend `Pay with Orange Money` flow in `FeesScreen`, `ParentPortal`, and `StudentPortal`.
+  - Frontend `Pay with Orange Money` flow in `FeesScreen`, `ParentPortal`, and `StudentPortal`, warning payers if the invoice has an active `StaffWardAssignment` (scheduled payroll deductions) or available `credit_lrd` balance and capping payment at live `balance_lrd` to prevent double-payment.
 - **Reviewer Checks:**
   - Missing `ORANGE_MONEY_*` env keys fail closed (`503`).
   - Verified webhook settles invoice in LRD (with FX snapshot if USD), updates Exam Clearance, and handles duplicate callbacks idempotently.
 
-### S8.3 — Bulk CSV/Excel Imports (Students, Guardians, Grades & Fee Schedules)
+### S8.3 — Bulk CSV/Excel Imports (Students, Guardians, Grades, Fee Schedules, Staff Compensation & Scholarships)
 - **Goal:** Enable the registrar and the business manager to onboard existing Liberian schools quickly by uploading validated CSV/Excel templates with dry-run preview, row-level error reporting, and transactional import.
 - **Repos:** Backend (`core`, `demo`), Frontend
-- **PRD Acceptance:** AC-68
+- **PRD Acceptance:** AC-68, AC-73, AC-75
 - **SCOPE:** Milestone M8
 - **Deliverables:**
-  - Downloadable CSV templates (`students_template.csv`, `grades_template.csv`, `fee_schedule_template.csv`).
+  - Downloadable CSV templates (`students_template.csv`, `grades_template.csv`, `fee_schedule_template.csv`, `staff_compensation_template.csv`, `scholarships_template.csv`).
   - Two-step import endpoints (`POST .../imports/validate/` returning row-by-row validation preview + `POST .../imports/commit/` executing via Celery for large files).
   - Frontend Bulk Import Modal in `StudentsScreen`, `GradesScreen`, and `FeesScreen` using the template's file-dropzone component (`handleUiKitFileDrop` style).
 - **Reviewer Checks:**

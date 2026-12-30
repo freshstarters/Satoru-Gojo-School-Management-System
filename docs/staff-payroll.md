@@ -40,6 +40,7 @@ All unauthorized cross-staff payslip download attempts return `403` and emit an 
    - Hard-blocks (`400`) if any staff member in the run became `Inactive`.
    - Live-caps each ward installment against the ward invoice's current `balance_lrd`, creates a confirmed `PaymentReceipt` (`method='payroll_deduction'`, `tendered_currency='LRD'`), recomputes `StudentInvoice`, increments `StaffWardAssignment.settled_via_payroll_lrd` (marking `COMPLETED` when balance reaches `0.00`), recalculates `ExamClearance` and WAEC fee status, and locks the run as `PAID`.
    - `PaymentReceipt` rows created by a `PAID` payroll run cannot be voided via `POST /api/demo/v1/fees/payments/<id>/void/` (`400 payroll_receipt_locked`).
+   - Atomically posts a linked `STAFF_PAYROLL` outflow entry in the Operational Cashbook equal to `PayrollRun.total_net_lrd` (see `docs/operational-cashbook.md`), locked against manual voiding (`400 payroll_expense_locked`).
 
 ## PDF Payslips & Endpoints
 
