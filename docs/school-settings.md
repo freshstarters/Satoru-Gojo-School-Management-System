@@ -6,7 +6,8 @@ Gojo Institute keeps one school profile, a campus list, an academic calendar, an
 
 | Action | Principal | Administration | Business Manager | Registrar | Other roles |
 |---|---|---|---|---|---|
-| Read settings, campuses, academic years, grade levels, departments, and integration health | Yes | Yes | Yes | Yes | No |
+| Read settings, campuses, academic years, grade levels, and departments | Yes | Yes | Yes | Yes | No |
+| Read integration health (`/api/demo/v1/integrations/status/`) | Yes | No | Yes | No | No |
 | Change the school name, MoE registration code, campuses, academic years, and the active marking period | Yes | No | No | No | No |
 | Change the LRD per USD rate, pass threshold, honor-roll threshold, grading weights, and exam clearance rules (`hold_blocks_portal_report_card`, `sem1_clearance_threshold_pct`, `sem2_clearance_threshold_pct`, `conditional_clearance_threshold_pct`) | Yes | No | Yes | No | No |
 | Create / rename / delete senior-high departments | Yes | Rename only | No | No | No |
@@ -35,7 +36,7 @@ The seeded profile is Gojo Institute, academic year 2026/2027, active Period 2, 
 
 ## Integration health
 
-`GET /api/demo/v1/integrations/status/` reports `configured` or `unconfigured` for email SMTP, the SMS gateway, WhatsApp, Google Sign-In, AI Assist, Lonestar MTN MoMo, and Orange Money. The SMS sender ID is included when it is set. Provider names for AI Assist are included when set. Secrets, tokens, and passwords are never included. A missing key is `unconfigured`.
+`GET /api/demo/v1/integrations/status/` (Principal and Business Manager only) reports `configured` or `unconfigured` for email SMTP, the SMS gateway, WhatsApp, Google Sign-In, AI Assist, Lonestar MTN MoMo, and Orange Money. The SMS sender ID is included when it is set. Provider names for AI Assist are included when set. Secrets, tokens, and passwords are never included. A missing key is `unconfigured`.
 
 ## Local population
 

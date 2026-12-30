@@ -18,8 +18,10 @@ All unauthorized cross-staff payslip download attempts return `403` and emit an 
 ## Data Model
 
 - **`StaffCompensation`** (one-to-one with `StaffProfile`): stores `base_salary_lrd`, `allowances_lrd`, `flat_lra_tax_lrd`, `flat_nasscorp_lrd`, `payment_method` (`bank_transfer`, `cash`, `lonestar_mtn_momo`, `orange_money`, `cheque`), `account_reference`, and `effective_date`.
+- **`StaffCompensationHistory`** (append-only): effective-date revision log capturing `base_salary_lrd`, `allowances_lrd`, `flat_lra_tax_lrd`, `flat_nasscorp_lrd`, `payment_method`, `account_reference`, `change_reason` (optional, defaulting to `"Initial compensation setup"` on first record), `changed_by`, and `created_at`. Existing `StaffCompensation` records receive a backfilled baseline entry.
 - **`PayrollRun`**: scoped to a nullable `campus` (`null` represents a school-wide run for central staff with `StaffProfile.campus = null`), `academic_year`, `pay_month` (`YYYY-MM`), `status` (`DRAFT`, `APPROVED`, `PAID`), aggregate totals (`total_gross_lrd`, `total_deductions_lrd`, `total_net_lrd`), approval/payout metadata, and partial unique constraints locking `(campus, pay_month)` and school-wide `pay_month`.
-- **`PayrollLine`**: per-staff row within a run storing salary, allowances, `ward_deduction_lrd`, `ward_deduction_capped`, itemized `ward_deduction_breakdown` (student, invoice, amount, and settled receipt references), `custom_deductions_lrd`, `custom_deduction_note`, flat LRA/NASSCORP deductions, `net_pay_lrd`, payment method snapshot, and status.
+- **`PayrollLine`**: per-staff row within a run storing salary, allowances, `ward_deduction_lrd`, `ward_deduction_capped`, itemized `ward_deduction_breakdown` (student, invoice, amount, and settled receipt references), `custom_deductions_lrd`, `custom_deduction_note`, flat LRA/NASSCORP deductions, `adjustment_net_lrd`, `adjustment_breakdown`, `net_pay_lrd`, payment method snapshot, and status.
+- **`PayrollAdjustment`** (append-only correction log): supports `PAYOUT` (`+`) and `CLAWBACK` (`-`) adjustments settled either `OFF_CYCLE` (`PAID_OFF_CYCLE`, strictly immutable once created) or queued for `NEXT_DRAFT_RUN` (`PENDING` -> `APPLIED` when attached to a `DRAFT` run). Never unlocks or mutates any `PAID` `PayrollRun` or `PayrollLine`. Only `PENDING` adjustments may be voided (with mandatory reason).
 - **`PaymentReceipt.payroll_line`**: nullable foreign key linking ward settlement receipts directly to the `PayrollLine` that settled them.
 
 ## Pay Run Lifecycle & Atomic Settlement
@@ -42,10 +44,21 @@ All unauthorized cross-staff payslip download attempts return `403` and emit an 
    - `PaymentReceipt` rows created by a `PAID` payroll run cannot be voided via `POST /api/demo/v1/fees/payments/<id>/void/` (`400 payroll_receipt_locked`).
    - Atomically posts a linked `STAFF_PAYROLL` outflow entry in the Operational Cashbook equal to `PayrollRun.total_net_lrd` (see `docs/operational-cashbook.md`), locked against manual voiding (`400 payroll_expense_locked`).
 
+## Append-Only Payroll Adjustments & Staff Self-Service Hub
+
+- **Adjusting `PAID` Runs:** Finance can record a `PayrollAdjustment` referencing a locked `PAID` `PayrollRun` / `PayrollLine` without unlocking or mutating historical lines.
+  - **`OFF_CYCLE` Payout:** Immediately sets `status = PAID_OFF_CYCLE` and atomically posts a confirmed `STAFF_PAYROLL` `ExpenseEntry` in the Operational Cashbook (locked against manual voiding).
+  - **`OFF_CYCLE` Clawback:** Immediately sets `status = PAID_OFF_CYCLE` and is counted as `Cash-In` (`Payroll Clawback Recovery`) in Operational Cashbook summaries and CSV exports so `ExpenseEntry` remains strictly positive cash-out.
+  - **`NEXT_DRAFT_RUN`:** Starts `PENDING` and auto-attaches during draft generation (or directly to an existing `DRAFT` run containing the staff member). If a queued clawback exceeds available net pay during draft generation, it is skipped (left `PENDING`) and surfaced in `skipped_adjustments` without blocking the campus batch. Deleting a `DRAFT` run or line returns attached adjustments back to `PENDING`.
+- **My Payslips & Own-Wards Hub (`GET /api/demo/v1/payroll/my-payslips/`):** Supports `page`, `page_size` (default `12`, max `100`), and `show_all=true`; returns itemized `Gross`, `Allowances`, `Ward Deduction`, `LRA`, `NASSCORP`, `Other / Adj.`, and `Net Pay` columns, off-cycle adjustments, explicit loading/empty/error states for newly onboarded staff, and the authenticated staff member's own linked Teacher's Ward installments and balances.
+
 ## PDF Payslips & Endpoints
 
 - `GET /api/demo/v1/payroll/compensation/`
 - `PATCH /api/demo/v1/payroll/compensation/<staff_id>/`
+- `GET /api/demo/v1/payroll/compensation/<staff_id>/history/`
+- `GET, POST /api/demo/v1/payroll/adjustments/`
+- `POST /api/demo/v1/payroll/adjustments/<adjustment_id>/void/`
 - `GET, POST /api/demo/v1/payroll/runs/`
 - `GET, DELETE /api/demo/v1/payroll/runs/<run_id>/`
 - `PATCH, DELETE /api/demo/v1/payroll/runs/<run_id>/lines/<line_id>/`
@@ -55,4 +68,4 @@ All unauthorized cross-staff payslip download attempts return `403` and emit an 
 - `GET /api/demo/v1/payroll/lines/<line_id>/payslip.pdf`
 - `GET /api/demo/v1/payroll/my-payslips/`
 
-WeasyPrint renders A4 portrait PDFs itemizing base salary, allowances, each Teacher's Ward deduction (naming student, invoice, and receipt), custom deductions, flat LRA/NASSCORP lines, and Net Pay in LRD with a USD reference equivalent. Approved-but-unpaid finance downloads display an `APPROVED — PREVIEW` badge.
+WeasyPrint renders A4 portrait PDFs itemizing base salary, allowances, each Teacher's Ward deduction (naming student, invoice, and receipt), custom deductions, applied payroll adjustments, flat LRA/NASSCORP lines, and Net Pay in LRD with a USD reference equivalent. Approved-but-unpaid finance downloads display an `APPROVED — PREVIEW` badge.

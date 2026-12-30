@@ -25,11 +25,11 @@ The adapter supports three LLM providers selected via environment variables:
 
 Only staff roles granted `ai` access may call `/api/demo/v1/ai/assist/` (`parent`, `student`, and `support_staff` receive `403 Forbidden`):
 
-- **Principal & School-Wide Roles**: enrollment, school leadership directory (Principal, Vice Principals, Registrar, Business Manager), current user, campuses, divisions, staff counts, today's attendance, uncovered bell slots, at-risk academic/attendance summary, WAEC readiness, admissions pipeline summary, library catalog & overdue loans, bus route capacity & riders, announcements & open inquiries, SMS wallet balance (for authorized roles), and tuition/overdue/exam-hold finance totals (for finance roles).
-- **Business Manager**: enrollment, WAEC fee status, open admissions, and tuition/overdue/exam-hold finance totals. Academic/attendance summaries (`at_risk_summary`) are excluded (`403`).
-- **Registrar**: enrollment, today's attendance, uncovered bell slots, at-risk summary, WAEC readiness, and open admissions (no finance totals).
-- **Vice Principal for Instruction & Vice Principal for Student Affairs**: enrollment, today's attendance, uncovered bell slots, at-risk summary, and WAEC readiness (no finance totals or admissions).
-- **Teacher**: strictly scoped to their own assigned classrooms via `students_for_actor` and `classrooms_for_actor` — never school-wide totals, finance balances, or admissions.
+- **Principal & School-Wide Roles**: enrollment, school leadership directory (Principal, Vice Principals, Registrar, Business Manager), current user, campuses, divisions, staff counts, today's attendance, uncovered bell slots, at-risk academic/attendance summary, campus clinic alerts (`clinic_summary`), WAEC readiness, admissions pipeline summary, library catalog & overdue loans, bus route capacity & riders, announcements & open inquiries, SMS wallet balance (for authorized roles), and finance totals (for finance roles: tuition/overdue/exam-hold summary, `scholarships_summary`, `staff_wards_summary` including `STAFF_INACTIVE_REVIEW` flags, `payroll_summary` run statuses & pending adjustments, and `cashbook_summary` Net Cashflow & top category burn).
+- **Business Manager**: enrollment, WAEC fee status, open admissions, and full finance context (`finance_summary`, `scholarships_summary`, `staff_wards_summary`, `payroll_summary`, and `cashbook_summary`). Academic, attendance, and campus clinic summaries (`at_risk_summary`, `clinic_summary`) are excluded (`403`).
+- **Registrar**: enrollment, today's attendance, uncovered bell slots, at-risk summary, campus clinic alerts (`clinic_summary`), WAEC readiness, and open admissions (no finance, scholarship, payroll, or cashbook totals).
+- **Vice Principal for Instruction & Vice Principal for Student Affairs**: enrollment, today's attendance, uncovered bell slots, at-risk summary, campus clinic alerts (`clinic_summary`), and WAEC readiness (no finance, scholarship, payroll, cashbook, or admissions totals).
+- **Teacher**: strictly scoped to their own assigned classrooms via `students_for_actor` and `classrooms_for_actor` (including classroom-scoped `clinic_summary` alerts) — never school-wide totals, finance balances, scholarships, payroll, cashbook, or admissions.
 
 ### PII Minimization
 
@@ -40,8 +40,9 @@ Only staff roles granted `ai` access may call `/api/demo/v1/ai/assist/` (`parent
 
 - `GET /api/demo/v1/ai/assist/`: returns `{assistant_name, configured, provider, model, scope_role, allowed_actions}` for all AI-eligible roles (including Teachers and Vice Principals) so the UI can display an upfront configuration notice without requiring admin settings permissions.
 - `POST /api/demo/v1/ai/assist/`:
-  - Accepts `{action_type, prompt?, pane?, history?, sms_mode?}`.
+  - Accepts `{action_type, prompt?, pane?, subtab?, history?, sms_mode?}`.
   - Supported `action_type` values: `daily_briefing`, `draft_parent_notice`, `at_risk_summary`, `custom_query`.
+  - Subtab-aware quick prompts surface contextual suggestions for `fees:invoices`, `fees:scholarships`, `fees:payroll`, `fees:cashbook`, `students:clinic`, and `admissions:trends`.
   - Input bounds: `prompt` max `1000` characters; `history` max `6` messages (3 prior follow-up turns), max `2000` characters per message.
   - Throttled per authenticated user via `AiUserRateThrottle` (`ai_assist` scope).
   - Returns `{action_type, answer, provider, model, tokens_used, input_tokens, output_tokens, latency_ms, scope_role, char_count, sms_segments}`.

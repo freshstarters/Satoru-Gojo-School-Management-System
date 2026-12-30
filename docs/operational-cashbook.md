@@ -29,8 +29,8 @@ Campus-scoped finance accounts cannot query, create, or void cross-campus or sch
 ## Rules & Accounting Basis
 
 1. **Strict Cash-Basis Reconciliation:**
-   - **Cash-In** sums gross confirmed tuition `PaymentReceipt` rows excluding internal non-cash `payroll_deduction` ward offsets. Ward offsets are reported separately as `payroll_ward_offsets_lrd` because they are already netted out of `PayrollRun.total_net_lrd`.
-   - **Cash-Out** sums confirmed `ExpenseEntry` rows (both manual operational categories and auto-posted `STAFF_PAYROLL` rows) plus tuition overpayment cash refunds (`InvoiceCreditEvent` with `kind = "refund"`, categorized as `Tuition Refunds`) so `Net Cashflow = Cash-In - Cash-Out` reconciles actual cash on hand 1:1.
+   - **Cash-In** sums gross confirmed tuition `PaymentReceipt` rows (excluding internal non-cash `payroll_deduction` ward offsets) plus settled off-cycle payroll clawback recoveries (`PayrollAdjustment` with `adjustment_type = "CLAWBACK"`, `settlement_mode = "OFF_CYCLE"`, `status = "PAID_OFF_CYCLE"`, reported as `payroll_clawbacks_in_lrd` and exported in CSV as `Payroll Clawback Recovery`). Ward offsets are reported separately as `payroll_ward_offsets_lrd` because they are already netted out of `PayrollRun.total_net_lrd`.
+   - **Cash-Out** sums confirmed `ExpenseEntry` rows (manual operational categories, auto-posted `STAFF_PAYROLL` payroll runs, and off-cycle `PAYOUT` payroll adjustment entries) plus tuition overpayment cash refunds (`InvoiceCreditEvent` with `kind = "refund"`, categorized as `Tuition Refunds`) so `Net Cashflow = Cash-In - Cash-Out` reconciles actual cash on hand 1:1.
 2. **Automatic Payroll Posting:** Transitioning a `PayrollRun` to `PAID` atomically posts a linked `STAFF_PAYROLL` `ExpenseEntry` equal to `PayrollRun.total_net_lrd`. Manual creation of `STAFF_PAYROLL` entries is rejected (`400`).
 3. **Bounded FX Snapshot:** USD expenses reuse `resolve_fx_settlement` from `demo.service.finance_service`, validating overrides within `SchoolConfig.fx_override_tolerance_pct` (default `FX_OVERRIDE_TOLERANCE_PCT=15%`) around `SchoolConfig.lrd_per_usd` and storing the settled LRD amount immutably.
 4. **Immutability & Non-Destructive Voids:** Confirmed expenses have no `PATCH` or `DELETE` endpoint. Errors are corrected by calling `POST /api/demo/v1/fees/expenses/<id>/void/` with a mandatory `reason`, which sets `status = VOIDED`, removes the row from Cash-Out totals, preserves the database row, and emits a high-priority `AuditEvent`. Payroll-linked rows cannot be manually voided (`400 payroll_expense_locked`).
@@ -45,7 +45,7 @@ Campus-scoped finance accounts cannot query, create, or void cross-campus or sch
 
 ## Frontend
 
-Inside **Tuition & Fees -> Cashbook**, Business Managers and Principals can switch between `All Dates`, `This Month`, `Last Month`, or custom date pickers; filter by campus, category, and status; view Cash-In, Cash-Out, and Net Cashflow KPI cards (with optional USD equivalents); review the category breakdown bars and monthly cashflow table; record new LRD/USD expenses; void manual entries with a mandatory reason; and download the CSV ledger (with an optional **Include voided in CSV** toggle).
+Inside **Tuition & Fees -> Cashbook**, Business Managers and Principals can switch between `All Dates`, `This Month`, `Last Month`, or custom date pickers; filter by campus, category, and status; view Cash-In, Cash-Out, and Net Cashflow KPI cards (with optional USD equivalents); review the category breakdown bars and monthly cashflow table; record new LRD/USD expenses; void manual entries with a mandatory reason; and download the CSV ledger (with an optional **Include voided in CSV** toggle). All Cashbook presets, date ranges, filters, pagination, and CSV void toggle state persist in URL query parameters (`cb_preset`, `cb_from`, `cb_to`, `cb_campus`, `cb_category`, `cb_status`, `cb_page`, `cb_voided_csv`).
 
 ## Local Seed
 
