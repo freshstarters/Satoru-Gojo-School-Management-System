@@ -55,7 +55,7 @@ Missing S3 credentials fail closed with `ImproperlyConfigured`. Run `manage.py` 
 
 ## Frontend
 
-The Students pane owns its header. Opening a student navigates to `/students/<id>` so refresh and shared links reopen the same inspector (Profile & Academics, Welfare & Pickup, Conduct & Notes).
+The Students pane owns its header with `Roster` and `Clinic` subtabs (`?view=clinic`). Opening a student navigates to `/students/<id>` so refresh and shared links reopen the same inspector (Profile & Academics, Welfare & Pickup including Campus Clinic / Infirmary History, Conduct & Notes, Library, and Account). See [campus-clinic.md](campus-clinic.md) for clinic visit tracking and safety alert details.
 
 ## Seed and backfill
 

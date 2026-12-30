@@ -36,9 +36,10 @@ Moving an applicant to `enrolled` or confirming **Enroll Applicant** executes a 
 ## API Endpoints (`/api/demo/v1/admissions/`)
 
 - `GET /api/demo/v1/admissions/` — List applicants with stage counts, permissions, and filters (`q`, `campus_id`, `grade_level_id`, `stage`, `archive`).
-- `POST /api/demo/v1/admissions/` — Create a new applicant (idempotent).
+- `GET /api/demo/v1/admissions/trends/` — Live database-backed admissions analytics filtered by `campus_id` and `academic_year_id`. Returns KPI metrics (`total_applications`, `active_pipeline_count`, `accepted_count`, `enrolled_count`, `approval_rate_pct` = `(Accepted + Enrolled) / Total`, `enrollment_conversion_rate_pct` = `Enrolled / Total`, `acceptance_to_enrollment_rate_pct` = `Enrolled / (Accepted + Enrolled)`, and `avg_placement_score`), gender distribution, stage funnel counts, campus and division demand breakdowns, and a zero-filled rolling 12-month intake series (`applications`, `accepted`, `enrolled`).
+- `POST /api/demo/v1/admissions/` — Create a new applicant (idempotent, automatically attaches active `academic_year` when omitted).
 - `GET /api/demo/v1/admissions/<applicant_id>/` — Fetch applicant detail, matching classrooms with seat counts, matched guardian by phone, division fee defaults, and enrollment summary.
-- `PATCH /api/demo/v1/admissions/<applicant_id>/` — Update applicant profile, placement test score, or notes.
+- `PATCH /api/demo/v1/admissions/<applicant_id>/` — Update applicant profile, placement test score, academic year, or notes.
 - `DELETE /api/demo/v1/admissions/<applicant_id>/` — Remove a non-enrolled applicant.
 - `POST /api/demo/v1/admissions/<applicant_id>/stage/` — Transition an applicant's stage (moving to `enrolled` runs atomic enrollment; idempotent).
 - `POST /api/demo/v1/admissions/<applicant_id>/enroll/` — Atomically enroll an applicant into a student, guardian, classroom, and initial invoice (idempotent).
@@ -46,10 +47,11 @@ Moving an applicant to `enrolled` or confirming **Enroll Applicant** executes a 
 ## Frontend Workspace
 
 - **Screen:** `src/screens/AdmissionsScreen.tsx` (`/admissions` and `/admissions/:applicantId`)
-- **Subtabs:** Synchronized **Board** (5-column drag-and-drop Kanban) and **Table** views backed by the same live API state.
+- **Subtabs:** Synchronized **Board** (5-column drag-and-drop Kanban), **Table**, and **Trends** views backed by live API endpoints with URL-persisted subtab and filter parameters (`tab`, `campus`, `year`, `q`, `archived`).
+- **Trends View:** `src/components/admissions/AdmissionsTrendsTab.tsx` renders KPI stat cards, a rolling 12-month intake bar chart, gender ratio doughnut chart, 5-stage funnel bars with archived status counts, and campus/division demand cards.
 - **Modals & Drawer:** `+ New Applicant` modal, slide-over `ApplicantInspectorDrawer`, and `EnrollApplicantModal` with classroom seat capacity indicators, guardian match confirmation, and LRD/USD invoice preview.
 - **Global Search:** Matching applicants appear in global search for authorized roles and deep-link to `/admissions/:applicantId`.
 
 ## Local Seed
 
-`python manage.py seed_gojo_demo` (when `DEBUG=True` and `SEED_GOJO_PASSWORD` is set) seeds idempotent `AdmissionApplicant` rows across every stage (`inquiry`, `application`, `placement_test`, `accepted`, `enrolled` linked to a converted student, `waitlisted`, and `declined`) on valid campus and grade pairs, including an `accepted` applicant targeting Paynesville Grade 11 (Evening). Re-running the command repairs invalid seed placements without duplicating rows.
+`python manage.py seed_gojo_demo` (when `DEBUG=True` and `SEED_GOJO_PASSWORD` is set) seeds idempotent `AdmissionApplicant` rows across every stage (`inquiry`, `application`, `placement_test`, `accepted`, `enrolled` linked to a converted student, `waitlisted`, and `declined`) attached to the active academic year and staggered across recent months on valid campus and grade pairs, including an `accepted` applicant targeting Paynesville Grade 11 (Evening). Re-running the command repairs invalid seed placements without duplicating rows.
