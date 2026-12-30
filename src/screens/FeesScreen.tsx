@@ -64,11 +64,32 @@ export function FeesScreen() {
   const studentDeepLink = searchParams.get('student') || ''
   const invoiceDeepLink = searchParams.get('invoice') || ''
 
-  const [search, setSearch] = useState('')
-  const [campusId, setCampusId] = useState('')
-  const [session, setSession] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [clearanceFilter, setClearanceFilter] = useState('')
+  const search = searchParams.get('q') || ''
+  const campusId = searchParams.get('campus') || ''
+  const session = searchParams.get('session') || ''
+  const statusFilter = searchParams.get('status') || ''
+  const clearanceFilter = searchParams.get('clearance') || ''
+  const invoicePage = Math.max(1, Number(searchParams.get('page') || '1') || 1)
+  const paymentPage = Math.max(1, Number(searchParams.get('ledger_page') || '1') || 1)
+
+  const patchParams = useCallback(
+    (patch: Record<string, string | number | null | undefined>) => {
+      const next = new URLSearchParams(searchParams)
+      for (const [key, value] of Object.entries(patch)) {
+        if (
+          value == null ||
+          value === '' ||
+          ((key === 'page' || key === 'ledger_page') && Number(value) <= 1)
+        ) {
+          next.delete(key)
+        } else {
+          next.set(key, String(value))
+        }
+      }
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
 
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
@@ -81,19 +102,21 @@ export function FeesScreen() {
   const [financialMasked, setFinancialMasked] = useState(false)
   const [summary, setSummary] = useState<InvoiceSummary | null>(null)
   const [invoices, setInvoices] = useState<StudentInvoiceRecord[]>([])
-  const [invoicePage, setInvoicePage] = useState(1)
   const [invoiceTotalPages, setInvoiceTotalPages] = useState(1)
   const [invoiceCount, setInvoiceCount] = useState(0)
   const [schedules, setSchedules] = useState<FeeScheduleRecord[]>([])
   const [payments, setPayments] = useState<PaymentReceiptRecord[]>([])
-  const [paymentPage, setPaymentPage] = useState(1)
   const [paymentTotalPages, setPaymentTotalPages] = useState(1)
   const [paymentCount, setPaymentCount] = useState(0)
   const [campuses, setCampuses] = useState<CampusRecord[]>([])
   const [divisions, setDivisions] = useState<DivisionOption[]>([])
 
-  const [inspectedInvoiceId, setInspectedInvoiceId] = useState<string | null>(
-    invoiceDeepLink || null,
+  const inspectedInvoiceId = invoiceDeepLink || null
+  const setInspectedInvoiceId = useCallback(
+    (nextId: string | null) => {
+      patchParams({ invoice: nextId })
+    },
+    [patchParams],
   )
   const autoOpenedStudentRef = useRef('')
   const [payingInvoice, setPayingInvoice] = useState<StudentInvoiceRecord | null>(null)
@@ -104,6 +127,30 @@ export function FeesScreen() {
 
   function setSubtab(nextTab: string) {
     const next = new URLSearchParams(searchParams)
+    // Prune unrelated tab-specific parameters while preserving shared q & tab.
+    const tabSpecificKeys = [
+      'status',
+      'clearance',
+      'page',
+      'ledger_page',
+      'invoice',
+      'student',
+      'sch_status',
+      'ward_status',
+      'payroll_section',
+      'run',
+      'payroll_campus',
+      'payroll_status',
+      'cb_preset',
+      'cb_from',
+      'cb_to',
+      'cb_campus',
+      'cb_category',
+      'cb_status',
+      'cb_page',
+      'cb_voided_csv',
+    ]
+    for (const key of tabSpecificKeys) next.delete(key)
     if (nextTab === 'invoices') next.delete('tab')
     else next.set('tab', nextTab)
     setSearchParams(next, { replace: true })
@@ -194,6 +241,7 @@ export function FeesScreen() {
     search,
     invoicePage,
     paymentPage,
+    setInspectedInvoiceId,
   ])
 
   useEffect(() => {
@@ -267,6 +315,7 @@ export function FeesScreen() {
     search,
     invoicePage,
     paymentPage,
+    setInspectedInvoiceId,
   ])
 
   const tabs = useMemo(() => {
@@ -288,19 +337,17 @@ export function FeesScreen() {
   )
 
   function clearFilters() {
-    setSearch('')
-    setCampusId('')
-    setSession('')
-    setStatusFilter('')
-    setClearanceFilter('')
-    setInvoicePage(1)
-    setPaymentPage(1)
-    if (studentDeepLink || invoiceDeepLink) {
-      const next = new URLSearchParams(searchParams)
-      next.delete('student')
-      next.delete('invoice')
-      setSearchParams(next, { replace: true })
-    }
+    patchParams({
+      q: null,
+      campus: null,
+      session: null,
+      status: null,
+      clearance: null,
+      page: null,
+      ledger_page: null,
+      student: null,
+      invoice: null,
+    })
   }
 
   return (
@@ -317,14 +364,22 @@ export function FeesScreen() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Subtabs tabs={tabs} value={subtab} onChange={setSubtab} />
-          <GojoAiButton pane="fees" variant="secondary" tooltip="Ask Gojo about fees & clearance" />
+          <GojoAiButton
+            pane="fees"
+            subtab={subtab}
+            variant="secondary"
+            tooltip={`Ask Gojo about ${subtab === 'cashbook' ? 'cashbook & cashflow' : subtab === 'payroll' ? 'payroll runs & adjustments' : subtab === 'scholarships' ? 'scholarships & staff wards' : 'fees & clearance'}`}
+          />
           <input
             type="search"
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value)
-              setInvoicePage(1)
-              setPaymentPage(1)
+              patchParams({
+                q: event.target.value || null,
+                page: null,
+                ledger_page: null,
+                cb_page: null,
+              })
             }}
             placeholder={
               subtab === 'cashbook'
@@ -412,7 +467,7 @@ export function FeesScreen() {
           <Select
             ariaLabel="Filter by campus"
             value={campusId}
-            onChange={setCampusId}
+            onChange={(val) => patchParams({ campus: val || null, page: null })}
             options={[
               { value: '', label: 'All Campuses' },
               ...campuses.map((c) => ({ value: c.id, label: c.name })),
@@ -423,7 +478,7 @@ export function FeesScreen() {
           <Select
             ariaLabel="Filter by session"
             value={session}
-            onChange={setSession}
+            onChange={(val) => patchParams({ session: val || null, page: null })}
             options={[
               { value: '', label: 'All Sessions' },
               { value: 'morning', label: 'Morning' },
@@ -437,7 +492,7 @@ export function FeesScreen() {
               <Select
                 ariaLabel="Filter by invoice status"
                 value={statusFilter}
-                onChange={setStatusFilter}
+                onChange={(val) => patchParams({ status: val || null, page: null })}
                 options={[
                   { value: '', label: 'All Statuses' },
                   { value: 'open', label: 'Open' },
@@ -452,7 +507,7 @@ export function FeesScreen() {
               <Select
                 ariaLabel="Filter by exam clearance"
                 value={clearanceFilter}
-                onChange={setClearanceFilter}
+                onChange={(val) => patchParams({ clearance: val || null, page: null })}
                 options={[
                   { value: '', label: 'All Clearance' },
                   { value: 'cleared', label: 'Cleared' },
@@ -578,7 +633,7 @@ export function FeesScreen() {
                       variant="secondary"
                       className="px-2.5 py-1 text-[11px]"
                       disabled={invoicePage <= 1}
-                      onClick={() => setInvoicePage((p) => Math.max(1, p - 1))}
+                      onClick={() => patchParams({ page: Math.max(1, invoicePage - 1) })}
                     >
                       Previous
                     </Button>
@@ -586,7 +641,7 @@ export function FeesScreen() {
                       variant="secondary"
                       className="px-2.5 py-1 text-[11px]"
                       disabled={invoicePage >= invoiceTotalPages}
-                      onClick={() => setInvoicePage((p) => Math.min(invoiceTotalPages, p + 1))}
+                      onClick={() => patchParams({ page: Math.min(invoiceTotalPages, invoicePage + 1) })}
                     >
                       Next
                     </Button>
@@ -775,7 +830,7 @@ export function FeesScreen() {
                       variant="secondary"
                       className="px-2.5 py-1 text-[11px]"
                       disabled={paymentPage <= 1}
-                      onClick={() => setPaymentPage((p) => Math.max(1, p - 1))}
+                      onClick={() => patchParams({ ledger_page: Math.max(1, paymentPage - 1) })}
                     >
                       Previous
                     </Button>
@@ -783,7 +838,7 @@ export function FeesScreen() {
                       variant="secondary"
                       className="px-2.5 py-1 text-[11px]"
                       disabled={paymentPage >= paymentTotalPages}
-                      onClick={() => setPaymentPage((p) => Math.min(paymentTotalPages, p + 1))}
+                      onClick={() => patchParams({ ledger_page: Math.min(paymentTotalPages, paymentPage + 1) })}
                     >
                       Next
                     </Button>
@@ -822,7 +877,7 @@ export function FeesScreen() {
           fxRate={fxRate}
           showUsd={preferences.showUsd}
           search={search}
-          onClearSearch={() => setSearch('')}
+          onClearSearch={() => patchParams({ q: null })}
           onChanged={loadData}
         />
       ) : null}

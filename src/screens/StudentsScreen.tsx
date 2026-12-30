@@ -343,7 +343,12 @@ export function StudentsScreen() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Subtabs tabs={STUDENTS_VIEW_TABS} value={view} onChange={setViewTab} />
-            <GojoAiButton pane="students" variant="secondary" tooltip="Ask Gojo about students" />
+            <GojoAiButton
+              pane="students"
+              subtab={view}
+              variant="secondary"
+              tooltip={view === 'clinic' ? 'Ask Gojo about clinic alerts' : 'Ask Gojo about students'}
+            />
             {canEnroll && view === 'roster' ? (
               <Button className="shrink-0 px-3 py-1.5 text-xs" onClick={() => setEnrollOpen(true)}>
                 + Enroll Student
@@ -1241,22 +1246,89 @@ function StudentInspectorDrawer({
           <span className="text-xs font-medium text-sub">{student.student_code}</span>
           {student.division ? <Badge tone="info">{student.division}</Badge> : null}
           <Badge tone={statusTone(student.status)}>{student.status_label}</Badge>
-          {(student.scholarships ?? []).map((sch) => (
-            <Badge key={sch.id} tone="success">
-              {sch.program_name}
-            </Badge>
-          ))}
-          {student.staff_ward ? (
-            <Badge
-              tone={
-                student.staff_ward.status === 'STAFF_INACTIVE_REVIEW' ? 'warn' : 'info'
-              }
-            >
-              {student.staff_ward.status === 'STAFF_INACTIVE_REVIEW'
-                ? 'Ward Review Needed'
-                : "Teacher's Ward"}
-            </Badge>
-          ) : null}
+          {(student.scholarships ?? []).map((sch) => {
+            const canFees = ['principal', 'business_manager', 'registrar'].includes(user?.role ?? '')
+            const canVpAdmin = user?.role === 'vice_principal_administration'
+            if (canFees) {
+              return (
+                <button
+                  key={sch.id}
+                  type="button"
+                  title="View in Scholarships & Wards"
+                  onClick={() => {
+                    const q = new URLSearchParams({
+                      tab: 'scholarships',
+                      q: student.student_code,
+                    })
+                    onClose()
+                    navigate(`/fees?${q.toString()}`)
+                  }}
+                >
+                  <Badge tone="success">{sch.program_name}</Badge>
+                </button>
+              )
+            }
+            if (canVpAdmin) {
+              return (
+                <button
+                  key={sch.id}
+                  type="button"
+                  onClick={() => {
+                    onClose()
+                    navigate(`/teachers?view=wards&q=${encodeURIComponent(student.student_code)}`)
+                  }}
+                >
+                  <Badge tone="success">{sch.program_name}</Badge>
+                </button>
+              )
+            }
+            return (
+              <Badge key={sch.id} tone="success">
+                {sch.program_name}
+              </Badge>
+            )
+          })}
+          {student.staff_ward ? (() => {
+            const isFlagged = student.staff_ward.status === 'STAFF_INACTIVE_REVIEW'
+            const tone = isFlagged ? 'warn' : 'info'
+            const label = isFlagged ? 'Ward Review Needed' : "Teacher's Ward"
+            const canFees = ['principal', 'business_manager', 'registrar'].includes(user?.role ?? '')
+            const canVpAdmin = user?.role === 'vice_principal_administration'
+            if (canFees) {
+              return (
+                <button
+                  type="button"
+                  title="View Teacher's Ward assignment"
+                  onClick={() => {
+                    const q = new URLSearchParams({
+                      tab: 'scholarships',
+                      q: student.student_code,
+                    })
+                    if (isFlagged) q.set('ward_status', 'STAFF_INACTIVE_REVIEW')
+                    onClose()
+                    navigate(`/fees?${q.toString()}`)
+                  }}
+                >
+                  <Badge tone={tone}>{label}</Badge>
+                </button>
+              )
+            }
+            if (canVpAdmin) {
+              return (
+                <button
+                  type="button"
+                  title="View in Staff Wards"
+                  onClick={() => {
+                    onClose()
+                    navigate(`/teachers?view=wards&q=${encodeURIComponent(student.student_code)}`)
+                  }}
+                >
+                  <Badge tone={tone}>{label}</Badge>
+                </button>
+              )
+            }
+            return <Badge tone={tone}>{label}</Badge>
+          })() : null}
           {(student.overdue_loans_count ?? 0) > 0 ||
           studentLoans.some((loan) => loan.status === 'OVERDUE') ? (
             <button type="button" onClick={() => onTab('library')}>

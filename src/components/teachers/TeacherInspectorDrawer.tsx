@@ -6,6 +6,7 @@ import { useSchoolProfile } from '../../school/school-profile.ts'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Drawer } from '../Drawer.tsx'
+import { ArrowRightIcon } from '../Icons.tsx'
 import { Select } from '../Select.tsx'
 import { Subtabs } from '../Subtabs.tsx'
 import { pushToast } from '../../hooks/useToasts.ts'
@@ -323,32 +324,41 @@ export function TeacherInspectorDrawer({
               ) : (
                 <ul className="space-y-2">
                   {(staff.linked_wards ?? []).map((ward) => (
-                    <li
-                      key={ward.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border crm-border px-3 py-2"
-                    >
-                      <div>
-                        <div className="font-medium text-main">{ward.student_name}</div>
-                        <div className="text-[11px] text-sub">
-                          {ward.student_code}
-                          {ward.monthly_installment_lrd != null ? (
-                            <span className="num-tabular">
-                              {` · ${formatLrd(ward.monthly_installment_lrd)} / mo`}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <Badge
-                        tone={
-                          ward.status === 'ACTIVE'
-                            ? 'success'
-                            : ward.status === 'STAFF_INACTIVE_REVIEW'
-                              ? 'warn'
-                              : 'neutral'
-                        }
+                    <li key={ward.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose()
+                          navigate(`/students/${ward.student_id}`)
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border crm-border px-3 py-2 text-left transition crm-hover"
                       >
-                        {ward.status_label}
-                      </Badge>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 font-medium text-main">
+                            <span className="truncate">{ward.student_name}</span>
+                            <ArrowRightIcon className="h-3 w-3 shrink-0 text-sub" />
+                          </div>
+                          <div className="text-[11px] text-sub">
+                            {ward.student_code}
+                            {ward.monthly_installment_lrd != null ? (
+                              <span className="num-tabular">
+                                {` · ${formatLrd(ward.monthly_installment_lrd)} / mo`}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <Badge
+                          tone={
+                            ward.status === 'ACTIVE'
+                              ? 'success'
+                              : ward.status === 'STAFF_INACTIVE_REVIEW'
+                                ? 'warn'
+                                : 'neutral'
+                          }
+                        >
+                          {ward.status_label}
+                        </Badge>
+                      </button>
                     </li>
                   ))}
                 </ul>

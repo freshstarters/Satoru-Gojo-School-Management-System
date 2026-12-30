@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
@@ -72,15 +73,41 @@ export function CashbookTab({
   onChanged?: () => void
 }) {
   const { isOnline } = useNetworkStatus()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [preset, setPreset] = useState<'all' | 'this_month' | 'last_month' | 'custom'>('all')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [campusFilter, setCampusFilter] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [includeVoidedCsv, setIncludeVoidedCsv] = useState(false)
-  const [page, setPage] = useState(1)
+  const rawPreset = searchParams.get('cb_preset') || 'all'
+  const preset: 'all' | 'this_month' | 'last_month' | 'custom' =
+    rawPreset === 'this_month' || rawPreset === 'last_month' || rawPreset === 'custom'
+      ? rawPreset
+      : 'all'
+  const dateFrom = searchParams.get('cb_from') || ''
+  const dateTo = searchParams.get('cb_to') || ''
+  const campusFilter = searchParams.get('cb_campus') || ''
+  const categoryFilter = searchParams.get('cb_category') || ''
+  const statusFilter = searchParams.get('cb_status') || ''
+  const includeVoidedCsv = searchParams.get('cb_voided_csv') === 'true'
+  const page = Math.max(1, Number(searchParams.get('cb_page') || '1') || 1)
+
+  const patchCashbookParams = useCallback(
+    (patch: Record<string, string | number | boolean | null | undefined>) => {
+      const next = new URLSearchParams(searchParams)
+      for (const [key, value] of Object.entries(patch)) {
+        if (
+          value == null ||
+          value === '' ||
+          value === false ||
+          (key === 'cb_preset' && value === 'all') ||
+          (key === 'cb_page' && Number(value) <= 1)
+        ) {
+          next.delete(key)
+        } else {
+          next.set(key, String(value))
+        }
+      }
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -162,30 +189,28 @@ export function CashbookTab({
   }, [fetchAll, fxRate])
 
   function applyPreset(next: 'all' | 'this_month' | 'last_month') {
-    setPreset(next)
-    setPage(1)
     if (next === 'all') {
-      setDateFrom('')
-      setDateTo('')
+      patchCashbookParams({ cb_preset: 'all', cb_from: null, cb_to: null, cb_page: null })
     } else if (next === 'this_month') {
       const b = monthBounds(0)
-      setDateFrom(b.from)
-      setDateTo(b.to)
+      patchCashbookParams({ cb_preset: 'this_month', cb_from: b.from, cb_to: b.to, cb_page: null })
     } else {
       const b = monthBounds(-1)
-      setDateFrom(b.from)
-      setDateTo(b.to)
+      patchCashbookParams({ cb_preset: 'last_month', cb_from: b.from, cb_to: b.to, cb_page: null })
     }
   }
 
   function clearFilters() {
-    setPreset('all')
-    setDateFrom('')
-    setDateTo('')
-    setCampusFilter('')
-    setCategoryFilter('')
-    setStatusFilter('')
-    setPage(1)
+    patchCashbookParams({
+      cb_preset: 'all',
+      cb_from: null,
+      cb_to: null,
+      cb_campus: null,
+      cb_category: null,
+      cb_status: null,
+      cb_page: null,
+      q: null,
+    })
     onClearSearch?.()
   }
 
@@ -243,9 +268,7 @@ export function CashbookTab({
               ariaLabel="Cashbook start date"
               value={dateFrom}
               onChange={(val) => {
-                setDateFrom(val)
-                setPreset('custom')
-                setPage(1)
+                patchCashbookParams({ cb_from: val || null, cb_preset: 'custom', cb_page: null })
               }}
             />
           </div>
@@ -255,9 +278,7 @@ export function CashbookTab({
               ariaLabel="Cashbook end date"
               value={dateTo}
               onChange={(val) => {
-                setDateTo(val)
-                setPreset('custom')
-                setPage(1)
+                patchCashbookParams({ cb_to: val || null, cb_preset: 'custom', cb_page: null })
               }}
             />
           </div>
@@ -266,8 +287,7 @@ export function CashbookTab({
               ariaLabel="Filter cashbook by campus"
               value={campusFilter}
               onChange={(val) => {
-                setCampusFilter(val)
-                setPage(1)
+                patchCashbookParams({ cb_campus: val || null, cb_page: null })
               }}
               options={campusOptions}
             />
@@ -277,8 +297,7 @@ export function CashbookTab({
               ariaLabel="Filter expenses by category"
               value={categoryFilter}
               onChange={(val) => {
-                setCategoryFilter(val)
-                setPage(1)
+                patchCashbookParams({ cb_category: val || null, cb_page: null })
               }}
               options={[
                 { value: '', label: 'All Categories' },
@@ -296,8 +315,7 @@ export function CashbookTab({
               ariaLabel="Filter expenses by status"
               value={statusFilter}
               onChange={(val) => {
-                setStatusFilter(val)
-                setPage(1)
+                patchCashbookParams({ cb_status: val || null, cb_page: null })
               }}
               options={[
                 { value: '', label: 'All Statuses' },
@@ -312,7 +330,7 @@ export function CashbookTab({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Checkbox
             checked={includeVoidedCsv}
-            onChange={setIncludeVoidedCsv}
+            onChange={(checked) => patchCashbookParams({ cb_voided_csv: checked })}
             label={<span className="text-[11px] text-sub">Include voided in CSV</span>}
           />
           <Button
@@ -398,12 +416,20 @@ export function CashbookTab({
             </Card>
           </div>
 
-          {summary.payroll_ward_offsets_lrd > 0 || summary.refunded_credits_lrd > 0 ? (
+          {summary.payroll_ward_offsets_lrd > 0 ||
+          summary.refunded_credits_lrd > 0 ||
+          (summary.payroll_clawbacks_in_lrd ?? 0) > 0 ? (
             <div className="rounded-lg crm-subtle px-3.5 py-2 text-[11px] text-sub flex flex-wrap gap-x-5 gap-y-1 num-tabular">
               {summary.payroll_ward_offsets_lrd > 0 ? (
                 <span>
                   Non-cash Teacher&apos;s Ward payroll offsets (excluded from Cash-In; already netted
                   from Staff Payroll Cash-Out): {formatLrd(summary.payroll_ward_offsets_lrd)}
+                </span>
+              ) : null}
+              {(summary.payroll_clawbacks_in_lrd ?? 0) > 0 ? (
+                <span>
+                  Off-cycle Payroll Clawback Recoveries included in Cash-In:{' '}
+                  {formatLrd(summary.payroll_clawbacks_in_lrd ?? 0)}
                 </span>
               ) : null}
               {summary.refunded_credits_lrd > 0 ? (
@@ -616,7 +642,7 @@ export function CashbookTab({
                         variant="secondary"
                         className="px-2.5 py-1 text-[11px]"
                         disabled={page <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        onClick={() => patchCashbookParams({ cb_page: Math.max(1, page - 1) })}
                       >
                         Previous
                       </Button>
@@ -624,7 +650,7 @@ export function CashbookTab({
                         variant="secondary"
                         className="px-2.5 py-1 text-[11px]"
                         disabled={page >= totalPages}
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        onClick={() => patchCashbookParams({ cb_page: Math.min(totalPages, page + 1) })}
                       >
                         Next
                       </Button>

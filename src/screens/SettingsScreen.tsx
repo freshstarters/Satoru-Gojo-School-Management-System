@@ -56,8 +56,6 @@ const TABS = [
 
 const ACTIVE_CODES = new Set(['P1', 'P2', 'P3', 'P4', 'P5', 'P6'])
 
-const SETTINGS_TAB_IDS = new Set(TABS.map((tab) => tab.id))
-
 export function SettingsScreen() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -66,8 +64,10 @@ export function SettingsScreen() {
   const principal = role === 'principal'
   const rules = role === 'principal' || role === 'business_manager'
   const canManageDepartments = role === 'principal' || role === 'vice_principal_administration'
+  const visibleTabs = rules ? TABS : TABS.filter((item) => item.id !== 'health')
+  const visibleTabIds = new Set(visibleTabs.map((item) => item.id))
   const rawTab = searchParams.get('tab') || 'school'
-  const tab = SETTINGS_TAB_IDS.has(rawTab) ? rawTab : 'school'
+  const tab = visibleTabIds.has(rawTab) ? rawTab : 'school'
   function setTab(id: string) {
     const next = new URLSearchParams(searchParams)
     if (id === 'school') next.delete('tab')
@@ -84,7 +84,13 @@ export function SettingsScreen() {
 
   function load() {
     setFailed(false)
-    void Promise.all([fetchSettings(), fetchCampuses(), fetchAcademicYears(), fetchGradeLevels(), fetchIntegrationStatus()])
+    void Promise.all([
+      fetchSettings(),
+      fetchCampuses(),
+      fetchAcademicYears(),
+      fetchGradeLevels(),
+      rules ? fetchIntegrationStatus() : Promise.resolve(null),
+    ])
       .then(([nextSettings, nextCampuses, nextYears, nextGrades, nextHealth]) => {
         setSettings(nextSettings)
         setCampuses(nextCampuses)
@@ -117,7 +123,7 @@ export function SettingsScreen() {
           Open privacy notice
         </Link>
       </Card>
-      <Subtabs tabs={TABS} value={tab} onChange={setTab} />
+      <Subtabs tabs={visibleTabs} value={tab} onChange={setTab} />
       {failed ? <ErrorState onRetry={load}>Settings could not be loaded.</ErrorState> : null}
       {!failed && !ready ? <LoadingState variant="skeleton" rows={6} label="Loading school settings..." /> : null}
       {!failed && ready && settings ? (

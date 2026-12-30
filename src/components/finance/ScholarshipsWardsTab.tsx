@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { AsyncSelect, type AsyncSelectResult } from '../AsyncSelect.tsx'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
@@ -30,8 +32,8 @@ import {
   type StaffWardPolicyRecord,
   type StudentScholarshipRecord,
 } from '../../service/finance.ts'
-import { fetchStudents, type StudentRecord } from '../../service/students.ts'
-import { fetchTeachers, type StaffRecord } from '../../service/teachers.ts'
+import { fetchStudents } from '../../service/students.ts'
+import { fetchTeachers } from '../../service/teachers.ts'
 import { formatLrd, formatUsdEquivalent } from '../../utils/money.ts'
 
 function wardTone(status: string) {
@@ -60,6 +62,22 @@ export function ScholarshipsWardsTab({
   search: string
   onChanged: () => void
 }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const schStatusFilter = searchParams.get('sch_status') || ''
+  const wardStatusFilter = searchParams.get('ward_status') || ''
+
+  const patchSchParams = useCallback(
+    (patch: Record<string, string | null | undefined>) => {
+      const next = new URLSearchParams(searchParams)
+      for (const [key, value] of Object.entries(patch)) {
+        if (!value) next.delete(key)
+        else next.set(key, value)
+      }
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [canWrite, setCanWrite] = useState(false)
@@ -70,8 +88,6 @@ export function ScholarshipsWardsTab({
   const [policy, setPolicy] = useState<StaffWardPolicyRecord | null>(null)
   const [wards, setWards] = useState<StaffWardAssignmentRecord[]>([])
   const [staffSummaries, setStaffSummaries] = useState<StaffWardCapSummaryRecord[]>([])
-  const [students, setStudents] = useState<StudentRecord[]>([])
-  const [staffList, setStaffList] = useState<StaffRecord[]>([])
 
   // Modals
   const [programModalOpen, setProgramModalOpen] = useState(false)
@@ -88,10 +104,12 @@ export function ScholarshipsWardsTab({
         fetchScholarshipPrograms(),
         fetchStudentScholarships({
           academic_year_id: academicYearId || undefined,
+          status: schStatusFilter || undefined,
           q: search.trim() || undefined,
         }),
         fetchStaffWardAssignments({
           academic_year_id: academicYearId || undefined,
+          status: wardStatusFilter || undefined,
           q: search.trim() || undefined,
         }),
       ])
@@ -107,7 +125,7 @@ export function ScholarshipsWardsTab({
     } finally {
       setLoading(false)
     }
-  }, [academicYearId, search])
+  }, [academicYearId, search, schStatusFilter, wardStatusFilter])
 
   useEffect(() => {
     let cancelled = false
@@ -115,10 +133,12 @@ export function ScholarshipsWardsTab({
       fetchScholarshipPrograms(),
       fetchStudentScholarships({
         academic_year_id: academicYearId || undefined,
+        status: schStatusFilter || undefined,
         q: search.trim() || undefined,
       }),
       fetchStaffWardAssignments({
         academic_year_id: academicYearId || undefined,
+        status: wardStatusFilter || undefined,
         q: search.trim() || undefined,
       }),
     ])
@@ -143,22 +163,7 @@ export function ScholarshipsWardsTab({
     return () => {
       cancelled = true
     }
-  }, [academicYearId, search])
-
-  useEffect(() => {
-    let cancelled = false
-    void Promise.all([
-      fetchStudents({ page: 1, page_size: 200 }).catch(() => null),
-      fetchTeachers({ page: 1, page_size: 200 }).catch(() => null),
-    ]).then(([stRes, sfRes]) => {
-      if (cancelled) return
-      if (stRes) setStudents(stRes.results)
-      if (sfRes) setStaffList(sfRes.results)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  }, [academicYearId, search, schStatusFilter, wardStatusFilter])
 
   const reviewCount = useMemo(
     () => wards.filter((w) => w.status === 'STAFF_INACTIVE_REVIEW').length,
@@ -186,9 +191,23 @@ export function ScholarshipsWardsTab({
   return (
     <div className="space-y-5">
       {reviewCount > 0 ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
-          {reviewCount} Teacher&apos;s Ward assignment{reviewCount > 1 ? 's require' : ' requires'} billing review because the linked staff member is inactive.
-        </div>
+        <button
+          type="button"
+          onClick={() =>
+            patchSchParams({
+              ward_status:
+                wardStatusFilter === 'STAFF_INACTIVE_REVIEW' ? null : 'STAFF_INACTIVE_REVIEW',
+            })
+          }
+          className="w-full rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-800 transition hover:bg-amber-500/15 dark:text-amber-200"
+        >
+          {reviewCount} Teacher&apos;s Ward assignment{reviewCount > 1 ? 's require' : ' requires'} billing review because the linked staff member is inactive.{' '}
+          <span className="font-semibold underline">
+            {wardStatusFilter === 'STAFF_INACTIVE_REVIEW'
+              ? 'Show all statuses'
+              : 'Filter flagged wards'}
+          </span>
+        </button>
       ) : null}
 
       {/* Scholarship Programs */}
@@ -292,11 +311,25 @@ export function ScholarshipsWardsTab({
               Awarded concessions apply immediately to the student&apos;s active invoice.
             </p>
           </div>
-          {canWrite ? (
-            <Button className="px-3 py-1.5 text-xs" onClick={() => setGrantModalOpen(true)}>
-              + Award Scholarship
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-36">
+              <Select
+                ariaLabel="Filter scholarships by status"
+                value={schStatusFilter}
+                onChange={(val) => patchSchParams({ sch_status: val || null })}
+                options={[
+                  { value: '', label: 'All Statuses' },
+                  { value: 'ACTIVE', label: 'Active' },
+                  { value: 'REVOKED', label: 'Revoked' },
+                ]}
+              />
+            </div>
+            {canWrite ? (
+              <Button className="px-3 py-1.5 text-xs" onClick={() => setGrantModalOpen(true)}>
+                + Award Scholarship
+              </Button>
+            ) : null}
+          </div>
         </div>
         {scholarships.length === 0 ? (
           <EmptyState>No student scholarships awarded yet.</EmptyState>
@@ -371,11 +404,27 @@ export function ScholarshipsWardsTab({
               Salary-capped monthly payroll deductions with automatic staff-backed Exam Clearance.
             </p>
           </div>
-          {canWrite ? (
-            <Button className="px-3 py-1.5 text-xs" onClick={() => setAssignWardOpen(true)}>
-              + Assign Staff Ward
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-48">
+              <Select
+                ariaLabel="Filter wards by status"
+                value={wardStatusFilter}
+                onChange={(val) => patchSchParams({ ward_status: val || null })}
+                options={[
+                  { value: '', label: 'All Statuses' },
+                  { value: 'ACTIVE', label: 'Active' },
+                  { value: 'STAFF_INACTIVE_REVIEW', label: 'Staff Inactive Review' },
+                  { value: 'COMPLETED', label: 'Completed' },
+                  { value: 'REVOKED', label: 'Revoked' },
+                ]}
+              />
+            </div>
+            {canWrite ? (
+              <Button className="px-3 py-1.5 text-xs" onClick={() => setAssignWardOpen(true)}>
+                + Assign Staff Ward
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {!masked && staffSummaries.filter((s) => s.active_ward_count > 0).length > 0 ? (
@@ -484,7 +533,6 @@ export function ScholarshipsWardsTab({
         <GrantScholarshipModal
           academicYearId={academicYearId}
           programs={programs.filter((p) => p.is_active)}
-          students={students}
           onClose={() => setGrantModalOpen(false)}
           onSaved={async () => {
             setGrantModalOpen(false)
@@ -508,10 +556,17 @@ export function ScholarshipsWardsTab({
         <AssignWardModal
           academicYearId={academicYearId}
           policy={policy}
-          staffList={staffList}
           staffSummaries={staffSummaries}
-          students={students}
           onClose={() => setAssignWardOpen(false)}
+          onSalaryUpdated={(updated) => {
+            setStaffSummaries((prev) => {
+              const exists = prev.some((s) => s.staff_id === updated.staff_id)
+              return exists
+                ? prev.map((s) => (s.staff_id === updated.staff_id ? updated : s))
+                : [...prev, updated]
+            })
+            void loadAll()
+          }}
           onSaved={async () => {
             setAssignWardOpen(false)
             await handleRefresh()
@@ -798,22 +853,37 @@ function ProgramModal({
 function GrantScholarshipModal({
   academicYearId,
   programs,
-  students,
   onClose,
   onSaved,
 }: {
   academicYearId: string
   programs: ScholarshipProgramRecord[]
-  students: StudentRecord[]
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
   const [studentId, setStudentId] = useState('')
+  const [studentLabel, setStudentLabel] = useState('')
   const [programId, setProgramId] = useState(programs[0]?.id ?? '')
   const [customAmount, setCustomAmount] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+
+  const loadStudentOptions = useCallback(async (query: string): Promise<AsyncSelectResult> => {
+    const res = await fetchStudents({
+      q: query || undefined,
+      page: 1,
+      page_size: 25,
+    })
+    return {
+      totalCount: res.count,
+      options: res.results.map((s) => ({
+        value: s.id,
+        label: `${s.full_name} (${s.student_code})`,
+        subtitle: [s.classroom_name, s.campus_name].filter(Boolean).join(' · '),
+      })),
+    }
+  }, [])
 
   async function submit() {
     setBusy(true)
@@ -860,17 +930,17 @@ function GrantScholarshipModal({
       <div className="space-y-3 text-xs">
         <div>
           <label className="mb-1 block font-medium text-body">Student</label>
-          <Select
+          <AsyncSelect
             ariaLabel="Select student"
             value={studentId}
-            onChange={setStudentId}
-            options={[
-              { value: '', label: 'Select student...' },
-              ...students.map((s) => ({
-                value: s.id,
-                label: `${s.full_name} (${s.student_code})`,
-              })),
-            ]}
+            selectedLabel={studentLabel}
+            placeholder="Search student by name or ID..."
+            searchPlaceholder="Type student name or GJS code..."
+            loadOptions={loadStudentOptions}
+            onChange={(val, opt) => {
+              setStudentId(val)
+              setStudentLabel(opt?.label ?? '')
+            }}
           />
         </div>
         <div>
@@ -984,32 +1054,61 @@ function RevokeScholarshipModal({
 function AssignWardModal({
   academicYearId,
   policy,
-  staffList,
   staffSummaries,
-  students,
   onClose,
+  onSalaryUpdated,
   onSaved,
 }: {
   academicYearId: string
   policy: StaffWardPolicyRecord
-  staffList: StaffRecord[]
   staffSummaries: StaffWardCapSummaryRecord[]
-  students: StudentRecord[]
   onClose: () => void
+  onSalaryUpdated: (updated: StaffWardCapSummaryRecord) => void
   onSaved: () => Promise<void>
 }) {
-  const activeStaff = useMemo(
-    () => staffList.filter((s) => s.employment_status === 'active'),
-    [staffList],
-  )
   const [staffId, setStaffId] = useState('')
+  const [staffLabel, setStaffLabel] = useState('')
   const [studentId, setStudentId] = useState('')
+  const [studentLabel, setStudentLabel] = useState('')
   const [monthlyOverride, setMonthlyOverride] = useState('')
   const [notes, setNotes] = useState('')
   const [baseSalaryInput, setBaseSalaryInput] = useState('')
   const [salaryBusy, setSalaryBusy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+
+  const loadStaffOptions = useCallback(async (query: string): Promise<AsyncSelectResult> => {
+    const res = await fetchTeachers({
+      q: query || undefined,
+      employment_status: 'active',
+      page: 1,
+      page_size: 25,
+    })
+    return {
+      totalCount: res.count,
+      options: res.results.map((s) => ({
+        value: s.id,
+        label: `${s.full_name} (${s.staff_code})`,
+        subtitle: [s.job_title || s.role_label, s.campus_name || 'School-wide'].filter(Boolean).join(' · '),
+      })),
+    }
+  }, [])
+
+  const loadStudentOptions = useCallback(async (query: string): Promise<AsyncSelectResult> => {
+    const res = await fetchStudents({
+      q: query || undefined,
+      page: 1,
+      page_size: 25,
+    })
+    return {
+      totalCount: res.count,
+      options: res.results.map((s) => ({
+        value: s.id,
+        label: `${s.full_name} (${s.student_code})`,
+        subtitle: [s.classroom_name, s.campus_name].filter(Boolean).join(' · '),
+      })),
+    }
+  }, [])
 
   const selectedSummary = useMemo(
     () => staffSummaries.find((s) => s.staff_id === staffId) ?? null,
@@ -1027,13 +1126,13 @@ function AssignWardModal({
     setSalaryBusy(true)
     setErr('')
     try {
-      await upsertStaffCompensation(staffId, {
+      const updated = await upsertStaffCompensation(staffId, {
         base_salary_lrd: baseSalaryInput,
         academic_year_id: academicYearId || undefined,
       })
       pushToast('Staff base salary saved.', 'success')
       setBaseSalaryInput('')
-      await onSaved()
+      onSalaryUpdated(updated)
     } catch (caught) {
       setErr(
         fieldText(caught, 'base_salary_lrd') ||
@@ -1088,17 +1187,17 @@ function AssignWardModal({
       <div className="space-y-3 text-xs">
         <div>
           <label className="mb-1 block font-medium text-body">Staff Member (Active)</label>
-          <Select
+          <AsyncSelect
             ariaLabel="Select staff member"
             value={staffId}
-            onChange={setStaffId}
-            options={[
-              { value: '', label: 'Select staff member...' },
-              ...activeStaff.map((s) => ({
-                value: s.id,
-                label: `${s.full_name} (${s.staff_code})`,
-              })),
-            ]}
+            selectedLabel={staffLabel}
+            placeholder="Search active staff by name or ID..."
+            searchPlaceholder="Type staff name or STF code..."
+            loadOptions={loadStaffOptions}
+            onChange={(val, opt) => {
+              setStaffId(val)
+              setStaffLabel(opt?.label ?? '')
+            }}
           />
         </div>
 
@@ -1164,17 +1263,17 @@ function AssignWardModal({
 
         <div>
           <label className="mb-1 block font-medium text-body">Ward Student</label>
-          <Select
+          <AsyncSelect
             ariaLabel="Select ward student"
             value={studentId}
-            onChange={setStudentId}
-            options={[
-              { value: '', label: 'Select student...' },
-              ...students.map((s) => ({
-                value: s.id,
-                label: `${s.full_name} (${s.student_code})`,
-              })),
-            ]}
+            selectedLabel={studentLabel}
+            placeholder="Search student by name or ID..."
+            searchPlaceholder="Type student name or GJS code..."
+            loadOptions={loadStudentOptions}
+            onChange={(val, opt) => {
+              setStudentId(val)
+              setStudentLabel(opt?.label ?? '')
+            }}
           />
         </div>
         <div>

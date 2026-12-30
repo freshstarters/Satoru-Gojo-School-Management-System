@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { AsyncSelect, type AsyncSelectResult } from '../AsyncSelect.tsx'
 import { Badge } from '../Badge.tsx'
 import { Button } from '../Button.tsx'
 import { Card } from '../Card.tsx'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
+import { DatePicker } from '../DatePicker.tsx'
 import { EmptyState, ErrorState } from '../EmptyState.tsx'
 import { LoadingState } from '../LoadingState.tsx'
 import { Modal } from '../Modal.tsx'
@@ -13,10 +16,13 @@ import { pushToast } from '../../hooks/useToasts.ts'
 import { fieldText, isApiError } from '../../service/apiClient.ts'
 import {
   approvePayrollRun,
+  createPayrollAdjustment,
   createPayrollRun,
   deletePayrollLine,
   deletePayrollRun,
   downloadPayslipPdf,
+  fetchCompensationHistory,
+  fetchPayrollAdjustments,
   fetchPayrollCompensations,
   fetchPayrollRun,
   fetchPayrollRuns,
@@ -24,15 +30,29 @@ import {
   reopenPayrollRun,
   updatePayrollCompensation,
   updatePayrollLine,
+  voidPayrollAdjustment,
+  type PayrollAdjustmentMode,
+  type PayrollAdjustmentRecord,
+  type PayrollAdjustmentType,
   type PayrollCompensationRow,
   type PayrollLineRecord,
   type PayrollMethodOption,
   type PayrollPaymentMethod,
   type PayrollRunRecord,
+  type SkippedAdjustmentWarning,
   type SkippedUnconfiguredStaff,
+  type StaffCompensationHistoryEntry,
 } from '../../service/payroll.ts'
 import type { CampusRecord } from '../../service/settings.ts'
+import { fetchTeachers } from '../../service/teachers.ts'
+import { todayInMonrovia } from '../../utils/datetime.ts'
 import { formatLrd, formatUsdEquivalent } from '../../utils/money.ts'
+
+function adjustmentTone(status: string) {
+  if (status === 'PAID_OFF_CYCLE' || status === 'APPLIED') return 'success' as const
+  if (status === 'PENDING') return 'warn' as const
+  return 'neutral' as const
+}
 
 function runTone(status: string) {
   if (status === 'PAID') return 'success' as const
@@ -59,13 +79,37 @@ export function PayrollTab({
   onChanged: () => void
 }) {
   const { isOnline } = useNetworkStatus()
-  const [section, setSection] = useState<'runs' | 'compensation'>('runs')
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const rawSection = searchParams.get('payroll_section') || 'runs'
+  const section: 'runs' | 'adjustments' | 'compensation' =
+    rawSection === 'compensation' || rawSection === 'adjustments' ? rawSection : 'runs'
+  const selectedRunParam = searchParams.get('run') || ''
+  const campusFilter = searchParams.get('payroll_campus') || ''
+  const statusFilter = searchParams.get('payroll_status') || ''
+
+  const patchPayrollParams = useCallback(
+    (patch: Record<string, string | null | undefined>) => {
+      const next = new URLSearchParams(searchParams)
+      for (const [key, value] of Object.entries(patch)) {
+        if (!value || (key === 'payroll_section' && value === 'runs')) next.delete(key)
+        else next.set(key, value)
+      }
+      setSearchParams(next, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [runs, setRuns] = useState<PayrollRunRecord[]>([])
   const [selectedRun, setSelectedRun] = useState<PayrollRunRecord | null>(null)
   const [skippedWarning, setSkippedWarning] = useState<SkippedUnconfiguredStaff[]>([])
+  const [skippedAdjWarning, setSkippedAdjWarning] = useState<SkippedAdjustmentWarning[]>([])
+
+  const [adjustments, setAdjustments] = useState<PayrollAdjustmentRecord[]>([])
+  const [pendingAdjCount, setPendingAdjCount] = useState(0)
 
   const [compensations, setCompensations] = useState<PayrollCompensationRow[]>([])
   const [methodOptions, setMethodOptions] = useState<PayrollMethodOption[]>([])
@@ -73,7 +117,14 @@ export function PayrollTab({
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editingLine, setEditingLine] = useState<PayrollLineRecord | null>(null)
+  const [adjustingLine, setAdjustingLine] = useState<{
+    run: PayrollRunRecord
+    line: PayrollLineRecord
+  } | null>(null)
+  const [createAdjOpen, setCreateAdjOpen] = useState(false)
+  const [voidingAdj, setVoidingAdj] = useState<PayrollAdjustmentRecord | null>(null)
   const [editingComp, setEditingComp] = useState<PayrollCompensationRow | null>(null)
+  const [historyComp, setHistoryComp] = useState<PayrollCompensationRow | null>(null)
   const [confirmAction, setConfirmAction] = useState<
     null | { kind: 'approve' | 'reopen' | 'paid' | 'delete_run'; run: PayrollRunRecord } | { kind: 'delete_line'; run: PayrollRunRecord; line: PayrollLineRecord }
   >(null)
@@ -81,10 +132,16 @@ export function PayrollTab({
   const [downloadingLineId, setDownloadingLineId] = useState<string | null>(null)
 
   const loadRuns = useCallback(async (keepSelectedId?: string | null) => {
-    const res = await fetchPayrollRuns()
+    const res = await fetchPayrollRuns({
+      campus_id: campusFilter || undefined,
+      status: statusFilter || undefined,
+    })
     setRuns(res.results)
     setLiveFx(res.lrd_per_usd || fxRate)
-    const targetId = keepSelectedId ?? selectedRun?.id ?? res.results[0]?.id ?? null
+    const targetId =
+      keepSelectedId !== undefined
+        ? keepSelectedId
+        : selectedRunParam || res.results[0]?.id || null
     if (targetId) {
       try {
         const detail = await fetchPayrollRun(targetId)
@@ -95,30 +152,43 @@ export function PayrollTab({
     } else {
       setSelectedRun(null)
     }
-  }, [fxRate, selectedRun?.id])
+  }, [fxRate, campusFilter, statusFilter, selectedRunParam])
+
+  const loadAdjustments = useCallback(async () => {
+    const res = await fetchPayrollAdjustments({
+      campus_id: campusFilter || undefined,
+      q: search.trim() || undefined,
+    })
+    setAdjustments(res.results)
+    setPendingAdjCount(res.pending_count)
+    setLiveFx(res.lrd_per_usd || fxRate)
+  }, [campusFilter, search, fxRate])
 
   const loadCompensations = useCallback(async () => {
-    const res = await fetchPayrollCompensations({ q: search.trim() || undefined })
+    const res = await fetchPayrollCompensations({
+      campus_id: campusFilter || undefined,
+      q: search.trim() || undefined,
+    })
     setCompensations(res.results)
     setMethodOptions(res.payment_methods)
     setLiveFx(res.lrd_per_usd || fxRate)
-  }, [search, fxRate])
+  }, [campusFilter, search, fxRate])
 
   const loadAll = useCallback(async () => {
     setError('')
     try {
-      await Promise.all([loadRuns(), loadCompensations()])
+      await Promise.all([loadRuns(), loadAdjustments(), loadCompensations()])
     } catch (caught) {
       setError(isApiError(caught) ? caught.detail : 'Could not load payroll data.')
     } finally {
       setLoading(false)
     }
-  }, [loadRuns, loadCompensations])
+  }, [loadRuns, loadAdjustments, loadCompensations])
 
   useEffect(() => {
     void loadAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search])
+  }, [search, campusFilter, statusFilter])
 
   const campusOptions = useMemo(
     () => [
@@ -129,10 +199,12 @@ export function PayrollTab({
   )
 
   async function selectRun(runId: string) {
+    patchPayrollParams({ run: runId })
     try {
       const res = await fetchPayrollRun(runId)
       setSelectedRun(res.run)
       setSkippedWarning([])
+      setSkippedAdjWarning([])
     } catch (caught) {
       pushToast(isApiError(caught) ? caught.detail : 'Could not load pay run details.', 'danger')
     }
@@ -161,14 +233,15 @@ export function PayrollTab({
         onChanged()
       } else if (confirmAction.kind === 'delete_run') {
         await deletePayrollRun(confirmAction.run.id)
-        pushToast('Draft payroll run deleted.', 'success')
+        pushToast('Draft payroll run deleted. Any applied adjustments returned to Pending.', 'success')
         setSelectedRun(null)
-        await loadRuns(null)
+        patchPayrollParams({ run: null })
+        await Promise.all([loadRuns(null), loadAdjustments()])
       } else if (confirmAction.kind === 'delete_line') {
         const updated = await deletePayrollLine(confirmAction.run.id, confirmAction.line.id)
         setSelectedRun(updated)
         pushToast(`Removed ${confirmAction.line.staff_name} from draft run.`, 'success')
-        await loadRuns(updated.id)
+        await Promise.all([loadRuns(updated.id), loadAdjustments()])
       }
       setConfirmAction(null)
     } catch (caught) {
@@ -201,17 +274,58 @@ export function PayrollTab({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Subtabs
-          tabs={[
-            { id: 'runs', label: 'Monthly Pay Runs' },
-            { id: 'compensation', label: 'Compensation Roster' },
-          ]}
-          value={section}
-          onChange={(id) => setSection(id === 'compensation' ? 'compensation' : 'runs')}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Subtabs
+            tabs={[
+              { id: 'runs', label: 'Monthly Pay Runs' },
+              {
+                id: 'adjustments',
+                label: pendingAdjCount > 0 ? `Adjustments (${pendingAdjCount})` : 'Adjustments',
+              },
+              { id: 'compensation', label: 'Compensation Roster' },
+            ]}
+            value={section}
+            onChange={(id) =>
+              patchPayrollParams({
+                payroll_section: id === 'runs' ? 'runs' : id,
+              })
+            }
+          />
+          <div className="w-44">
+            <Select
+              ariaLabel="Filter payroll by campus"
+              value={campusFilter}
+              onChange={(val) => patchPayrollParams({ payroll_campus: val || null, run: null })}
+              options={[{ value: '', label: 'All Campuses' }, ...campusOptions]}
+            />
+          </div>
+          {section === 'runs' ? (
+            <div className="w-36">
+              <Select
+                ariaLabel="Filter payroll runs by status"
+                value={statusFilter}
+                onChange={(val) => patchPayrollParams({ payroll_status: val || null, run: null })}
+                options={[
+                  { value: '', label: 'All Statuses' },
+                  { value: 'DRAFT', label: 'Draft' },
+                  { value: 'APPROVED', label: 'Approved' },
+                  { value: 'PAID', label: 'Paid' },
+                ]}
+              />
+            </div>
+          ) : null}
+        </div>
         {section === 'runs' ? (
           <Button className="px-3 py-1.5 text-xs" onClick={() => setCreateOpen(true)}>
             + Generate Pay Run
+          </Button>
+        ) : section === 'adjustments' ? (
+          <Button
+            className="px-3 py-1.5 text-xs"
+            disabled={!isOnline}
+            onClick={() => setCreateAdjOpen(true)}
+          >
+            + Record Adjustment
           </Button>
         ) : null}
       </div>
@@ -224,6 +338,22 @@ export function PayrollTab({
           <div className="mt-1 text-sub">
             {skippedWarning.map((s) => `${s.full_name} (${s.staff_code})`).join(', ')}. Configure
             their salary in the Compensation Roster tab to include them in future runs.
+          </div>
+        </Card>
+      ) : null}
+
+      {skippedAdjWarning.length > 0 ? (
+        <Card className="p-3 border border-amber-500/40 bg-amber-500/5 text-xs text-main">
+          <div className="font-semibold">
+            {skippedAdjWarning.length} queued clawback adjustment(s) left Pending (exceeds available net pay):
+          </div>
+          <div className="mt-1 text-sub space-y-0.5 num-tabular">
+            {skippedAdjWarning.map((w) => (
+              <div key={w.adjustment_id}>
+                {w.staff_name} ({w.staff_code}): {formatLrd(w.amount_lrd)} clawback exceeds{' '}
+                {formatLrd(w.available_net_lrd)} available — {w.reason}
+              </div>
+            ))}
           </div>
         </Card>
       ) : null}
@@ -388,7 +518,13 @@ export function PayrollTab({
                               ) : null}
                             </td>
                             <td className="py-2.5 px-3 text-right num-tabular text-body">
-                              {formatLrd(otherDed)}
+                              <div>{formatLrd(otherDed)}</div>
+                              {line.adjustment_net_lrd && line.adjustment_net_lrd !== 0 ? (
+                                <div className="text-[10px] font-medium text-main">
+                                  Adj {line.adjustment_net_lrd > 0 ? '+' : '-'}
+                                  {formatLrd(Math.abs(line.adjustment_net_lrd))}
+                                </div>
+                              ) : null}
                             </td>
                             <td className="py-2.5 px-3 text-right font-semibold num-tabular text-main">
                               {formatLrd(line.net_pay_lrd)}
@@ -423,14 +559,26 @@ export function PayrollTab({
                                   </Button>
                                 </>
                               ) : (
-                                <Button
-                                  variant="secondary"
-                                  className="px-2.5 py-1 text-[11px]"
-                                  loading={downloadingLineId === line.id}
-                                  onClick={() => void handleDownloadPdf(line)}
-                                >
-                                  {selectedRun.status === 'APPROVED' ? 'Preview PDF' : 'Payslip PDF'}
-                                </Button>
+                                <>
+                                  <Button
+                                    variant="secondary"
+                                    className="px-2.5 py-1 text-[11px]"
+                                    loading={downloadingLineId === line.id}
+                                    onClick={() => void handleDownloadPdf(line)}
+                                  >
+                                    {selectedRun.status === 'APPROVED' ? 'Preview PDF' : 'Payslip PDF'}
+                                  </Button>
+                                  {selectedRun.status === 'PAID' ? (
+                                    <Button
+                                      variant="secondary"
+                                      className="px-2 py-1 text-[11px]"
+                                      disabled={!isOnline}
+                                      onClick={() => setAdjustingLine({ run: selectedRun, line })}
+                                    >
+                                      Adjust
+                                    </Button>
+                                  ) : null}
+                                </>
                               )}
                             </td>
                           </tr>
@@ -443,6 +591,99 @@ export function PayrollTab({
             )}
           </Card>
         </div>
+      ) : section === 'adjustments' ? (
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b crm-border px-4 py-3">
+            <div>
+              <h2 className="text-xs font-semibold text-main">Append-Only Payroll Adjustments</h2>
+              <p className="text-[11px] text-sub">
+                Correct PAID run errors via off-cycle payouts/clawbacks or queue them for the next DRAFT run without mutating locked history.
+              </p>
+            </div>
+            <span className="text-[11px] text-sub num-tabular">
+              {adjustments.length} record(s)
+            </span>
+          </div>
+          {adjustments.length === 0 ? (
+            <div className="p-6">
+              <EmptyState>No payroll adjustments recorded yet.</EmptyState>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b crm-border text-[11px] font-semibold uppercase text-sub">
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-3">Staff</th>
+                    <th className="py-3 px-3">Type / Mode</th>
+                    <th className="py-3 px-3">Reason &amp; Source Run</th>
+                    <th className="py-3 px-3 text-right">Amount</th>
+                    <th className="py-3 px-4 text-right">Status / Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y crm-border text-xs">
+                  {adjustments.map((adj) => (
+                    <tr key={adj.id} className="crm-hover">
+                      <td className="py-3 px-4 num-tabular text-sub whitespace-nowrap">
+                        {adj.effective_date}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-medium text-main">{adj.staff_name}</div>
+                        <div className="text-[11px] text-sub">
+                          {adj.staff_code} · {adj.campus_name}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <Badge tone={adj.adjustment_type === 'PAYOUT' ? 'success' : 'warn'}>
+                          {adj.adjustment_type_label}
+                        </Badge>
+                        <div className="mt-0.5 text-[10px] text-sub">
+                          {adj.settlement_mode_label}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 max-w-xs">
+                        <div className="text-body">{adj.reason}</div>
+                        <div className="text-[10px] text-sub num-tabular">
+                          {adj.source_pay_month ? `From PAID run ${adj.source_pay_month}` : 'Standalone adjustment'}
+                          {adj.applied_pay_month ? ` · Applied to ${adj.applied_pay_month}` : ''}
+                        </div>
+                        {adj.status === 'VOIDED' && adj.void_reason ? (
+                          <div className="text-[10px] text-rose-600">
+                            Void reason: {adj.void_reason}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-3 text-right font-semibold num-tabular text-main whitespace-nowrap">
+                        <div>
+                          {adj.adjustment_type === 'PAYOUT' ? '+' : '-'}
+                          {formatLrd(adj.amount_lrd)}
+                        </div>
+                        {showUsd ? (
+                          <div className="text-[10px] font-normal text-sub">
+                            {formatUsdEquivalent(adj.amount_lrd, effectiveFx)}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                        <Badge tone={adjustmentTone(adj.status)}>{adj.status_label}</Badge>
+                        {adj.status === 'PENDING' ? (
+                          <Button
+                            variant="danger"
+                            className="px-2 py-0.5 text-[11px]"
+                            disabled={!isOnline}
+                            onClick={() => setVoidingAdj(adj)}
+                          >
+                            Void
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       ) : (
         <Card className="overflow-hidden">
           {compensations.length === 0 ? (
@@ -498,7 +739,14 @@ export function PayrollTab({
                       <td className="py-3 px-3 text-sub">
                         {row.payment_method_label || '—'}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-[11px]"
+                          onClick={() => setHistoryComp(row)}
+                        >
+                          History
+                        </Button>
                         <Button
                           variant="secondary"
                           className="px-2.5 py-1 text-[11px]"
@@ -524,9 +772,53 @@ export function PayrollTab({
           onCreated={(created) => {
             setCreateOpen(false)
             setSelectedRun(created)
+            patchPayrollParams({ run: created.id })
             setSkippedWarning(created.skipped_unconfigured_staff ?? [])
-            void loadRuns(created.id)
+            setSkippedAdjWarning(created.skipped_adjustments ?? [])
+            void Promise.all([loadRuns(created.id), loadAdjustments()])
           }}
+        />
+      ) : null}
+
+      {adjustingLine || createAdjOpen ? (
+        <CreatePayrollAdjustmentModal
+          open
+          sourceRun={adjustingLine?.run ?? null}
+          sourceLine={adjustingLine?.line ?? null}
+          methodOptions={methodOptions}
+          draftRuns={runs.filter((r) => r.status === 'DRAFT')}
+          onClose={() => {
+            setAdjustingLine(null)
+            setCreateAdjOpen(false)
+          }}
+          onCreated={() => {
+            setAdjustingLine(null)
+            setCreateAdjOpen(false)
+            void Promise.all([loadAdjustments(), loadRuns(selectedRun?.id ?? null)])
+            onChanged()
+          }}
+        />
+      ) : null}
+
+      {voidingAdj ? (
+        <VoidAdjustmentModal
+          open
+          adjustment={voidingAdj}
+          onClose={() => setVoidingAdj(null)}
+          onVoided={() => {
+            setVoidingAdj(null)
+            void loadAdjustments()
+          }}
+        />
+      ) : null}
+
+      {historyComp ? (
+        <CompensationHistoryModal
+          open
+          row={historyComp}
+          showUsd={showUsd}
+          fxRate={effectiveFx}
+          onClose={() => setHistoryComp(null)}
         />
       ) : null}
 
@@ -819,6 +1111,8 @@ function EditCompensationModal({
   const [nasscorp, setNasscorp] = useState(String(row.flat_nasscorp_lrd || 0))
   const [method, setMethod] = useState<string>(row.payment_method || '')
   const [accountRef, setAccountRef] = useState(row.account_reference || '')
+  const [effectiveDate, setEffectiveDate] = useState(row.effective_date || todayInMonrovia())
+  const [changeReason, setChangeReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -833,6 +1127,8 @@ function EditCompensationModal({
         flat_nasscorp_lrd: nasscorp,
         payment_method: method as PayrollPaymentMethod,
         account_reference: accountRef.trim(),
+        effective_date: effectiveDate || null,
+        change_reason: changeReason.trim() || undefined,
       })
       pushToast(`Saved compensation for ${row.full_name}.`, 'success')
       onSaved()
@@ -924,7 +1220,443 @@ function EditCompensationModal({
             />
           </div>
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block font-medium text-body">Effective Date</label>
+            <DatePicker
+              ariaLabel="Compensation effective date"
+              value={effectiveDate}
+              onChange={setEffectiveDate}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-body">Change Reason (optional)</label>
+            <input
+              value={changeReason}
+              onChange={(e) => setChangeReason(e.target.value)}
+              placeholder="e.g. Annual increment or promotion"
+              className="crm-input w-full px-3 py-2"
+            />
+          </div>
+        </div>
         {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+      </div>
+    </Modal>
+  )
+}
+
+function CreatePayrollAdjustmentModal({
+  open,
+  sourceRun,
+  sourceLine,
+  methodOptions,
+  draftRuns,
+  onClose,
+  onCreated,
+}: {
+  open: boolean
+  sourceRun: PayrollRunRecord | null
+  sourceLine: PayrollLineRecord | null
+  methodOptions: PayrollMethodOption[]
+  draftRuns: PayrollRunRecord[]
+  onClose: () => void
+  onCreated: () => void
+}) {
+  const [staffId, setStaffId] = useState(sourceLine?.staff_id ?? '')
+  const [staffLabel, setStaffLabel] = useState(
+    sourceLine ? `${sourceLine.staff_name} (${sourceLine.staff_code})` : '',
+  )
+  const [adjustmentType, setAdjustmentType] = useState<PayrollAdjustmentType>('PAYOUT')
+  const [settlementMode, setSettlementMode] = useState<PayrollAdjustmentMode>('NEXT_DRAFT_RUN')
+  const [amount, setAmount] = useState('')
+  const [effectiveDate, setEffectiveDate] = useState(todayInMonrovia())
+  const [paymentMethod, setPaymentMethod] = useState<string>('bank_transfer')
+  const [referenceNumber, setReferenceNumber] = useState('')
+  const [targetDraftRunId, setTargetDraftRunId] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const loadStaffOptions = useCallback(async (query: string): Promise<AsyncSelectResult> => {
+    const res = await fetchTeachers({
+      q: query || undefined,
+      page: 1,
+      page_size: 25,
+    })
+    return {
+      totalCount: res.count,
+      options: res.results.map((s) => ({
+        value: s.id,
+        label: `${s.full_name} (${s.staff_code})`,
+        subtitle: [s.job_title || s.role_label, s.campus_name || 'School-wide'].filter(Boolean).join(' · '),
+      })),
+    }
+  }, [])
+
+  async function submit() {
+    setBusy(true)
+    setError('')
+    try {
+      const created = await createPayrollAdjustment({
+        staff_id: staffId,
+        adjustment_type: adjustmentType,
+        settlement_mode: settlementMode,
+        amount_lrd: amount.trim(),
+        reason: reason.trim(),
+        effective_date: effectiveDate || undefined,
+        payment_method:
+          settlementMode === 'OFF_CYCLE' ? (paymentMethod as PayrollPaymentMethod) : undefined,
+        reference_number: settlementMode === 'OFF_CYCLE' ? referenceNumber.trim() : undefined,
+        source_payroll_run_id: sourceRun?.id,
+        source_payroll_line_id: sourceLine?.id,
+        target_payroll_run_id:
+          settlementMode === 'NEXT_DRAFT_RUN' && targetDraftRunId ? targetDraftRunId : undefined,
+      })
+      pushToast(
+        created.status === 'PAID_OFF_CYCLE'
+          ? 'Off-cycle payroll adjustment recorded and reconciled with Cashbook.'
+          : 'Payroll adjustment queued.',
+        'success',
+      )
+      onCreated()
+    } catch (caught) {
+      setError(
+        fieldText(caught, 'staff_id') ||
+          fieldText(caught, 'amount_lrd') ||
+          fieldText(caught, 'reason') ||
+          (isApiError(caught) ? caught.detail : 'Could not create payroll adjustment.'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title={sourceLine ? `Adjust Paid Payroll — ${sourceLine.staff_name}` : 'Record Payroll Adjustment'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void submit()}>
+            Record Adjustment
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-xs">
+        {sourceRun && sourceLine ? (
+          <div className="rounded-lg border crm-border p-2.5 text-sub num-tabular">
+            Locked PAID run: <strong className="text-main">{sourceRun.pay_month}</strong> · Original Net:{' '}
+            <strong className="text-main">{formatLrd(sourceLine.net_pay_lrd)}</strong>. This creates a separate append-only adjustment without modifying the locked run.
+          </div>
+        ) : (
+          <div>
+            <label className="mb-1 block font-medium text-body">Staff Member</label>
+            <AsyncSelect
+              ariaLabel="Select staff member"
+              value={staffId}
+              selectedLabel={staffLabel}
+              placeholder="Search staff by name or ID..."
+              searchPlaceholder="Type staff name or STF code..."
+              loadOptions={loadStaffOptions}
+              onChange={(val, opt) => {
+                setStaffId(val)
+                setStaffLabel(opt?.label ?? '')
+              }}
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block font-medium text-body">Adjustment Type</label>
+            <Select
+              ariaLabel="Adjustment type"
+              value={adjustmentType}
+              onChange={(val) => setAdjustmentType(val as PayrollAdjustmentType)}
+              options={[
+                { value: 'PAYOUT', label: 'Payout (+) — Underpayment / Bonus' },
+                { value: 'CLAWBACK', label: 'Clawback (-) — Overpayment Recovery' },
+              ]}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-body">Settlement Mode</label>
+            <Select
+              ariaLabel="Settlement mode"
+              value={settlementMode}
+              onChange={(val) => setSettlementMode(val as PayrollAdjustmentMode)}
+              options={[
+                { value: 'NEXT_DRAFT_RUN', label: 'Queue for Next Draft Run' },
+                { value: 'OFF_CYCLE', label: 'Settle Off-Cycle (Cashbook)' },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block font-medium text-body">Amount (LRD)</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="2500.00"
+              className="crm-input w-full px-3 py-2 num-tabular"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-medium text-body">Effective Date</label>
+            <DatePicker
+              ariaLabel="Adjustment effective date"
+              value={effectiveDate}
+              onChange={setEffectiveDate}
+            />
+          </div>
+        </div>
+
+        {settlementMode === 'OFF_CYCLE' ? (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block font-medium text-body">Payment Method</label>
+              <Select
+                ariaLabel="Adjustment payment method"
+                value={paymentMethod}
+                onChange={setPaymentMethod}
+                options={methodOptions.map((m) => ({ value: m.value, label: m.label }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-medium text-body">Reference (optional)</label>
+              <input
+                value={referenceNumber}
+                onChange={(e) => setReferenceNumber(e.target.value)}
+                placeholder="Transfer or receipt ref"
+                className="crm-input w-full px-3 py-2"
+              />
+            </div>
+          </div>
+        ) : draftRuns.length > 0 ? (
+          <div>
+            <label className="mb-1 block font-medium text-body">Attach to Draft Run (optional)</label>
+            <Select
+              ariaLabel="Target draft payroll run"
+              value={targetDraftRunId}
+              onChange={setTargetDraftRunId}
+              options={[
+                { value: '', label: 'Leave Pending for next generated run' },
+                ...draftRuns.map((r) => ({
+                  value: r.id,
+                  label: `${r.pay_month} — ${r.campus_name}`,
+                })),
+              ]}
+            />
+          </div>
+        ) : null}
+
+        <div>
+          <label className="mb-1 block font-medium text-body">Mandatory Reason</label>
+          <textarea
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Explain the payroll correction for the immutable audit log"
+            className="crm-input w-full p-2.5"
+          />
+        </div>
+
+        {settlementMode === 'OFF_CYCLE' ? (
+          <p className="text-[11px] text-sub">
+            {adjustmentType === 'PAYOUT'
+              ? 'Off-cycle payouts are strictly immutable once created and automatically post a Staff Payroll outflow in Operational Cashbook.'
+              : 'Off-cycle clawbacks are strictly immutable once created and count as Cash-In (Payroll Clawback Recovery) in Operational Cashbook.'}
+          </p>
+        ) : null}
+
+        {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+      </div>
+    </Modal>
+  )
+}
+
+function VoidAdjustmentModal({
+  open,
+  adjustment,
+  onClose,
+  onVoided,
+}: {
+  open: boolean
+  adjustment: PayrollAdjustmentRecord
+  onClose: () => void
+  onVoided: () => void
+}) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit() {
+    setBusy(true)
+    setError('')
+    try {
+      await voidPayrollAdjustment(adjustment.id, reason.trim())
+      pushToast('Pending payroll adjustment voided.', 'success')
+      onVoided()
+    } catch (caught) {
+      setError(
+        fieldText(caught, 'reason') ||
+          (isApiError(caught) ? caught.detail : 'Could not void adjustment.'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      title={`Void Pending Adjustment — ${adjustment.staff_name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" className="px-3 py-1.5 text-xs" loading={busy} onClick={() => void submit()}>
+            Confirm Void
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-xs">
+        <p className="text-sub">
+          Voiding this pending {adjustment.adjustment_type_label} of{' '}
+          <strong className="text-main num-tabular">{formatLrd(adjustment.amount_lrd)}</strong>{' '}
+          prevents it from attaching to future payroll runs.
+        </p>
+        <div>
+          <label className="mb-1 block font-medium text-body">Mandatory Void Reason</label>
+          <textarea
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason for cancelling this pending adjustment"
+            className="crm-input w-full p-2.5"
+          />
+        </div>
+        {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+      </div>
+    </Modal>
+  )
+}
+
+function CompensationHistoryModal({
+  open,
+  row,
+  showUsd,
+  fxRate,
+  onClose,
+}: {
+  open: boolean
+  row: PayrollCompensationRow
+  showUsd: boolean
+  fxRate: number
+  onClose: () => void
+}) {
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [entries, setEntries] = useState<StaffCompensationHistoryEntry[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchCompensationHistory(row.staff_id)
+      .then((res) => {
+        if (cancelled) return
+        setEntries(res.results)
+        setError('')
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setError(isApiError(caught) ? caught.detail : 'Could not load compensation history.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [row.staff_id])
+
+  return (
+    <Modal
+      open={open}
+      title={`Compensation History — ${row.full_name}`}
+      onClose={onClose}
+      footer={
+        <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      <div className="space-y-3 text-xs">
+        <p className="text-sub">
+          Append-only effective-date revision log for {row.staff_code}.
+        </p>
+        {loading ? (
+          <LoadingState variant="table" rows={3} label="Loading compensation history..." />
+        ) : error ? (
+          <ErrorState>{error}</ErrorState>
+        ) : entries.length === 0 ? (
+          <EmptyState>No compensation history recorded yet.</EmptyState>
+        ) : (
+          <div className="max-h-80 overflow-y-auto overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b crm-border text-[11px] font-semibold uppercase text-sub">
+                  <th className="py-2 pr-3">Effective</th>
+                  <th className="py-2 pr-3 text-right">Base</th>
+                  <th className="py-2 pr-3 text-right">Allowances</th>
+                  <th className="py-2 pr-3 text-right">Est. Net</th>
+                  <th className="py-2">Reason / By</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y crm-border">
+                {entries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="py-2 pr-3 num-tabular text-main whitespace-nowrap">
+                      {entry.effective_date}
+                    </td>
+                    <td className="py-2 pr-3 text-right num-tabular text-body whitespace-nowrap">
+                      {formatLrd(entry.base_salary_lrd)}
+                    </td>
+                    <td className="py-2 pr-3 text-right num-tabular text-body whitespace-nowrap">
+                      {formatLrd(entry.allowances_lrd)}
+                    </td>
+                    <td className="py-2 pr-3 text-right num-tabular font-semibold text-main whitespace-nowrap">
+                      <div>{formatLrd(entry.estimated_net_pay_lrd)}</div>
+                      {showUsd ? (
+                        <div className="text-[10px] font-normal text-sub">
+                          {formatUsdEquivalent(entry.estimated_net_pay_lrd, fxRate)}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="py-2 text-body">
+                      <div>{entry.change_reason || '—'}</div>
+                      <div className="text-[10px] text-sub">
+                        {entry.changed_by_name}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </Modal>
   )
